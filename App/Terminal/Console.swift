@@ -22,6 +22,9 @@ final class Console {
     private var job: Task<Void, Never>?
     /// The running command was requested by the model.
     private(set) var runningTool = false
+    /// The running command waits outside the app (Shortcuts, a-Shell): for the agent's run
+    /// that counts as waiting for the user.
+    private(set) var waitingOutside = false
     var busy: Bool { job != nil }
     /// Output of the model's command `id`, kept until the next one finishes.
     private(set) var reviewed: (id: Int64, execution: Execution)?
@@ -102,6 +105,7 @@ final class Console {
         guard !busy else { return }
         runningTool = request != nil
         let id = session.begin(command, source: source, environment: environmentName(termux), folder: folder)
+        let awake = request == nil ? KeepAwake() : nil
         let buffer = StreamBuffer()
         // Held only while the command runs.
         let console = self
@@ -114,6 +118,7 @@ final class Console {
         job = Task { [weak self] in
             var completed = try? await action(events)
             if Task.isCancelled { completed = nil }
+            awake?.end()
             guard let self else { return }
             drain(buffer, into: id)
             if let completed {
@@ -124,6 +129,7 @@ final class Console {
                 session.finish(id, status: .stopped)
             }
             runningTool = false
+            waitingOutside = false
             job = nil
             onFinish?(completed)
             onIdle?()
@@ -134,6 +140,7 @@ final class Console {
     private func drain(_ buffer: StreamBuffer, into id: Int) {
         let (data, wait) = buffer.take()
         if !data.isEmpty { session.append(data, to: id) }
+        if wait != nil { waitingOutside = true }
         switch wait {
         case .shortcut: session.mark(id, .waiting(uiString("waiting_shortcut", table: .terminal)))
         case .aShell: session.mark(id, .waiting(uiString("waiting_ashell", table: .terminal)))

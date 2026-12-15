@@ -37,6 +37,11 @@ final class CommandGate {
 
     private(set) var mode: CommandMode
     private(set) var pause: CommandPause?
+    /// The model's command waits because its project uses a-Shell and a-Shell is not set
+    /// up: the user sets it up, runs it once in the built-in shell, or stops (D20).
+    private(set) var unavailable: Int64?
+    /// Commands the user sent to the built-in shell once instead of a-Shell.
+    @ObservationIgnored private var builtInOnce: Set<Int64> = []
     private var manual: Int64?
     @ObservationIgnored private var started: Int64?
     @ObservationIgnored private var submitted: Int64?
@@ -97,8 +102,39 @@ final class CommandGate {
         }
     }
 
+    /// Run the waiting command once in the built-in shell.
+    func runBuiltInOnce(_ command: Command) {
+        guard unavailable == command.id, !console.busy else { return }
+        unavailable = nil
+        builtInOnce.insert(command.id)
+        started = command.id
+        start(command)
+    }
+
+    /// Look again after the user came back from setting up a-Shell. True when the command
+    /// may go on.
+    func retryShell() -> Bool {
+        guard unavailable != nil, ShellRouter.aShellReady() else { return false }
+        unavailable = nil
+        return true
+    }
+
+    /// Run the model's command in its shell, or hold it on the D20 question when that shell
+    /// is a-Shell and a-Shell is not set up. False when held.
+    @discardableResult
+    func start(_ command: Command) -> Bool {
+        let once = builtInOnce.contains(command.id)
+        if command.termux, !once, !ShellRouter.aShellReady() {
+            unavailable = command.id
+            return false
+        }
+        console.run(command.text, termux: command.termux && !once, seconds: command.timeout, request: command)
+        return true
+    }
+
     func stop() {
         pause = nil
+        unavailable = nil
         stopping = true
         console.cancelTool()
     }
@@ -115,7 +151,8 @@ final class CommandGate {
     /// The turn stands still until the user does something.
     func waiting(_ command: Command?) -> Bool {
         guard let command else { return false }
-        return !console.runningTool && (pause != nil || needsApproval(command))
+        if console.runningTool { return console.waitingOutside }
+        return pause != nil || unavailable == command.id || needsApproval(command)
     }
 
     /// Look at the state and act: start the pending command, or return its result when it
@@ -130,6 +167,8 @@ final class CommandGate {
             checked = nil
             repeats = 0
             pause = nil
+            unavailable = nil
+            builtInOnce = []
         }
         guard let command = s.command else { return nil }
         if stopping || submitted == command.id { return nil }
@@ -144,11 +183,10 @@ final class CommandGate {
             return nil
         }
         checkpoint(command, steps: s.settings.steps)
-        if pause != nil { return nil }
+        if pause != nil || unavailable == command.id { return nil }
         if started != command.id {
             if console.busy { return nil }
-            started = command.id
-            console.run(command.text, termux: command.termux, seconds: command.timeout, request: command)
+            if start(command) { started = command.id }
             return nil
         }
         guard let result = console.reviewed.flatMap({ $0.id == command.id ? $0.execution : nil }) else {
@@ -157,6 +195,6 @@ final class CommandGate {
         }
         guard policy.share() == .allow else { return nil }
         submitted = command.id
-        return ToolResult(id: command.id, output: result.output)
+        return ToolResult(id: command.id, output: result.toolOutput)
     }
 }

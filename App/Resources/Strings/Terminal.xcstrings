@@ -35,6 +35,23 @@
         }
       }
     },
+    "ashell_fallback_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This project runs commands in a-Shell, but a-Shell or Shortcuts is not installed. The built-in shell has fewer commands, so the command may fail there."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот проект выполняет команды в a-Shell, но a-Shell или Быстрые команды не установлены. Во встроенной оболочке меньше команд, и команда может там не сработать."
+          }
+        }
+      }
+    },
     "ashell_home" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -48,6 +65,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "a-Shell · Documents/workspace"
+          }
+        }
+      }
+    },
+    "ashell_not_ready" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a-Shell is not set up"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a-Shell не настроен"
           }
         }
       }
@@ -785,6 +819,40 @@
         }
       }
     },
+    "ran_ashell" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shell: a-Shell"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оболочка: a-Shell"
+          }
+        }
+      }
+    },
+    "ran_builtin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shell: built-in iOS shell (ios_system)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оболочка: встроенная оболочка iOS (ios_system)"
+          }
+        }
+      }
+    },
     "repeat_pause" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -940,6 +1008,57 @@
         }
       }
     },
+    "run_builtin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run here"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выполнить здесь"
+          }
+        }
+      }
+    },
+    "run_builtin_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runs in the built-in shell without switching to a-Shell."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выполняет во встроенной оболочке, без перехода в a-Shell."
+          }
+        }
+      }
+    },
+    "run_builtin_once" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run once in built-in shell"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выполнить один раз во встроенной"
+          }
+        }
+      }
+    },
     "run_hint" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1004,6 +1123,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Передать результат?"
+          }
+        }
+      }
+    },
+    "setup_ashell" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up a-Shell"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настроить a-Shell"
           }
         }
       }

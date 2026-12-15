@@ -150,7 +150,7 @@ struct TerminalView: UIViewRepresentable {
             let console = parent.console
             let workspace = IOSSystemShell.workspace
             let folder = console.folder.isEmpty ? workspace : workspace.appending(path: console.folder, directoryHint: .isDirectory)
-            let result = Completion.complete(console.draft, folder: folder, workspace: workspace, commands: Self.commands)
+            let result = Completion.complete(console.draft, folder: folder, workspace: workspace, commands: ShellRouter.builtInCommands)
             console.draft = result.line
             if !result.candidates.isEmpty { console.note(result.candidates.joined(separator: "  ")) }
         }
@@ -158,13 +158,6 @@ struct TerminalView: UIViewRepresentable {
         func refusePaste() {
             console?.note(uiString("paste_too_large", table: .terminal, PromptField.pasteLimit / 1024))
         }
-
-        /// Names the first word completes to: the built-in shell's commands and builtins.
-        private static let commands: Set<String> = {
-            let url = Bundle.main.url(forResource: "commandDictionary", withExtension: "plist")
-            let names = url.flatMap { NSDictionary(contentsOf: $0) as? [String: Any] }.map { Set($0.keys) } ?? []
-            return names.union(Builtins.names)
-        }()
     }
 }
 

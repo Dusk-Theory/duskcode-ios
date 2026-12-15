@@ -42,6 +42,15 @@ struct TerminalPanel: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 4)
+            if s.shell, !console.busy, ShellRouter.builtInOnly(console.draft) {
+                Button(uiString("run_builtin", table: .terminal)) {
+                    console.submit(termux: false, seconds: s.settings.commandTimeout)
+                }
+                .font(Dusk.text(13, .medium))
+                .buttonStyle(.bordered)
+                .tint(Dusk.mint)
+                .accessibilityHint(uiString("run_builtin_hint", table: .terminal))
+            }
             ActionButton("magnifying_glass", label: uiString("find", table: .terminal), tint: Dusk.muted) { findRequest += 1 }
             menu(console)
             ActionButton("x", label: uiString("close", table: .common), tint: Dusk.muted, action: close)

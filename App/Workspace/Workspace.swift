@@ -196,7 +196,7 @@ struct Workspace: View {
     /// The model's command waits for the user: a pause, or an approval.
     private var asking: Bool {
         guard let command = vm.state?.command else { return false }
-        return vm.commands.pause != nil || vm.commands.needsApproval(command)
+        return vm.commands.pause != nil || vm.commands.unavailable == command.id || vm.commands.needsApproval(command)
     }
 
     /// The question about the model's command. Both views draw their own scrim and card.

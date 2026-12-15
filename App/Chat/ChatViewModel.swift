@@ -130,6 +130,17 @@ final class ChatViewModel {
         reevaluate()
     }
 
+    /// Run the model's waiting command once in the built-in shell (D20).
+    func runBuiltInOnce(_ command: Command) {
+        commands.runBuiltInOnce(command)
+        reevaluate()
+    }
+
+    /// The user may have set up a-Shell: let the waiting command go on.
+    func retryShell() {
+        if commands.retryShell() { reevaluate() }
+    }
+
     /// Handoff notes for the active chat. Throws a `DuskError` or a provider message.
     func summarize(_ s: Snapshot) async throws -> String {
         try await engine.summarize(chat: s.active, endpoint: s.settings.endpoint, model: s.settings.remoteModel)

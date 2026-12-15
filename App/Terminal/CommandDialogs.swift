@@ -58,9 +58,9 @@ struct Approval: View {
             dismiss: (uiString("end_request", table: .terminal), { vm.execute(.stop) }),
             confirm: (console.busy ? uiString("running", table: .common) : uiString(result == nil ? "run" : "send", table: .common), !console.busy, {
                 if let result {
-                    vm.execute(.toolResult(ToolResult(id: cmd.id, output: result.output)))
+                    vm.execute(.toolResult(ToolResult(id: cmd.id, output: result.toolOutput)))
                 } else {
-                    console.run(cmd.text, termux: cmd.termux, seconds: cmd.timeout, request: cmd)
+                    vm.commands.start(cmd)
                 }
             })
         ) {
@@ -112,9 +112,37 @@ struct CommandQuestion: View {
         if let command = vm.state?.command {
             if let pause = vm.commands.pause {
                 CommandCheckpoint(cmd: command, reason: pause, vm: vm)
+            } else if vm.commands.unavailable == command.id {
+                ShellFallback(cmd: command, vm: vm, setup: setup)
             } else if vm.commands.needsApproval(command) {
                 Approval(cmd: command, vm: vm).id(command.id)
             }
+        }
+    }
+}
+
+/// D20: the project runs commands in a-Shell, which is not set up. Set it up, run this
+/// command once in the built-in shell, or stop the request. Checked again whenever the app
+/// comes back to the front.
+struct ShellFallback: View {
+    let cmd: Command
+    let vm: ChatViewModel
+    let setup: () -> Void
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        DialogCard(
+            title: uiString("ashell_not_ready", table: .terminal),
+            dismiss: (uiString("stop", table: .common), { vm.execute(.stop) }),
+            confirm: (uiString("run_builtin_once", table: .terminal), !vm.console.busy, { vm.runBuiltInOnce(cmd) })
+        ) {
+            Text(uiString("ashell_fallback_hint", table: .terminal))
+            Output(cmd.text).padding(.vertical, 8)
+            SheetLink(uiString("setup_ashell", table: .terminal), action: setup)
+        }
+        .font(Dusk.text(15))
+        .onChange(of: phase) { _, now in
+            if now == .active { vm.retryShell() }
         }
     }
 }
