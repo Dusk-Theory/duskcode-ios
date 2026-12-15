@@ -7,9 +7,9 @@ import Foundation
 /// The session folders of chats.
 ///
 /// A saved chat's folder is `chats/<dd_MM_yyyy>[-n]/` under the workspace, so the shell can
-/// enter it, a-Shell reaches it through its bookmark and Files shows it. A temporary chat's
-/// is `<temporary>/<UUID>/`, outside the workspace, which the app protects and sweeps at
-/// launch. Both get a `sources/` subfolder for attachments.
+/// enter it and Files shows it. A temporary chat's is `<temporary>/<UUID>/`, outside the
+/// workspace, which the app protects and sweeps at launch. Both get a `sources/` subfolder
+/// for attachments.
 public struct ChatFolders: Sendable {
     /// The workspace folder that holds the saved chats' folders. Project paths may not start
     /// with it.

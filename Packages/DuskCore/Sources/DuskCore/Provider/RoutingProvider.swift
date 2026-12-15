@@ -31,7 +31,7 @@ public struct RoutingProvider: ChatProvider {
         try await fallback.models(endpoint: endpoint, key: key)
     }
 
-    public func tools(termux: Bool) -> String {
-        fallback.tools(termux: termux)
+    public func tools() -> String {
+        fallback.tools()
     }
 }

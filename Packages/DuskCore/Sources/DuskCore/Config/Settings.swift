@@ -1,5 +1,6 @@
 // The settings record, its defaults and validation. Property names are the JSON keys
-// stored in `preferences`; a missing key takes its default.
+// stored in `preferences`; a missing key takes its default and an unknown one is ignored,
+// such as `termux` (the default shell, from before the built-in shell was the only one).
 import Foundation
 
 public struct Settings: Codable, Sendable, Equatable {
@@ -24,9 +25,6 @@ public struct Settings: Codable, Sendable, Equatable {
     public var outputLimit: Int
     /// Provider request timeout in seconds, 5...600.
     public var timeout: Int
-    /// Default shell when a chat has no project: false = built-in (iOS: ios_system),
-    /// true = external (Android: Termux, iOS: a-Shell).
-    public var termux: Bool
     /// Offer tools to the model at all ("Allow tools"; Android's name, when the terminal was
     /// the only tool). Which ones: every tool of the catalog not in `toolsOff`.
     public var terminalTool: Bool
@@ -61,7 +59,7 @@ public struct Settings: Codable, Sendable, Equatable {
     public init(effort: String = "medium", prompt: String = Settings.defaultPrompt, sendEffort: Bool = false,
                 rememberProvider: Bool = false, endpoint: String = "", remoteModel: String = "",
                 autoLimit: Int = 0, limitSource: String = "", zoom: Int = 100, stream: Bool = true,
-                outputLimit: Int = 0, timeout: Int = 90, termux: Bool = false, terminalTool: Bool = false,
+                outputLimit: Int = 0, timeout: Int = 90, terminalTool: Bool = false,
                 commandTimeout: Int = 30, steps: Int = 0, wrapCode: Bool = false, profiles: [ProviderProfile] = [],
                 provider: String = "", consented: [String] = [], instructionsOff: [Int64] = [],
                 theme: String = ThemeCatalog.defaultID, themeMode: String = "system", labels: Bool = true,
@@ -78,7 +76,6 @@ public struct Settings: Codable, Sendable, Equatable {
         self.stream = stream
         self.outputLimit = outputLimit
         self.timeout = timeout
-        self.termux = termux
         self.terminalTool = terminalTool
         self.commandTimeout = commandTimeout
         self.steps = steps
@@ -111,7 +108,6 @@ public struct Settings: Codable, Sendable, Equatable {
         stream = try c.decodeIfPresent(Bool.self, forKey: .stream) ?? d.stream
         outputLimit = try c.decodeIfPresent(Int.self, forKey: .outputLimit) ?? d.outputLimit
         timeout = try c.decodeIfPresent(Int.self, forKey: .timeout) ?? d.timeout
-        termux = try c.decodeIfPresent(Bool.self, forKey: .termux) ?? d.termux
         terminalTool = try c.decodeIfPresent(Bool.self, forKey: .terminalTool) ?? d.terminalTool
         commandTimeout = try c.decodeIfPresent(Int.self, forKey: .commandTimeout) ?? d.commandTimeout
         steps = try c.decodeIfPresent(Int.self, forKey: .steps) ?? d.steps
@@ -130,7 +126,7 @@ public struct Settings: Codable, Sendable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case effort, prompt, sendEffort, rememberProvider, endpoint, remoteModel, autoLimit, limitSource, zoom, stream
-        case outputLimit, timeout, termux, terminalTool, commandTimeout, steps, wrapCode
+        case outputLimit, timeout, terminalTool, commandTimeout, steps, wrapCode
         case profiles, provider, consented, instructionsOff
         case theme, themeMode, labels, toolsOff
         case connectors, mcp
@@ -152,7 +148,6 @@ public struct Settings: Codable, Sendable, Equatable {
         try c.encode(stream, forKey: .stream)
         try c.encode(outputLimit, forKey: .outputLimit)
         try c.encode(timeout, forKey: .timeout)
-        try c.encode(termux, forKey: .termux)
         try c.encode(terminalTool, forKey: .terminalTool)
         try c.encode(commandTimeout, forKey: .commandTimeout)
         try c.encode(steps, forKey: .steps)

@@ -2,8 +2,7 @@
 import Foundation
 
 extension Engine {
-    /// The files of `chat`: its session folder, then the folder of its project when the
-    /// built-in shell runs there (an a-Shell project's folder is not the app's to read).
+    /// The files of `chat`: its session folder, then the folder of its project.
     /// The walk runs off the engine's actor; see `ArtifactIndex.scan` for the limits.
     public func artifacts(chat: Int64) async throws -> ArtifactList {
         let roots = try artifactRoots(chat)
@@ -28,7 +27,7 @@ extension Engine {
             roots.append((.chat, url))
         }
         if let id = try store.projectID(chat: chat), let project = try store.projects().first(where: { $0.id == id }),
-           !project.termux, let url = folders.project(project.path) {
+           let url = folders.project(project.path) {
             roots.append((.project, url))
         }
         return roots

@@ -77,7 +77,7 @@ import Testing
     #expect(stopped.generating == nil && stopped.command == nil && stopped.partial.isEmpty && stopped.error == nil)
     #expect(stopped.messages.map(\.content) == ["work", "half an answer"])
     #expect(stopped.messages[1].detail == "dusk.stopped")
-    #expect(stopped.messages[0].actions == [ActivityStep(command: "sleep 100", termux: true, path: "", output: "", stopped: true)])
+    #expect(stopped.messages[0].actions == [ActivityStep(command: "sleep 100", path: "", output: "", stopped: true)])
     #expect(await code { try await f.engine.submit(ToolResult(id: 7, output: "late")) } == "dusk.finished")
     _ = try await eventually { cancelled.isRaised ? true : nil }
     try await Task.sleep(for: .milliseconds(20))
@@ -124,7 +124,7 @@ import Testing
     // Only one request runs at a time; only the turn's own chat keeps its project meanwhile.
     #expect(await code { try await f.engine.execute(.send(text: "me too")) } == "dusk.busy")
     #expect(try f.store.history(other.active).isEmpty)
-    let project = Project(id: 0, name: "P", path: "p", termux: false, note: "")
+    let project = Project(id: 0, name: "P", path: "p", note: "")
     #expect(await code { try await f.engine.execute(.saveProject(chat: first, project: project)) } == "dusk.busy")
     #expect(await code { try await f.engine.execute(.attach(chat: first, project: nil)) } == "dusk.busy")
     #expect(try await f.engine.execute(.saveProject(chat: other.active, project: project)).project?.name == "P")

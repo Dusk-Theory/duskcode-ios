@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import DuskCore
 
-private let project = Project(id: 0, name: "App", path: "app", termux: false, note: "")
+private let project = Project(id: 0, name: "App", path: "app", note: "")
 
 @Test func createProjectWhileAnotherChatStreams() async throws {
     let f = try await Fixture()

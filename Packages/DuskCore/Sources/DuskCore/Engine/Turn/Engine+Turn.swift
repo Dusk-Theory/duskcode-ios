@@ -116,7 +116,6 @@ extension Engine {
             prompt.append("Your task board for this chat (the tasks tool):\n" + board.text)
         }
         settings.prompt = prompt.filter { !$0.isEmpty }.joined(separator: "\n\n")
-        if let project { settings.termux = project.termux }
         return Prepared(history: history, settings: settings, key: key, project: project, folder: folder, trimAt: trimAt)
     }
 

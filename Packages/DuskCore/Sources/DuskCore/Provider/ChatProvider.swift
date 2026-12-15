@@ -2,8 +2,7 @@ import Foundation
 
 /// One completion call: everything `provider::complete` took, with no hidden state.
 public struct CompletionRequest: Sendable, Equatable {
-    /// Endpoint, model, stream, effort, limits, timeout, tool switch, shell (`termux`) and
-    /// command timeout. `prompt` is the full system text (prompt + project and chat notes).
+    /// Endpoint, model, stream, effort, limits, timeout, tool switch and command timeout. `prompt` is the full system text (prompt + project and chat notes).
     public var settings: Settings
     /// Bearer key; empty sends no Authorization header.
     public var key: String
@@ -28,7 +27,7 @@ public struct CompletionRequest: Sendable, Equatable {
         self.history = history
         self.trimAt = trimAt
         self.enclosures = enclosures
-        self.tools = tools ?? (settings.terminalTool ? [ToolSpec.terminal(termux: settings.termux)] : [])
+        self.tools = tools ?? (settings.terminalTool ? [ToolSpec.terminal()] : [])
     }
 }
 
@@ -96,8 +95,8 @@ public protocol ChatProvider: Sendable {
     func models(endpoint: String, key: String) async throws -> [ModelInfo]
 
     /// The `tools` array of the request as compact JSON, for token estimates
-    /// (`provider::tools`). The description names the shell: the built-in iOS one or a-Shell.
-    func tools(termux: Bool) -> String
+    /// (`provider::tools`).
+    func tools() -> String
 }
 
 extension ChatProvider {

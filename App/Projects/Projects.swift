@@ -31,7 +31,7 @@ struct Projects: View {
         self.vm = vm
         self.show = show
         self.creating = creating
-        _editor = State(initialValue: creating.map { _ in Project(id: 0, name: "", path: "", termux: false, note: "") })
+        _editor = State(initialValue: creating.map { _ in Project(id: 0, name: "", path: "", note: "") })
     }
 
     var body: some View {
@@ -47,7 +47,7 @@ struct Projects: View {
             } else {
                 Hint(uiString("project_scope", table: .projects))
                 SheetOption(icon: "plus", title: uiString("add_project", table: .projects), color: Dusk.amber) {
-                    if !busy { editor = Project(id: 0, name: "", path: "", termux: false, note: "") }
+                    if !busy { editor = Project(id: 0, name: "", path: "", note: "") }
                 }
                 .accessibilityIdentifier("addProject")
                 SheetOption(icon: "terminal_window", title: uiString("no_project", table: .projects), selected: s.project == nil) {
@@ -153,7 +153,7 @@ private struct ProjectEditor: View {
                 do {
                     if fresh { try await vm.console.prepare(root: folder) }
                     let saved = Project(id: project.id, name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-                                        path: folder, termux: false, note: note)
+                                        path: folder, note: note)
                     apply(fresh && newChat ? .createProject(project: saved) : .saveProject(chat: s.active, project: saved))
                 } catch is CancellationError {
                 } catch let error as DuskError {

@@ -1,5 +1,5 @@
 // Chats, projects and settings in SQLite (`import SQLite3`). The file format is the one
-// Android uses plus the iOS-only versions 5 and 6 and the `seals` table; see Schema.swift.
+// Android uses plus the iOS-only versions 5 to 7 and the `seals` table; see Schema.swift.
 import Foundation
 
 /// SQLite-backed `ChatStore`. `path` is a file path or ":memory:".
@@ -54,6 +54,11 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
                 try sealLocked(Self.settingsRecord, [defaults])
             }
             if sealer.adopting { try adoptLocked() }
+            // After adopting: a record is checked against its seal before it moves.
+            if try db.userVersion < 7 {
+                try moveToBuiltInShellLocked()
+                try db.batch(Schema.v7)
+            }
         }
     }
 
@@ -79,9 +84,10 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
 
     private static func projectRecord(_ id: Int64) -> String { "project:\(id)" }
 
-    /// The sealed fields of a project, as stored.
-    private static func fields(_ project: Project) -> [String] {
-        [project.name, project.path, project.termux ? "1" : "0", project.note]
+    /// The sealed fields of a project, as stored. `legacyShell` is its `termux` column: true
+    /// only for an a-Shell project kept as it was by schema v7 (`moveToBuiltInShellLocked`).
+    private static func fields(_ project: Project, legacyShell: Bool = false) -> [String] {
+        [project.name, project.path, legacyShell ? "1" : "0", project.note]
     }
 
     func sealLocked(_ record: String, _ fields: [String]) throws {
@@ -100,8 +106,8 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
             (try $0.int64(0), try $0.string(1))
         }
         for (chat, json) in policies { try sealLocked(Self.policyRecord(chat), [json]) }
-        for project in try db.query("SELECT id,name,path,termux,note FROM projects", [], Self.project) {
-            try sealLocked(Self.projectRecord(project.id), Self.fields(project))
+        for row in try db.query("SELECT id,name,path,termux,note FROM projects", [], Self.projectRow) {
+            try sealLocked(Self.projectRecord(row.project.id), Self.fields(row.project, legacyShell: row.legacyShell))
         }
         try adoptSchedulesLocked()
     }
@@ -376,11 +382,12 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
             let rows = try db.query("""
                 SELECT id,name,path,termux,note,mac FROM projects LEFT JOIN seals ON record='project:'||id \
                 ORDER BY name COLLATE NOCASE
-                """) { row in (try Self.project(row), row.optionalString(5)) }
+                """) { row in (try Self.projectRow(row), row.optionalString(5)) }
             var verified: [Project] = []
-            for (project, mac) in rows {
+            for (row, mac) in rows {
+                let project = row.project
                 let record = Self.projectRecord(project.id)
-                if sealer.verify(mac, record, Self.fields(project)) {
+                if sealer.verify(mac, record, Self.fields(project, legacyShell: row.legacyShell)) {
                     verified.append(project)
                 } else {
                     try db.transaction {
@@ -395,9 +402,29 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
         }
     }
 
-    private static func project(_ row: SQLiteRow) throws -> Project {
-        Project(id: try row.int64(0), name: try row.string(1), path: try row.string(2),
-                termux: try row.bool(3), note: try row.string(4))
+    /// A project and its `termux` column from `id,name,path,termux,note`.
+    private static func projectRow(_ row: SQLiteRow) throws -> (project: Project, legacyShell: Bool) {
+        (Project(id: try row.int64(0), name: try row.string(1), path: try row.string(2), note: try row.string(4)),
+         try row.bool(3))
+    }
+
+    /// Schema v7: the built-in shell is the only shell. A project saved for a-Shell
+    /// (`termux` 1) becomes a built-in one when its seal holds and no built-in project has
+    /// its folder. Otherwise it stays as stored: a twin of a built-in project keeps its
+    /// chats and tasks and opens in the built-in shell too (its seal still names the old
+    /// column), and one whose seal fails is left for `projects()` to remove as before, so
+    /// the move never vouches for a forged row. May run again.
+    private func moveToBuiltInShellLocked() throws {
+        let rows = try db.query("""
+            SELECT id,name,path,termux,note,(SELECT mac FROM seals WHERE record='project:'||id) FROM projects
+            WHERE termux<>0 AND NOT EXISTS(SELECT 1 FROM projects AS twin WHERE twin.termux=0 AND twin.path=projects.path)
+            """) { row in (try Self.projectRow(row), row.optionalString(5)) }
+        for (row, mac) in rows {
+            let record = Self.projectRecord(row.project.id)
+            guard sealer.verify(mac, record, Self.fields(row.project, legacyShell: row.legacyShell)) else { continue }
+            try db.execute("UPDATE projects SET termux=0 WHERE id=?", [.int(row.project.id)])
+            try sealLocked(record, Self.fields(row.project))
+        }
     }
 
     public func projectID(chat: Int64) throws -> Int64? {
@@ -440,8 +467,8 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
         var stored = project
         stored.name = project.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let inserted = try db.execute(
-            "INSERT OR IGNORE INTO projects(name,path,termux,note) VALUES(?,?,?,?)",
-            [.text(stored.name), .text(project.path), .bool(project.termux), .text(project.note)])
+            "INSERT OR IGNORE INTO projects(name,path,termux,note) VALUES(?,?,0,?)",
+            [.text(stored.name), .text(project.path), .text(project.note)])
         guard inserted == 1 else { throw DuskError.duplicateProject }
         stored.id = db.lastInsertRowID
         try sealLocked(Self.projectRecord(stored.id), Self.fields(stored))
@@ -475,13 +502,26 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
                 }
                 var stored = project
                 stored.name = name
-                let changed = try db.execute(
-                    "UPDATE projects SET name=?,note=? WHERE id=? AND path=? AND termux=?",
-                    [.text(name), .text(project.note), .int(project.id), .text(project.path), .bool(project.termux)])
-                guard changed == 1 else { throw DuskError.stale }
-                try sealLocked(Self.projectRecord(stored.id), Self.fields(stored))
+                // The column is resealed as stored, so it must be the sealed one.
+                guard let legacyShell = try sealedShellLocked(project) else { throw DuskError.stale }
+                try db.execute("UPDATE projects SET name=?,note=? WHERE id=?",
+                               [.text(name), .text(project.note), .int(project.id)])
+                try sealLocked(Self.projectRecord(stored.id), Self.fields(stored, legacyShell: legacyShell))
             }
         }
+    }
+
+    /// The `termux` column of the stored row of `project` (same id and path) when its seal
+    /// holds; nil when there is no such row or it was changed outside the store.
+    private func sealedShellLocked(_ project: Project) throws -> Bool? {
+        let rows = try db.query("""
+            SELECT id,name,path,termux,note,(SELECT mac FROM seals WHERE record='project:'||id) FROM projects
+            WHERE id=? AND path=?
+            """, [.int(project.id), .text(project.path)]) { row in (try Self.projectRow(row), row.optionalString(5)) }
+        guard let (row, mac) = rows.first,
+              sealer.verify(mac, Self.projectRecord(row.project.id), Self.fields(row.project, legacyShell: row.legacyShell))
+        else { return nil }
+        return row.legacyShell
     }
 
     public func forgetProject(_ id: Int64) throws {

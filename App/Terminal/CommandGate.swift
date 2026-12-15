@@ -203,7 +203,7 @@ final class CommandGate {
         let project = s.project(for: s.generating)
         let server = command.server == s.settings.endpoint || s.settings.profiles.contains { $0.endpoint == command.server }
         let matchesTurn = s.remote && s.settings.terminalTool && s.generating != nil && server
-            && command.termux == (project?.termux ?? s.settings.termux) && command.root == (project?.path ?? "")
+            && command.root == (project?.path ?? "")
         switch policy.admit(CommandFacts(markedForReview: manual == command.id, matchesTurn: matchesTurn)) {
         case .allow: break
         case .ask: return nil

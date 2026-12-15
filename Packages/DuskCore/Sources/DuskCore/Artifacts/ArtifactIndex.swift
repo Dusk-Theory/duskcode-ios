@@ -1,7 +1,7 @@
-// The walk over a chat's folders and the deletion of one file. The shell, a-Shell and the
-// Files app write these folders, so links are never followed: the walk skips them, and a
-// deletion opens each folder on the way with O_NOFOLLOW and removes the file relative to its
-// folder, so a link swapped in meanwhile cannot redirect it (CWE-22, CWE-59, CWE-367).
+// The walk over a chat's folders and the deletion of one file. The shell and the Files app
+// write these folders, so links are never followed: the walk skips them, and a deletion
+// opens each folder on the way with O_NOFOLLOW and removes the file relative to its folder,
+// so a link swapped in meanwhile cannot redirect it (CWE-22, CWE-59, CWE-367).
 import Foundation
 
 /// Lists and deletes artifacts under root folders.

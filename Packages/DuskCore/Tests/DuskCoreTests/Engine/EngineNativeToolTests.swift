@@ -29,7 +29,7 @@ final class Counter: @unchecked Sendable {
 }
 
 private func native(_ id: Int64, _ tool: String, _ arguments: String) -> Command {
-    Command(id: id, text: tool, server: endpoint, termux: false, timeout: 10, tool: tool, arguments: arguments)
+    Command(id: id, text: tool, server: endpoint, timeout: 10, tool: tool, arguments: arguments)
 }
 
 @Test func aReadToolRunsAtOnceAndLeavesAStep() async throws {

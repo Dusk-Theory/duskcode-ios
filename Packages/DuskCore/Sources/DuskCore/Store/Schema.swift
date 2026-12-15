@@ -1,5 +1,5 @@
 // The SQL of native/src/databases/schema.sql and v3.sql, verbatim, so versions 1...4 are
-// the file format Android uses. Versions 5 and 6 and the `seals` table are iOS-only (decision D2):
+// the file format Android uses. Versions 5 to 7 and the `seals` table are iOS-only (decision D2):
 // a database stays on its device and Android never opens an iOS one, so the formats may
 // part. Android's migrator only checks `user_version < n`, so it would leave v5 alone, but it
 // would not keep `created`, `updated`, `pinned` or `folder` up to date.
@@ -112,6 +112,12 @@ enum Schema {
         CREATE INDEX IF NOT EXISTS schedule_due ON schedules(enabled,next);
         PRAGMA user_version = 6;
         """
+
+    /// iOS-only: the built-in shell is the only shell. `projects.termux` stays, as Android's
+    /// format has it, and every project created from now on stores 0; before this runs
+    /// `SQLiteStore` moves the sealed a-Shell projects (`termux` 1) it can to 0. No table
+    /// changes. May run again.
+    static let v7 = "PRAGMA user_version = 7;"
 
     /// Not in Android's format: the MAC of every sealed record (see `Sealer`), run on every
     /// open. A table of its own leaves Android's tables as they are; a record whose row is

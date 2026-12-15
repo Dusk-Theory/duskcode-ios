@@ -69,8 +69,9 @@ private func failure(_ raw: String) -> String? {
     #expect(catalog.offered(Settings(terminalTool: true)).map(\.name) == catalog.names)
     #expect(!catalog.offered(Settings(terminalTool: true, toolsOff: ["terminal"])).contains { $0.name == "terminal" })
     // The terminal spec is the one Android's request carried.
-    let terminal = JSON.string(ToolSpec.terminal(termux: true).value)
-    #expect(terminal.contains(#""additionalProperties":false"#) && terminal.contains("a-Shell"))
+    let terminal = JSON.string(ToolSpec.terminal().value)
+    #expect(terminal.contains(#""additionalProperties":false"#) && terminal.contains("built-in iOS shell"))
+    #expect(!terminal.contains("a-Shell") && !terminal.contains("Shortcut"))
     #expect(ToolCatalog.isName("read_file") && !ToolCatalog.isName("Read") && !ToolCatalog.isName("1x"))
 }
 
@@ -80,10 +81,14 @@ private func failure(_ raw: String) -> String? {
     #expect(step.tool == nil && step.arguments == nil && step.isTerminal && step.command == "ls")
     let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(step)) as? [String: Any]
     #expect(encoded?["tool"] == nil && encoded?["arguments"] == nil)
-    let native = ActivityStep(Command(id: 1, text: "Read a", server: "", termux: true, timeout: 1, root: "demo",
+    // A step that ran in a-Shell reads as a terminal step; the shell is not written back.
+    let ranOutside = android.replacingOccurrences(of: #""termux":false"#, with: #""termux":true"#)
+    let aShell = try JSONDecoder().decode(ActivityStep.self, from: Data(ranOutside.utf8))
+    #expect(aShell == step && encoded?["termux"] == nil)
+    let native = ActivityStep(Command(id: 1, text: "Read a", server: "", timeout: 1, root: "demo",
                                       tool: "read_file", arguments: #"{"path":"a"}"#),
                               output: String(repeating: "x", count: 5000))
-    #expect(native.tool == "read_file" && !native.termux && native.output.count == ActivityStep.maxText)
+    #expect(native.tool == "read_file" && native.output.count == ActivityStep.maxText)
     let back = try JSONDecoder().decode(ActivityStep.self, from: JSONEncoder().encode(native))
     #expect(back == native)
 }

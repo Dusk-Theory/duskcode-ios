@@ -74,8 +74,6 @@ extension Snapshot {
 
     /// Project of the active chat.
     public var project: Project? { project(for: active) }
-    /// Shell of the active chat: its project's, else the default from settings.
-    public var shell: Bool { project?.termux ?? settings.termux }
     /// Where the active chat's commands run: its project's path, else its session folder,
     /// else "" (the workspace).
     public var root: String { project?.path ?? chats.first { $0.id == active }?.folder ?? "" }

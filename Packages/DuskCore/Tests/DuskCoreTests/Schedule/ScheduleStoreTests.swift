@@ -11,7 +11,7 @@ private func remove(_ path: String) {
     for suffix in ["", "-journal", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: path + suffix) }
 }
 
-private let demo = Project(id: 0, name: "Demo", path: "demo", termux: false, note: "")
+private let demo = Project(id: 0, name: "Demo", path: "demo", note: "")
 
 private func task(_ id: String, project: Int64, chat: Int64? = nil, next: Int64? = 10) -> Schedule {
     Schedule(id: id, project: project, chat: chat, title: "Morning", prompt: "check the build",
@@ -38,7 +38,7 @@ private func task(_ id: String, project: Int64, chat: Int64? = nil, next: Int64?
         #expect(try legacy.userVersion == 5)
     }
     let store = try SQLiteStore(path: path, sealer: .adoptingFixture)
-    #expect(try store.db.userVersion == 6)
+    #expect(try store.db.userVersion == 7)
     #expect(try store.history(1).map(\.content) == ["hello"])
     #expect(try store.schedules().isEmpty)
     try store.saveSchedule(task("a", project: 1, chat: 1), created: 1)
@@ -46,7 +46,7 @@ private func task(_ id: String, project: Int64, chat: Int64? = nil, next: Int64?
     // A file whose version was set back runs v6 again without harm.
     try store.db.batch("PRAGMA user_version = 5")
     let again = try SQLiteStore(path: path)
-    #expect(try again.db.userVersion == 6)
+    #expect(try again.db.userVersion == 7)
     #expect(try again.schedules().map(\.id) == ["a"])
 }
 

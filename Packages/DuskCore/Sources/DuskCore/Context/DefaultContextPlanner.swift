@@ -3,7 +3,7 @@ import Foundation
 public struct DefaultContextPlanner: ContextPlanner {
     private let tokens: any TokenCounter
     /// The `tools` JSON a turn with these settings sends (`ToolCatalog.json`), counted into
-    /// `usage.tools`. `termux` is already the chat's shell.
+    /// `usage.tools`.
     private let tools: @Sendable (_ settings: Settings) -> String
     /// The MCP servers' share of that JSON, counted into `usage.mcp`.
     private let mcp: @Sendable (_ settings: Settings) -> String
@@ -14,13 +14,6 @@ public struct DefaultContextPlanner: ContextPlanner {
         self.tokens = tokens
         self.tools = tools
         self.mcp = mcp
-    }
-
-    /// `settings` with the shell of the chat's project.
-    private static func shell(_ settings: Settings, _ project: Project?) -> Settings {
-        var settings = settings
-        settings.termux = project?.termux ?? settings.termux
-        return settings
     }
 
     /// Drop whole exchanges from the outgoing request only. A pin protects the question and
@@ -35,7 +28,7 @@ public struct DefaultContextPlanner: ContextPlanner {
         let system = settings.prompt + (remote && settings.labels ? Marks.promptNote : "")
         var usage = Usage(
             system: tokens.count(system),
-            tools: remote && settings.terminalTool ? tokens.count(tools(Self.shell(settings, project))) : 0,
+            tools: remote && settings.terminalTool ? tokens.count(tools(settings)) : 0,
             mcp: remote && settings.terminalTool ? tokens.count(mcp(settings)) : 0,
             project: tokens.count(projectNote),
             note: tokens.count(note),

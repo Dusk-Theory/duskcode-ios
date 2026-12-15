@@ -17,10 +17,10 @@ public struct Report: Codable, Sendable, Equatable {
 /// A finished (or stopped) tool step stored with the user message that started the turn.
 /// `output` is capped at 4096 characters by the engine. Android's rows have no `tool` and
 /// `arguments` and decode as terminal steps; a native tool's step has `tool` set,
-/// `command` holding its summary line and `arguments` its (capped) arguments JSON.
+/// `command` holding its summary line and `arguments` its (capped) arguments JSON. Older
+/// rows also carry `termux` (which shell ran the command); it is ignored.
 public struct ActivityStep: Codable, Sendable, Equatable {
     public var command: String
-    public var termux: Bool
     public var path: String
     public var output: String
     public var stopped: Bool
@@ -32,10 +32,9 @@ public struct ActivityStep: Codable, Sendable, Equatable {
     /// folder (`ImageStore`). iOS-only key.
     public var image: String?
 
-    public init(command: String, termux: Bool, path: String, output: String, stopped: Bool, report: Report = Report(),
+    public init(command: String, path: String, output: String, stopped: Bool, report: Report = Report(),
                 tool: String? = nil, arguments: String? = nil, image: String? = nil) {
         self.command = command
-        self.termux = termux
         self.path = path
         self.output = output
         self.stopped = stopped
@@ -48,7 +47,7 @@ public struct ActivityStep: Codable, Sendable, Equatable {
     /// The step of `command` with what came of it. Output and arguments are capped at
     /// `maxText` characters: the transcript is not an archive of file contents.
     public init(_ command: Command, output: String, stopped: Bool = false, report: Report = Report(), image: String? = nil) {
-        self.init(command: command.text, termux: command.isTerminal && command.termux, path: command.root,
+        self.init(command: command.text, path: command.root,
                   output: Self.capped(output), stopped: stopped, report: report,
                   tool: command.isTerminal ? nil : command.tool, arguments: command.arguments.map(Self.capped),
                   image: image)

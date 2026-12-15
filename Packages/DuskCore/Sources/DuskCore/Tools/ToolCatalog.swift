@@ -110,8 +110,8 @@ public struct ToolCatalog: Sendable {
 }
 
 /// The `terminal` tool. Only its words and schema live here: its calls stay `Command`s that
-/// the app runs in the chat's shell under `CommandPolicy` (access modes, a-Shell routing,
-/// the app-data guard), exactly as before the registry.
+/// the app runs in the built-in shell under `CommandPolicy` (access modes, the app-data
+/// guard), exactly as before the registry.
 public struct TerminalTool: AgentTool {
     public static let name = "terminal"
 
@@ -120,15 +120,9 @@ public struct TerminalTool: AgentTool {
     public var name: String { Self.name }
     public var access: ToolAccess { .shell }
     public var schema: ToolSchema { ToolSchema([.init("command", .string(maxBytes: Limits.command), required: true)]) }
-    public var description: String { description(termux: false) }
-
-    public func description(for settings: Settings) -> String { description(termux: settings.termux) }
-
-    public func description(termux: Bool) -> String {
-        let environment = termux
-            ? "a-Shell in the selected working directory"
-            : "the built-in iOS shell in the selected working directory"
-        return "Run one noninteractive command in \(environment). Multiple calls execute in order, each in a fresh shell. "
+    public var description: String {
+        "Run one noninteractive command in the built-in iOS shell in the selected working directory. "
+            + "Multiple calls execute in order, each in a fresh shell. "
             + "The app handles permissions. Use relative paths and do not request secrets."
     }
 
@@ -142,8 +136,8 @@ public struct TerminalTool: AgentTool {
 
 extension ToolSpec {
     /// The terminal as a request without a catalog offers it.
-    public static func terminal(termux: Bool) -> ToolSpec {
+    public static func terminal() -> ToolSpec {
         let tool = TerminalTool()
-        return ToolSpec(name: tool.name, description: tool.description(termux: termux), schema: tool.schema)
+        return ToolSpec(name: tool.name, description: tool.description, schema: tool.schema)
     }
 }

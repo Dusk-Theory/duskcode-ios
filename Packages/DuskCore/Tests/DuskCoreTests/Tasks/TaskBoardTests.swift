@@ -45,7 +45,7 @@ import Testing
     try await f.connect()
     f.provider.run { request, handlers in
         func tasks(_ id: Int64, _ arguments: String) -> Command {
-            Command(id: id, text: "tasks", server: endpoint, termux: false, timeout: 10, tool: "tasks", arguments: arguments)
+            Command(id: id, text: "tasks", server: endpoint, timeout: 10, tool: "tasks", arguments: arguments)
         }
         guard request.tools.contains(where: { $0.name == "tasks" }) else { throw DuskError("no tasks tool") }
         _ = try await handlers.ask(tasks(1, #"{"action":"add","task":"Ship","items":["Build",{"text":"Test"}]}"#))

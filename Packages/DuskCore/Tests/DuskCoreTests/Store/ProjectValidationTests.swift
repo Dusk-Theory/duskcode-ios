@@ -6,7 +6,7 @@ import Testing
 @Test func projectPathsAreSplitAtEverySlashScalar() throws {
     let store = try SQLiteStore(path: ":memory:")
     func valid(_ path: String) -> Bool {
-        SQLiteStore.validProject(Project(id: 0, name: "n", path: path, termux: false, note: ""))
+        SQLiteStore.validProject(Project(id: 0, name: "n", path: path, note: ""))
     }
     // A combining mark joins the slash before it into one Character, but sh and the file
     // system still see "..", "" and ".".
@@ -22,6 +22,6 @@ import Testing
     #expect(valid(String(repeating: "я", count: 256)))
     #expect(!valid(String(repeating: "я", count: 257)))
     #expect(throws: DuskError.invalidProject) {
-        try store.saveProject(chat: 1, project: Project(id: 0, name: "n", path: "../\u{301}", termux: false, note: ""))
+        try store.saveProject(chat: 1, project: Project(id: 0, name: "n", path: "../\u{301}", note: ""))
     }
 }

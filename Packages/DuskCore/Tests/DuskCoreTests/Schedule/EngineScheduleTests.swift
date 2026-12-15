@@ -30,8 +30,7 @@ private struct ScheduleFixture {
 
     /// A project with its first chat; returns the project's id.
     func project() async throws -> Int64 {
-        let state = try await engine.execute(.createProject(project: Project(id: 0, name: "Demo", path: "demo", termux: false,
-                                                                            note: "")))
+        let state = try await engine.execute(.createProject(project: Project(id: 0, name: "Demo", path: "demo", note: "")))
         return state.projects[0].id
     }
 
@@ -186,13 +185,13 @@ private func daily(_ project: Int64, chat: Int64? = nil, title: String = "Mornin
     let id = try #require(try await f.engine.execute(.saveSchedule(draft: daily(project, chat: chat))).schedules?[0].id)
     f.provider.run { request, handlers in
         guard request.tools.map(\.name) == ["echo"] else { throw DuskError("only reading tools are offered") }
-        let shell = try await handlers.ask(Command(id: 1, text: "rm -rf .", server: endpoint, termux: false, timeout: 10))
-        let aShell = try await handlers.ask(Command(id: 2, text: "ls", server: endpoint, termux: true, timeout: 10))
-        let write = try await handlers.ask(Command(id: 3, text: "write", server: endpoint, termux: false, timeout: 10,
+        let shell = try await handlers.ask(Command(id: 1, text: "rm -rf .", server: endpoint, timeout: 10))
+        let listing = try await handlers.ask(Command(id: 2, text: "ls", server: endpoint, timeout: 10))
+        let write = try await handlers.ask(Command(id: 3, text: "write", server: endpoint, timeout: 10,
                                                    tool: "write", arguments: #"{"text":"x"}"#))
-        let read = try await handlers.ask(Command(id: 4, text: "echo", server: endpoint, termux: false, timeout: 10,
+        let read = try await handlers.ask(Command(id: 4, text: "echo", server: endpoint, timeout: 10,
                                                   tool: "echo", arguments: #"{"text":"hi"}"#))
-        return [shell, aShell, write, read].joined(separator: "|")
+        return [shell, listing, write, read].joined(separator: "|")
     }
     _ = try await f.engine.execute(.runSchedule(id: id))
     let done = try await f.idle()

@@ -13,7 +13,7 @@ func roundTrip<T: Codable & Equatable>(_ value: T) throws {
     #expect(try JSONDecoder().decode(T.self, from: data) == value)
 }
 
-let sampleStep = ActivityStep(command: "ls", termux: false, path: "demo", output: "exit 0\n", stopped: false,
+let sampleStep = ActivityStep(command: "ls", path: "demo", output: "exit 0\n", stopped: false,
     report: Report(elapsed: 12, code: 0, changes: Changes(files: [
         FileDiff(path: "a.txt", kind: "modified", added: 1, removed: 1, patch: "-b\n+c\n", truncated: false),
     ], partial: false)))

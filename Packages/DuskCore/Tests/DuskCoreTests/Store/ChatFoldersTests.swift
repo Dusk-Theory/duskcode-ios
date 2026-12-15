@@ -66,7 +66,7 @@ private let day = Date(timeIntervalSince1970: 1_765_800_000) // 15 Dec 2025, 12:
         #expect(!ChatFolders.isFolder(bad), "\(bad)")
     }
     #expect(ChatFolders.reserves("chats") && ChatFolders.reserves("Chats/x") && !ChatFolders.reserves("chatsx/y"))
-    #expect(!SQLiteStore.validProject(Project(id: 0, name: "P", path: "chats/x", termux: false, note: "")))
+    #expect(!SQLiteStore.validProject(Project(id: 0, name: "P", path: "chats/x", note: "")))
     let store = try SQLiteStore(path: ":memory:")
     try store.setFolder(chat: 1, folder: "../../Library")
     #expect(try store.folder(chat: 1) == .none)

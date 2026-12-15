@@ -15,7 +15,7 @@ private func expectError(_ expected: DuskError, _ body: () throws -> Void) {
     #expect(throws: expected) { try body() }
 }
 
-private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", output: "private output",
+private let activity = ActivityStep(command: "pwd", path: "demo", output: "private output",
                                     stopped: false, report: Report())
 
 // MARK: Ports of the Rust tests
@@ -62,7 +62,7 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
         try store.pin(chat: 1, message: 2, pinned: true)
     }
     let store = try SQLiteStore(path: path)
-    #expect(try store.db.userVersion == 6)
+    #expect(try store.db.userVersion == 7)
     expectError(.stale) { try store.fork(chat: 1, through: 99, title: "invalid") }
     let branch = try store.fork(chat: 1, through: 2, title: "Branch")
     #expect(try store.active() == branch)
@@ -100,7 +100,7 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
 @Test func foldersFollowBranchesAndForgettingPreservesHistory() throws {
     let store = try SQLiteStore(path: ":memory:")
     let chat = try store.active()
-    try store.saveProject(chat: chat, project: Project(id: 0, name: "Example", path: "demo", termux: true, note: "Kotlin"))
+    try store.saveProject(chat: chat, project: Project(id: 0, name: "Example", path: "demo", note: "Kotlin"))
     let project = try #require(try store.projectID(chat: chat))
     try store.setPolicy(chat: chat, policy: Policy(turns: 3))
     try store.append(chat: chat, role: "user", content: "hello", detail: "", elapsed: nil)
@@ -128,7 +128,7 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
     #expect(try store.history(1).isEmpty)
     #expect(try store.projects().isEmpty)
     #expect(try store.policy(chat: 1) == .default)
-    #expect(try store.db.userVersion == 6)
+    #expect(try store.db.userVersion == 7)
 }
 
 @Test func reopeningDoesNotAddChatsOrResetSettings() throws {
@@ -264,7 +264,7 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
     let store = try SQLiteStore(path: ":memory:")
     try store.append(chat: 1, role: "user", content: "go", detail: "", elapsed: nil)
     let user = try store.lastMessage(1)
-    let second = ActivityStep(command: "ls", termux: false, path: "", output: "a\nb", stopped: true,
+    let second = ActivityStep(command: "ls", path: "", output: "a\nb", stopped: true,
         report: Report(elapsed: 12, code: 0, changes: Changes(files: [
             FileDiff(path: "a.txt", kind: "added", added: 1, removed: 0, patch: "+a\n", truncated: false),
         ], partial: true)))
@@ -314,7 +314,7 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
     let reply = try store.lastMessage(1)
     try store.append(chat: 1, role: "user", content: "two", detail: "", elapsed: nil)
     let later = try store.lastMessage(1)
-    try store.record(message: later, activity: ActivityStep(command: "later", termux: false, path: "", output: "", stopped: false))
+    try store.record(message: later, activity: ActivityStep(command: "later", path: "", output: "", stopped: false))
 
     let fork = try store.fork(chat: 1, through: reply, title: "Fork")
     #expect(try store.active() == fork)
@@ -336,12 +336,11 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
 
 @Test func projectsAreSortedCaseInsensitivelyAndDuplicatesRejected() throws {
     let store = try SQLiteStore(path: ":memory:")
-    try store.saveProject(chat: 1, project: Project(id: 0, name: "beta", path: "b", termux: false, note: ""))
-    try store.saveProject(chat: 1, project: Project(id: 0, name: "  Alpha ", path: "a/x", termux: false, note: ""))
-    // Same path, other shell: allowed.
-    try store.saveProject(chat: 1, project: Project(id: 0, name: "Gamma", path: "b", termux: true, note: ""))
+    try store.saveProject(chat: 1, project: Project(id: 0, name: "beta", path: "b", note: ""))
+    try store.saveProject(chat: 1, project: Project(id: 0, name: "  Alpha ", path: "a/x", note: ""))
+    try store.saveProject(chat: 1, project: Project(id: 0, name: "Gamma", path: "c", note: ""))
     expectError(.duplicateProject) {
-        try store.saveProject(chat: 1, project: Project(id: 0, name: "Dup", path: "b", termux: false, note: ""))
+        try store.saveProject(chat: 1, project: Project(id: 0, name: "Dup", path: "b", note: ""))
     }
     let projects = try store.projects()
     #expect(projects.map(\.name) == ["Alpha", "beta", "Gamma"])
@@ -351,28 +350,28 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
 
 @Test func updatingAProjectChangesOnlyNameAndNote() throws {
     let store = try SQLiteStore(path: ":memory:")
-    try store.saveProject(chat: 1, project: Project(id: 0, name: "One", path: "one", termux: false, note: "a"))
+    try store.saveProject(chat: 1, project: Project(id: 0, name: "One", path: "one", note: "a"))
     var project = try store.projects()[0]
     let other = try store.newChat()
     try store.attach(chat: other, project: nil)
     project.name = " Renamed "
     project.note = "b"
     try store.saveProject(chat: other, project: project)
-    #expect(try store.projects() == [Project(id: project.id, name: "Renamed", path: "one", termux: false, note: "b")])
+    #expect(try store.projects() == [Project(id: project.id, name: "Renamed", path: "one", note: "b")])
     #expect(try store.projectID(chat: other) == nil)
     var moved = project
     moved.path = "two"
     expectError(.stale) { try store.saveProject(chat: 1, project: moved) }
-    var switched = project
-    switched.termux = true
-    expectError(.stale) { try store.saveProject(chat: 1, project: switched) }
+    var gone = project
+    gone.id = 99
+    expectError(.stale) { try store.saveProject(chat: 1, project: gone) }
 }
 
 @Test func projectValidationMatchesRust() throws {
     let store = try SQLiteStore(path: ":memory:")
     func invalid(_ name: String = "n", path: String = "p", note: String = "") {
         expectError(.invalidProject) {
-            try store.saveProject(chat: 1, project: Project(id: 0, name: name, path: path, termux: false, note: note))
+            try store.saveProject(chat: 1, project: Project(id: 0, name: name, path: path, note: note))
         }
     }
     invalid(" ")
@@ -390,7 +389,7 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
     invalid(path: String(repeating: "x", count: 513))
     #expect(try store.projects().isEmpty)
     try store.saveProject(chat: 1, project: Project(id: 0, name: String(repeating: "x", count: 320),
-        path: "ok/.hidden/a..b/" + String(repeating: "x", count: 496), termux: false,
+        path: "ok/.hidden/a..b/" + String(repeating: "x", count: 496),
         note: String(repeating: "x", count: Limits.noteCharacters)))
     #expect(try store.projects().count == 1)
 }
@@ -403,14 +402,14 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
     // 12000 two-byte letters and 12000 flags (8 bytes each) are within the limit.
     for (index, unit) in ["ж", "🇷🇺"].enumerated() {
         let note = String(repeating: unit, count: 12_000)
-        try store.saveProject(chat: 1, project: Project(id: 0, name: "P\(index)", path: "p\(index)", termux: false, note: note))
+        try store.saveProject(chat: 1, project: Project(id: 0, name: "P\(index)", path: "p\(index)", note: note))
         try store.setPolicy(chat: 1, policy: Policy(note: note))
         #expect(try store.policy(chat: 1).note == note)
     }
     #expect(try store.projects().map(\.note.count) == [12_000, 12_000])
     let over = String(repeating: "x", count: 12_001)
     expectError(.invalidProject) {
-        try store.saveProject(chat: 1, project: Project(id: 0, name: "Q", path: "q", termux: false, note: over))
+        try store.saveProject(chat: 1, project: Project(id: 0, name: "Q", path: "q", note: over))
     }
     var project = try store.projects()[0]
     project.note = over
@@ -435,7 +434,7 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
 
 @Test func attachChecksChatAndProject() throws {
     let store = try SQLiteStore(path: ":memory:")
-    try store.saveProject(chat: 1, project: Project(id: 0, name: "P", path: "p", termux: false, note: ""))
+    try store.saveProject(chat: 1, project: Project(id: 0, name: "P", path: "p", note: ""))
     let project = try #require(try store.projectID(chat: 1))
     try store.attach(chat: 1, project: nil)
     #expect(try store.projectID(chat: 1) == nil)
@@ -483,15 +482,15 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
 
 @Test func createProjectAddsTheProjectAndAChatInOneStep() throws {
     let store = try SQLiteStore(path: ":memory:")
-    let chat = try store.createProject(Project(id: 0, name: " App ", path: "app", termux: false, note: ""), created: 5)
+    let chat = try store.createProject(Project(id: 0, name: " App ", path: "app", note: ""), created: 5)
     #expect(try store.active() == chat && chat != 1)
     let project = try #require(try store.projects().first)
     #expect(project.name == "App")
     #expect(try store.projectID(chat: chat) == project.id)
     #expect(try store.projectID(chat: 1) == nil)
     // A duplicate or invalid project leaves no chat behind.
-    expectError(.duplicateProject) { try store.createProject(Project(id: 0, name: "B", path: "app", termux: false, note: ""), created: 6) }
-    expectError(.invalidProject) { try store.createProject(Project(id: 0, name: "C", path: "../x", termux: false, note: ""), created: 6) }
+    expectError(.duplicateProject) { try store.createProject(Project(id: 0, name: "B", path: "app", note: ""), created: 6) }
+    expectError(.invalidProject) { try store.createProject(Project(id: 0, name: "C", path: "../x", note: ""), created: 6) }
     #expect(try store.list().count == 2)
     #expect(try store.active() == chat)
     try store.pinChat(1, pinned: true)

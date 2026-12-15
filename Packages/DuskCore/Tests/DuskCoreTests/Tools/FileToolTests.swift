@@ -175,10 +175,10 @@ private func run(_ tool: some AgentTool, _ json: String, _ context: ToolContext)
     let folders = ChatFolders(workspace: w.workspace, temporary: w.base.appending(path: "tmp"))
     let f = try await Fixture(folders: folders)
     try await f.connect()
-    _ = try await f.engine.execute(.saveProject(chat: 1, project: Project(id: 0, name: "Demo", path: "demo", termux: false, note: "")))
+    _ = try await f.engine.execute(.saveProject(chat: 1, project: Project(id: 0, name: "Demo", path: "demo", note: "")))
     f.provider.run { _, handlers in
         func native(_ id: Int64, _ tool: String, _ arguments: String) -> Command {
-            Command(id: id, text: tool, server: endpoint, termux: false, timeout: 10, tool: tool, arguments: arguments)
+            Command(id: id, text: tool, server: endpoint, timeout: 10, tool: tool, arguments: arguments)
         }
         _ = try await handlers.ask(native(1, "read_file", #"{"path":"a.txt"}"#))
         return try await handlers.ask(native(2, "edit_file", #"{"path":"a.txt","old_text":"two","new_text":"2"}"#))

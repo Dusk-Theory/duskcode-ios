@@ -65,7 +65,7 @@ private struct DiskFixture {
     let f = try await Fixture()
     let saved = try await f.refresh().active
     let project = try #require(try await f.engine.execute(.saveProject(
-        chat: saved, project: Project(id: 0, name: "P", path: "p", termux: false, note: ""))).project)
+        chat: saved, project: Project(id: 0, name: "P", path: "p", note: ""))).project)
     let first = try await f.engine.execute(.start(project: project.id, temporary: true))
     #expect(first.active < 0 && first.project?.id == project.id)
     // An empty temporary chat of the same project is kept.

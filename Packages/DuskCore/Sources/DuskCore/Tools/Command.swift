@@ -11,7 +11,6 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
     public var id: Int64
     public var text: String
     public var server: String
-    public var termux: Bool
     public var timeout: Int
     public var root: String
     public var message: Int64
@@ -31,13 +30,12 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
     /// command instead of running it or asking, in every mode (D23). Filled by the engine.
     public var unattended: Bool
 
-    public init(id: Int64, text: String, server: String, termux: Bool, timeout: Int, root: String = "",
+    public init(id: Int64, text: String, server: String, timeout: Int, root: String = "",
                 message: Int64 = 0, step: Int64 = 1, position: Int = 1, batch: Int = 1, access: String? = nil,
                 tool: String? = nil, arguments: String? = nil, accessClass: ToolAccess? = nil, unattended: Bool = false) {
         self.id = id
         self.text = text
         self.server = server
-        self.termux = termux
         self.timeout = timeout
         self.root = root
         self.message = message
@@ -59,7 +57,6 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
         id = try c.decode(Int64.self, forKey: .id)
         text = try c.decode(String.self, forKey: .text)
         server = try c.decode(String.self, forKey: .server)
-        termux = try c.decode(Bool.self, forKey: .termux)
         timeout = try c.decode(Int.self, forKey: .timeout)
         root = try c.decodeIfPresent(String.self, forKey: .root) ?? ""
         message = try c.decodeIfPresent(Int64.self, forKey: .message) ?? 0

@@ -13,8 +13,8 @@ private let now = Date(timeIntervalSince1970: 1_765_800_000) // 15 Dec 2025, 12:
 private func daysAgo(_ days: Double) -> Int64 { Int64((now.timeIntervalSince1970 - days * 86_400) * 1000) }
 
 @Test func historySortsEveryChatIntoOneSection() {
-    let projects = [Project(id: 1, name: "Äpp", path: "app", termux: false, note: ""),
-                    Project(id: 2, name: "Empty", path: "e", termux: false, note: "")]
+    let projects = [Project(id: 1, name: "Äpp", path: "app", note: ""),
+                    Project(id: 2, name: "Empty", path: "e", note: "")]
     let chats = [
         Chat(id: -1, title: "Scratch"),
         Chat(id: 9, title: "Pinned in project", project: 1, pinned: true, updated: daysAgo(40)),

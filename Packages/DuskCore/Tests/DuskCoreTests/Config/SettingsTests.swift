@@ -5,7 +5,7 @@ import Testing
 @Test func settingsDefaultsAndValidation() throws {
     let s = Settings.default
     #expect(s.effort == "medium" && s.zoom == 100 && s.stream && s.timeout == 90 && s.commandTimeout == 30)
-    #expect(!s.sendEffort && !s.rememberProvider && !s.termux && !s.terminalTool && !s.wrapCode)
+    #expect(!s.sendEffort && !s.rememberProvider && !s.terminalTool && !s.wrapCode)
     #expect(s.autoLimit == 0 && s.outputLimit == 0 && s.steps == 0 && s.limitSource.isEmpty)
     #expect(s.prompt.hasPrefix("Ты Duskcode"))
     try s.validate(remote: false)

@@ -4,7 +4,7 @@ import Testing
 
 private let snapshot = Snapshot(
     active: 2,
-    projects: [Project(id: 1, name: "Demo", path: "demo", termux: true, note: "n")],
+    projects: [Project(id: 1, name: "Demo", path: "demo", note: "n")],
     policy: Policy(turns: 3, threshold: 80, note: "keep"),
     chats: [Chat(id: 2, title: "Second", project: 1), Chat(id: 1, title: "")],
     messages: [
@@ -14,7 +14,7 @@ private let snapshot = Snapshot(
     settings: Settings(endpoint: "https://example.org/v1", remoteModel: "gpt-4o", autoLimit: 128_000, limitSource: "family"),
     usage: Usage(system: 10, tools: 20, history: 30, project: 4, note: 5, reserve: 6, omitted: 1, pinned: 7, draft: 8, live: 9),
     remote: true, hasKey: true, generating: 2, partial: "he", elapsed: 150,
-    command: Command(id: 12, text: "ls", server: "https://example.org/v1", termux: true, timeout: 30, root: "demo",
+    command: Command(id: 12, text: "ls", server: "https://example.org/v1", timeout: 30, root: "demo",
                      message: 5, step: 2, position: 1, batch: 2)
 )
 
@@ -25,7 +25,7 @@ private let snapshot = Snapshot(
                                  "remote", "hasKey", "generating", "partial", "elapsed", "command"])
     #expect(Set(try json(snapshot.settings).keys) == [
         "effort", "prompt", "sendEffort", "rememberProvider", "endpoint", "remoteModel", "autoLimit", "limitSource",
-        "zoom", "stream", "outputLimit", "timeout", "termux", "terminalTool", "commandTimeout", "steps", "wrapCode",
+        "zoom", "stream", "outputLimit", "timeout", "terminalTool", "commandTimeout", "steps", "wrapCode",
     ])
     #expect(Set(try json(snapshot.usage).keys) == ["system", "tools", "history", "mcp", "project", "note", "reserve",
                                                    "omitted", "pinned", "draft", "live"])
@@ -56,14 +56,14 @@ private let snapshot = Snapshot(
 
 @Test func snapshotHelpersFollowTheProject() {
     #expect(snapshot.project?.name == "Demo")
-    #expect(snapshot.shell && snapshot.root == "demo")
+    #expect(snapshot.root == "demo")
     #expect(snapshot.project(for: 1) == nil)
     #expect(snapshot.usage.total == 10 + 20 + 30 + 4 + 5 + 9 + 8)
     #expect(DuskError.window(8192).name == "dusk.window")
 }
 
 @Test func progressAndReceiptMergeLikeTheKotlinBridge() {
-    let next = Command(id: 13, text: "pwd", server: "s", termux: true, timeout: 30)
+    let next = Command(id: 13, text: "pwd", server: "s", timeout: 30)
     let progressed = snapshot.applying(TurnProgress(chat: 2, live: 42, partial: "hello", elapsed: 300, command: next))
     #expect(progressed.partial == "hello" && progressed.usage.live == 42 && progressed.elapsed == 300)
     #expect(progressed.command == next && progressed.messages == snapshot.messages)

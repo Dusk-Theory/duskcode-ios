@@ -22,7 +22,7 @@ import Testing
 
 @Test func everyRequestRoundTrips() throws {
     let all: [Request] = [
-        .saveProject(chat: 1, project: Project(id: 0, name: "P", path: "p/q", termux: false, note: "")),
+        .saveProject(chat: 1, project: Project(id: 0, name: "P", path: "p/q", note: "")),
         .attach(chat: 1, project: 3), .attach(chat: 1, project: nil), .forgetProject(id: 3),
         .context(chat: 1, policy: Policy(turns: -1, threshold: 0, note: "x")),
         .summarize(chat: 1, endpoint: "https://e/v1", model: "m"), .estimate(chat: 1, text: "t"),
@@ -35,7 +35,7 @@ import Testing
         .zoom(percent: 90), .models(endpoint: "https://e/v1", key: nil),
         .toolResult(ToolResult(id: 9, output: "out", report: sampleStep.report)), .stop,
         .start(project: 3, temporary: true), .start(project: nil, temporary: false),
-        .createProject(project: Project(id: 0, name: "N", path: "n", termux: true, note: "")),
+        .createProject(project: Project(id: 0, name: "N", path: "n", note: "")),
         .renameChat(id: -2, text: "t"), .deleteChat(id: 5), .pinChat(id: 5, pinned: true),
     ]
     #expect(Set(all.map(\.op)).count == 30)

@@ -163,7 +163,7 @@ final class ChatRouter: ChatStore, @unchecked Sendable {
         guard memory({ $0.contains(chat) }) else { throw DuskError.stale }
         try saved.saveProject(chat: chat, project: project)
         guard project.id == 0 else { return }
-        let created = try saved.projects().first { $0.path == project.path && $0.termux == project.termux }
+        let created = try saved.projects().first { $0.path == project.path }
         try attach(chat: chat, project: created?.id)
     }
 

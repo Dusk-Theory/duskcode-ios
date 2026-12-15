@@ -22,14 +22,14 @@ import Testing
 
 @Test func theRequestFollowsThePlanThePolicyAndTheProject() async throws {
     let f = try await Fixture()
-    try await f.connect { $0.prompt = "system"; $0.termux = false }
+    try await f.connect { $0.prompt = "system" }
     for text in ["first", "second", "third"] {
         f.provider.run { _, _ in "re: \(text)" }
         _ = try await f.engine.execute(.send(text: text))
         _ = try await f.idle()
     }
     let chat = try await f.refresh()
-    let project = Project(id: 0, name: "Demo", path: "apps/demo", termux: true, note: "use make")
+    let project = Project(id: 0, name: "Demo", path: "apps/demo", note: "use make")
     _ = try await f.engine.execute(.saveProject(chat: chat.active, project: project))
     _ = try await f.engine.execute(.pin(chat: chat.active, id: chat.messages[0].id, pinned: true))
     #expect(await code { try await f.engine.execute(.pin(chat: 77, id: chat.messages[0].id, pinned: true)) } == "dusk.stale")
@@ -37,7 +37,7 @@ import Testing
     let policy = Policy(turns: 2, threshold: 60, note: "be brief")
     let planned = try await f.engine.execute(.context(chat: chat.active, policy: policy))
     #expect(planned.policy == policy && planned.usage.omitted == 3 && planned.usage.pinned == 1)
-    #expect(planned.project?.path == "apps/demo" && planned.shell)
+    #expect(planned.project?.path == "apps/demo")
 
     let estimate = try await f.engine.estimate(chat: chat.active, text: "  three more words \n")
     #expect(estimate.draft == 3 && estimate.history == planned.usage.history && estimate.tools == 7)
@@ -56,9 +56,8 @@ import Testing
     #expect(request.history.map(\.content) == ["first", "third", "re: third", "fourth"])
     #expect(request.trimAt == 60)
     #expect(request.settings.prompt.hasPrefix("system\n\nuse make\n\nbe brief\n\nCurrent date: "))
-    #expect(request.settings.termux)
     // The stored settings are untouched by what one request needed.
-    #expect(done.settings.prompt == "system" && done.settings.termux == false)
+    #expect(done.settings.prompt == "system")
 
     // Nothing but the new message when the policy sends no history.
     _ = try await f.engine.execute(.pin(chat: chat.active, id: chat.messages[0].id, pinned: false))
@@ -68,7 +67,7 @@ import Testing
     _ = try await f.engine.execute(.send(text: "fifth"))
     _ = try await f.idle()
     let bare = try #require(f.provider.requests.last)
-    #expect(bare.history.map(\.content) == ["fifth"] && bare.trimAt == 0 && bare.settings.termux == false)
+    #expect(bare.history.map(\.content) == ["fifth"] && bare.trimAt == 0)
 }
 
 @Test func forkProjectsAndChatsFollowTheStore() async throws {
@@ -83,7 +82,7 @@ import Testing
     #expect(fork.chats.first { $0.id == fork.active }?.title == "Branch")
 
     let saved = try await f.engine.execute(.saveProject(
-        chat: fork.active, project: Project(id: 0, name: "Demo", path: "demo", termux: true, note: "")))
+        chat: fork.active, project: Project(id: 0, name: "Demo", path: "demo", note: "")))
     let project = try #require(saved.project)
     // Any chat but the one whose turn runs can move.
     #expect(try await f.engine.execute(.attach(chat: first.active, project: project.id)).chats

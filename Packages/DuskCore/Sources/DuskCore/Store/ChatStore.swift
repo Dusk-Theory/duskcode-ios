@@ -1,8 +1,8 @@
 import Foundation
 
 /// Persistence. One SQLite file with tables `chats`, `messages`, `preferences`, `projects`,
-/// `actions`, `tasks`, `attachments`, `schedules`; schema versions 1...6 are applied in order
-/// through `PRAGMA user_version` (1...4 are Android's format, 5 and 6 are iOS-only, see `Schema`). A new
+/// `actions`, `tasks`, `attachments`, `schedules`; schema versions 1...7 are applied in order
+/// through `PRAGMA user_version` (1...4 are Android's format, 5 to 7 are iOS-only, see `Schema`). A new
 /// file gets default settings and one empty chat, which is active. There is always at
 /// least one chat and an active chat.
 ///

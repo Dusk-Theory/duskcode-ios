@@ -41,7 +41,7 @@ private final class Recorder: Sendable {
 @Test func requestOmitsLocalMetadataAndOptionalEffort() throws {
     var s = Settings(remoteModel: "my-model")
     let history = [Message(role: "user", content: "hi", detail: "local", id: 1, pinned: true, actions: [
-        ActivityStep(command: "local command", termux: true, path: "private root", output: "local preview", stopped: false),
+        ActivityStep(command: "local command", path: "private root", output: "local preview", stopped: false),
     ])]
     let payload = OpenAIProvider.body(s, history)
     let messages = try #require(payload["messages"] as? [[String: Any]])
@@ -66,9 +66,8 @@ private final class Recorder: Sendable {
 
 @Test func toolDefinitionNamesTheShell() throws {
     let p = OpenAIProvider()
-    let builtIn = p.tools(termux: false)
-    let external = p.tools(termux: true)
-    #expect(builtIn.contains("built-in iOS shell") && external.contains("a-Shell"))
+    let builtIn = p.tools()
+    #expect(builtIn.contains("built-in iOS shell") && !builtIn.contains("a-Shell"))
     let value = try #require(JSONSerialization.jsonObject(with: Data(builtIn.utf8)) as? [[String: Any]])
     let parameters = (value[0]["function"] as? [String: Any])?["parameters"] as? [String: Any]
     #expect(parameters?["required"] as? [String] == ["command"])

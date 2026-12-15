@@ -157,23 +157,20 @@ private func history(_ count: Int, pinned: Int? = nil, content: String = String(
 @Test func planCountsEachSource() {
     let tokens = O200kTokenCounter()
     let planner = DefaultContextPlanner(tokens: tokens)
-    let s = Settings(prompt: "Be brief.", outputLimit: 300, termux: false, terminalTool: true, labels: false)
-    let project = Project(id: 1, name: "p", path: "p", termux: true, note: "Use tabs.")
+    let s = Settings(prompt: "Be brief.", outputLimit: 300, terminalTool: true, labels: false)
+    let project = Project(id: 1, name: "p", path: "p", note: "Use tabs.")
     let policy = Policy(turns: -1, threshold: 85, note: "")
     let plan = planner.plan(settings: s, remote: true, history: history(4), project: project, policy: policy, draft: 7)
     #expect(plan.prompt == "Be brief.\n\nProject instructions:\nUse tabs.")
     #expect(plan.usage.system == tokens.count("Be brief."))
     #expect(plan.usage.project == tokens.count("\n\nProject instructions:\nUse tabs."))
-    // The project's shell decides the tool description.
-    var shell = s
-    shell.termux = true
-    #expect(plan.usage.tools == tokens.count(ToolCatalog.standard.json(shell)))
+    #expect(plan.usage.tools == tokens.count(ToolCatalog.standard.json(s)))
     #expect(plan.usage.note == 0 && plan.usage.reserve == 300 && plan.usage.draft == 7)
     // turns = -1 sends no history at all.
     #expect(plan.keep == [false, false, false, false] && plan.usage.omitted == 4 && plan.usage.history == 0)
     let local = planner.plan(settings: s, remote: false, history: [], project: nil, policy: .default, draft: 0)
     #expect(local.usage.tools == 0 && local.keep.isEmpty)
-    let blankNote = Project(id: 1, name: "p", path: "p", termux: false, note: "  \n")
+    let blankNote = Project(id: 1, name: "p", path: "p", note: "  \n")
     #expect(planner.plan(settings: s, remote: true, history: [], project: blankNote, policy: .default, draft: 0).prompt == "Be brief.")
 }
 

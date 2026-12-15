@@ -22,18 +22,18 @@ public struct OpenAIProvider: ChatProvider {
 
     // MARK: Tool definition
 
-    /// The `tools` array of the terminal alone: one function whose description names the shell.
-    static func toolsValue(termux: Bool) -> [[String: Any]] {
-        [ToolSpec.terminal(termux: termux).value]
+    /// The `tools` array of the terminal alone: one function.
+    static func toolsValue() -> [[String: Any]] {
+        [ToolSpec.terminal().value]
     }
 
-    /// `tools(termux:)` without an instance, for `DefaultContextPlanner`.
-    public static func toolsJSON(termux: Bool) -> String {
-        JSON.string(toolsValue(termux: termux))
+    /// `tools()` without an instance.
+    public static func toolsJSON() -> String {
+        JSON.string(toolsValue())
     }
 
-    public func tools(termux: Bool) -> String {
-        Self.toolsJSON(termux: termux)
+    public func tools() -> String {
+        Self.toolsJSON()
     }
 
     // MARK: Request body
@@ -163,7 +163,7 @@ public struct OpenAIProvider: ChatProvider {
             var group: [[String: Any]] = [["role": "assistant", "content": result.text, "tool_calls": calls]]
             for (i, call) in asked.enumerated() {
                 step += 1
-                let command = Command(id: CommandIDs.next(), text: call.text, server: s.endpoint, termux: s.termux,
+                let command = Command(id: CommandIDs.next(), text: call.text, server: s.endpoint,
                                       timeout: s.commandTimeout, step: step, position: i + 1, batch: batch,
                                       tool: call.tool, arguments: call.arguments)
                 let output = try await handlers.ask(command)

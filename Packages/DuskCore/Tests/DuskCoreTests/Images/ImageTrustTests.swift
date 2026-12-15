@@ -8,7 +8,7 @@ private let hit = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Cat
 
 /// A step of `tool` that returned `output` for `arguments`.
 private func step(_ tool: String?, _ output: String, arguments: String? = nil) -> ActivityStep {
-    ActivityStep(command: tool ?? "ls", termux: false, path: "", output: output, stopped: false,
+    ActivityStep(command: tool ?? "ls", path: "", output: output, stopped: false,
                  tool: tool, arguments: arguments)
 }
 

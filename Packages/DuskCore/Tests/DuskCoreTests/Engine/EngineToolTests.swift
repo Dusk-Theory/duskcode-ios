@@ -8,7 +8,7 @@ import Testing
     let f = try await Fixture()
     try await f.connect()
     let chat = try await f.engine.execute(.saveProject(
-        chat: 1, project: Project(id: 0, name: "Demo", path: "demo", termux: true, note: ""))).active
+        chat: 1, project: Project(id: 0, name: "Demo", path: "demo", note: ""))).active
     f.provider.run { _, handlers in
         let output = try await handlers.ask(call(12, "sample", step: 2, position: 2, batch: 2))
         guard output == "approved output" else { throw DuskError("wrong output") }
@@ -27,7 +27,7 @@ import Testing
     #expect(receipt.chat == chat && receipt.message == message)
     #expect(receipt.live == 3)
     #expect(receipt.action.report.changes?.files.first?.path == "app.txt")
-    #expect(receipt.action == ActivityStep(command: "sample", termux: true, path: "demo", output: "approved output",
+    #expect(receipt.action == ActivityStep(command: "sample", path: "demo", output: "approved output",
                                            stopped: false, report: report))
     #expect(await code { try await f.engine.submit(ToolResult(id: 12, output: "duplicate")) } != nil)
     let saved = try await f.idle()

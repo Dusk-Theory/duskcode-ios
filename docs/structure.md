@@ -306,8 +306,9 @@ Packages/DuskCore/Sources/DuskCore/        1
   `LogEntry`/`LogFilter`, `Incident` и `IncidentSink` (куда `Engine` сообщает об ошибках и
   сбоях хода), `RunMarker` (метка сеанса на экране). Не здесь: MetricKit и страница
   (приложение, `Logs/`).
-- `Project/` — `Project`: папка, к которой привязан чат, и её среда. Не здесь: файлы в
-  папке (DuskShell, `Project/`) и SQL (`Store/`).
+- `Project/` — `Project`: папка, к которой привязан чат, и её инструкции; команды проекта
+  идут во встроенную оболочку. Не здесь: файлы в папке (DuskShell, `Project/`) и SQL
+  (`Store/`).
 - `Prompts/` — сохранённые промпты: сниппеты `@name` и режимы чата (`Prompt`,
   `PromptCatalog`) и их файлы (`PromptLibrary`). Не здесь: что из них читает модель
   (`Config/TurnSettings.swift`).
@@ -335,7 +336,9 @@ Packages/DuskCore/Sources/DuskCore/        1
   iOS и страницы (приложение, `Setup/`).
 - `Store/` — `ChatStore` и `SQLiteStore`: чаты, сообщения, проекты, папки и настройки в
   SQLite, схема в формате файла Android; временные чаты только в памяти
-  (`EphemeralStore`, `ChatRouter`). Не здесь: решения, что и когда хранить (`Engine/`).
+  (`EphemeralStore`, `ChatRouter`). Версия 7 переводит проекты a-Shell во встроенную
+  оболочку: столбец `projects.termux` остаётся ради формата, новые проекты пишут 0. Не
+  здесь: решения, что и когда хранить (`Engine/`).
 - `Tasks/` — доска задач агента (`TaskBoard`: до 50 задач по 50 шагов, 300 символов) и
   инструмент `tasks`; доска хранится в таблице `tasks` (v5), копируется форком и попадает
   в `Snapshot.tasks` и в системный промпт, пока есть открытые задачи.
@@ -416,7 +419,7 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
   Search/                                  1
   Secrets/                                 1
   Setup/                                   1
-  Store/                                   6
+  Store/                                   7
   Tasks/                                   1
   Text/                                    4
   Theme/                                   1
@@ -442,6 +445,8 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
 - `Search/` — свёртка регистра и диакритики, `%` и `_` как текст, строки вокруг совпадения,
   поиск в базе и пределы движка; временные чаты не ищутся.
 - `Secrets/` — привязка секрета к адресу и хранилище в памяти.
+- `Store/` — формат файла Android, миграции схемы (v7: проекты a-Shell открываются во
+  встроенной оболочке, поддельная строка не проходит) и печати записей.
 - `Tasks/` — правила доски задач, инструмент `tasks` через движок, хранение и копия при форке.
 - `Theme/` — каталог тем и контраст текста по WCAG.
 - `Web/` — правила адресов (порт тестов оригинала), `WebClient` на локальных фикстурах
@@ -520,7 +525,5 @@ DuskCode (`xcodebuild test`, схема DuskCode), поэтому ios_system и 
 - `App/Shell/ShellBridge.swift` даёт `IOSSystemShell.swift` имена `ShellScript`, `Builtins` и
   `BuiltinRedirect` без `import DuskShell`. Когда `IOSSystemShell.swift` импортирует
   DuskShell сам, файл удаляется.
-- Флаг `termux: Bool` (Project, Command, Settings, Execution) заменить перечислением сред
-  (`ShellEnvironment`), сохранив столбец базы и JSON.
 - `CommandGate` проверяется только через `CommandPolicy`; тест самого шлюза ждёт цели
   приложения с тестами (`DuskCodeTests`).
