@@ -25,6 +25,16 @@ private func word(_ text: String, bare: Bool = true) -> ScriptWord {
         #expect(ShellScript.steps(" ; \n ;") == [])
     }
 
+    /// Regression: an empty step reset the pending operator, so `a &&` followed by a
+    /// newline ran the next command whatever `a` returned.
+    @Test func operatorCarriesAcrossANewlineOrComment() {
+        #expect(ShellScript.steps("test -f x &&\nrm x") == [step("test -f x"), step("rm x", .and)])
+        #expect(ShellScript.steps("a ||\n\n  b") == [step("a"), step("b", .or)])
+        #expect(ShellScript.steps("a && # why\nb") == [step("a"), step("b", .and)])
+        #expect(ShellScript.steps("a &&\nb\nc") == [step("a"), step("b", .and), step("c")])
+        #expect(ShellScript.steps("a && || b") == [step("a"), step("b", .or)])
+    }
+
     @Test func keepsSinglePipesAndAmpersandsInTheStep() {
         #expect(ShellScript.steps("a | b") == [step("a | b")])
         #expect(ShellScript.steps("a & b") == [step("a & b")])

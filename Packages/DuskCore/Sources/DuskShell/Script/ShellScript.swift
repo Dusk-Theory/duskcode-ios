@@ -38,8 +38,11 @@ public enum ShellScript {
 
         func flush(_ next: ScriptStep.Join) {
             let text = String(current).trimmingCharacters(in: .whitespaces)
-            if !text.isEmpty { steps.append(ScriptStep(join: join, text: text)) }
             current = String.UnicodeScalarView()
+            // A newline (or a comment) right after && or || continues the list, as in sh:
+            // the pending operator joins the next command.
+            if text.isEmpty && next == .always { return }
+            if !text.isEmpty { steps.append(ScriptStep(join: join, text: text)) }
             join = next
         }
 
