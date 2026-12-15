@@ -1,5 +1,4 @@
-/// The sheets of the app. `Workspace` presents one at a
-/// time and `Sheet` draws its content.
+/// The sheets of the app. `Workspace` presents one at a time and `Sheet` draws its content.
 enum Page: String, Identifiable, CaseIterable {
     case model, effort, context, settings, provider, chat, rename, delete, prompts, terminal
     case permissions, navigator, projects, changes

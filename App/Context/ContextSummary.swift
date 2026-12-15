@@ -1,5 +1,5 @@
-// Ask the model for handoff notes
-// (`vm.summarize`) and offer them as the chat note of the edited policy.
+// Ask the model for handoff notes (`vm.summarize`) and offer them as the chat note of the
+// edited policy.
 import DuskCore
 import SwiftUI
 

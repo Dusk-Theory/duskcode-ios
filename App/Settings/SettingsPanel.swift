@@ -1,6 +1,6 @@
-// Settings: provider (endpoint, key, model,
-// catalog), appearance (language, text size, code wrap), system prompt, limits, terminal
-// and tools (environment, a-Shell setup, steps), background activity.
+// Settings: provider (endpoint, key, model, catalog), appearance (language, text size, code
+// wrap), system prompt, limits, terminal and tools (environment, a-Shell setup, steps),
+// background activity.
 import DuskCore
 import SwiftUI
 import UIKit

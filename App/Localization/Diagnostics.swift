@@ -1,5 +1,4 @@
-// Translate only app-defined diagnostics;
-// never rewrite provider content or command output.
+// Translate only app-defined diagnostics; never rewrite provider content or command output.
 import DuskCore
 import Foundation
 

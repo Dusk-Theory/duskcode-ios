@@ -1,5 +1,5 @@
-// The draft field (`vm.draft`, `vm.edit`), send
-// and stop, and the model / effort / examples pickers that open sheets through `show`.
+// The draft field (`vm.draft`, `vm.edit`), send and stop, and the model / effort / examples
+// pickers that open sheets through `show`.
 import DuskCore
 import SwiftUI
 

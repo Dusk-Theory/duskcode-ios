@@ -1,6 +1,6 @@
-// Projects: list, attach, create or edit (name, path,
-// environment, instructions) and forget projects. Creating prepares the folder with
-// `vm.console.prepare(root:termux:)` before `.saveProject`.
+// Projects: list, attach, create or edit (name, path, environment, instructions) and forget
+// projects. Creating prepares the folder with `vm.console.prepare(root:termux:)` before
+// `.saveProject`.
 import DuskCore
 import SwiftUI
 

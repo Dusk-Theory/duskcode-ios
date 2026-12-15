@@ -1,7 +1,7 @@
-// The root screen. Header, drawer with chats
-// (compact width) or NavigationSplitView sidebar (regular width), the chat column (at most
-// `Dusk.columnWidth` wide) with ZoomChat + Conversation, the running-command strip and the
-// Composer; presents `Sheet(page:)`, `Approval`, `CommandCheckpoint` and the error alert.
+// The root screen. Header, drawer with chats (compact width) or NavigationSplitView sidebar
+// (regular width), the chat column (at most `Dusk.columnWidth` wide) with ZoomChat +
+// Conversation, the running-command strip and the Composer; presents `Sheet(page:)`,
+// `Approval`, `CommandCheckpoint` and the error alert.
 import DuskCore
 import SwiftUI
 

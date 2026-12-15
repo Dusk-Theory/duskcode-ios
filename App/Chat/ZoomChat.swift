@@ -1,5 +1,5 @@
-// Pinch to scale the transcript text between
-// 65 and 200 percent, with a short percent label; `save` is called when the pinch ends.
+// Pinch to scale the transcript text between 65 and 200 percent, with a short percent
+// label; `save` is called when the pinch ends.
 import SwiftUI
 
 struct ZoomChat<Content: View>: View {

@@ -1,5 +1,4 @@
-// Choose Ask / Auto-run / Bypass
-// with the risk confirmation (`gate.choose`, `gate.revoke`).
+// Choose Ask / Auto-run / Bypass with the risk confirmation (`gate.choose`, `gate.revoke`).
 import DuskCore
 import SwiftUI
 

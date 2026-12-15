@@ -1,5 +1,4 @@
-// Search the chat,
-// filter by questions or pinned, tap a row to jump to that message.
+// Search the chat, filter by questions or pinned, tap a row to jump to that message.
 import DuskCore
 import SwiftUI
 
