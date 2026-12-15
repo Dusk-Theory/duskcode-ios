@@ -70,6 +70,8 @@ targets:
         # core checks the profile, the host and every resolved address first.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        # Asked by the first-run setup (optional page) and by the composer's camera.
+        NSCameraUsageDescription: Duskcode uses the camera only when you take a photo to send to the model.
         NSLocalNetworkUsageDescription: Duskcode connects to a model server on your network, such as LM Studio or Ollama, only when you add one.
         # A turn keeps running after the app leaves the screen (Background/AgentRuns).
         UIBackgroundModes: [processing]

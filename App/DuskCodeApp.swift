@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct DuskCodeApp: App {
     @State private var chat = ChatViewModel()
+    @State private var setup = SetupGuide.shared
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
@@ -14,6 +15,10 @@ struct DuskCodeApp: App {
                 .onOpenURL { chat.open($0) }
                 .onChange(of: phase, initial: true) { _, phase in
                     chat.runs.visible = phase == .active
+                }
+                .onChange(of: chat.state == nil, initial: true) { setup.consider(chat.state) }
+                .fullScreenCover(isPresented: $setup.presented) {
+                    SetupFlow(vm: chat) { setup.finish() }
                 }
                 .overlay { if phase != .active, chat.state?.temporary == true { PrivacyCover() } }
         }

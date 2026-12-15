@@ -18,7 +18,7 @@ public enum SettingsGroup: String, CaseIterable, Sendable {
 public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
     case models, tools, chat
     case approvals, limits, secrets
-    case appearance, language, notifications, usage
+    case appearance, language, notifications, usage, setup
 
     public var id: String { rawValue }
 
@@ -26,7 +26,7 @@ public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
         switch self {
         case .models, .tools, .chat: .agent
         case .approvals, .limits, .secrets: .safety
-        case .appearance, .language, .notifications, .usage: .app
+        case .appearance, .language, .notifications, .usage, .setup: .app
         }
     }
 
@@ -57,6 +57,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
     case language
     case notifications
     case background
+    case setupAgain, aShellStatus, updates
 
     public var id: String { rawValue }
 
@@ -72,6 +73,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .language: .language
         case .notifications: .notifications
         case .background: .usage
+        case .setupAgain, .aShellStatus, .updates: .setup
         }
     }
 
@@ -101,6 +103,9 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .language: "language english russian"
         case .notifications: "notifications alerts"
         case .background: "background battery system usage"
+        case .setupAgain: "setup onboarding welcome first run again"
+        case .aShellStatus: "a-shell shortcut bookmark probe test status"
+        case .updates: "testflight app store updates install"
         }
     }
 

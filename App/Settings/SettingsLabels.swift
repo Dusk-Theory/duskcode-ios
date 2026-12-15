@@ -24,6 +24,7 @@ extension SettingsPage {
         case .language: uiString("language", table: .settings)
         case .notifications: uiString("page_notifications", table: .settings)
         case .usage: uiString("page_usage", table: .settings)
+        case .setup: uiString("page_setup", table: .setup)
         }
     }
 
@@ -39,6 +40,7 @@ extension SettingsPage {
         case .language: "globe"
         case .notifications: "play"
         case .usage: "gear_six"
+        case .setup: "play"
         }
     }
 }
@@ -69,6 +71,9 @@ extension SettingRow {
         case .language: uiString("language", table: .settings)
         case .notifications: uiString("agent_channel_title", table: .settings)
         case .background: uiString("agent_battery", table: .settings)
+        case .setupAgain: uiString("setup_again", table: .setup)
+        case .aShellStatus: uiString("ashell_status", table: .setup)
+        case .updates: uiString("updates", table: .setup)
         }
     }
 }

@@ -81,6 +81,7 @@ App/                                       1
   Prompts/                                 3
   Providers/                               4
   Settings/                               11
+  Setup/                                   7
   Shell/                                  10
   Terminal/                                7
     Screen/                                5
@@ -124,6 +125,12 @@ App/                                       1
   который сохраняется одним запросом: модели, инструменты, одобрения и режимы доступа,
   пределы, секреты, внешний вид (выбор темы), язык, доступ a-Shell. Не здесь: запись настроек, умолчания и проверка (ядро,
   `Config/`), ключ (`Credentials/`).
+- `Setup/` — первая настройка (`SetupFlow`, `SetupPage`): язык, провайдер через
+  `ProviderForm`, доступ, уведомления, камера, фон, среда; каждую страницу можно
+  пропустить. Настройка a-Shell (`AShellSetup`: App Store поверх приложения, ссылка на
+  быструю команду, закладка, проба `AShellProbe`), страница Settings › Setup, когда
+  показывать настройку (`SetupGuide`). Не здесь: порядок страниц и вердикт пробы (ядро,
+  `Setup/`), сам запуск команд в a-Shell (`Shell/`).
 - `Shell/` — где выполняются команды: протокол `Shell`, встроенная оболочка ios_system
   (`IOSSystemShell`, `ProcessBaseline` — состояние процесса, с которого начинается каждый
   запрос), a-Shell через быстрые команды, адаптер `Terminal`, опись файлов проекта до и
@@ -163,6 +170,7 @@ Packages/DuskCore/Sources/DuskCore/        1
   Provider/                               12
   Request/                                 1
   Secrets/                                 1
+  Setup/                                   3
   Store/                                   8
   Text/                                    6
     Syntax/                                2
@@ -199,6 +207,10 @@ Packages/DuskCore/Sources/DuskCore/        1
   Не здесь: обработка запросов (`Engine/`).
 - `Secrets/` — `SecretStore`: где лежат секреты и привязка секрета к адресу; хранилище в
   памяти для тестов. Не здесь: Keychain (приложение, `Credentials/`).
+- `Setup/` — первая настройка без интерфейса: страницы `SetupStep` и их порядок, когда
+  страница сделана, `SetupFacts` (разрешения, приложения, проба a-Shell) и `ProbeVerdict`:
+  что значат ответ быстрой команды и файлы пробы. Не здесь: чтение фактов из iOS и
+  страницы (приложение, `Setup/`).
 - `Store/` — `ChatStore` и `SQLiteStore`: чаты, сообщения, проекты, папки и настройки в
   SQLite, схема в формате файла Android; временные чаты только в памяти
   (`EphemeralStore`, `ChatRouter`). Не здесь: решения, что и когда хранить (`Engine/`).
@@ -257,6 +269,7 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
   Provider/                                2
   Request/                                 1
   Secrets/                                 1
+  Setup/                                   1
   Store/                                   6
   Text/                                    4
   Theme/                                   1
