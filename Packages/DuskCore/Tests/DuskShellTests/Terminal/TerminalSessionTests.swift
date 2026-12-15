@@ -5,7 +5,7 @@ import Testing
 @Suite struct TerminalSessionTests {
     @Test func streamsIntoTheBlockAndAddsOnlyWhatTheResultAdds() {
         var session = TerminalSession()
-        let id = session.begin("ls", source: .user, environment: "iOS", folder: "")
+        let id = session.begin("ls", source: .user, folder: "")
         session.append(Data("a\nb".utf8), to: id)
         #expect(session.block(id)?.lines.map(\.text) == ["a"])
         #expect(session.block(id)?.tail.text == "b")
@@ -24,10 +24,10 @@ import Testing
 
     @Test func keepsTheScrollbackCap() {
         var session = TerminalSession(limit: 10)
-        let first = session.begin("a", source: .agent, environment: "iOS", folder: "")
+        let first = session.begin("a", source: .agent, folder: "")
         session.append(String(repeating: "x\n", count: 6), to: first)
         session.finish(first, status: .exited(0))
-        let second = session.begin("b", source: .user, environment: "iOS", folder: "p")
+        let second = session.begin("b", source: .user, folder: "p")
         session.append(String(repeating: "y\n", count: 6), to: second)
         session.finish(second, status: .exited(1))
         #expect(session.lineCount <= 10)
@@ -37,16 +37,16 @@ import Testing
 
     @Test func clearKeepsRunningBlocks() {
         var session = TerminalSession()
-        let done = session.begin("a", source: .user, environment: "iOS", folder: "")
+        let done = session.begin("a", source: .user, folder: "")
         session.finish(done, status: .exited(0))
-        let running = session.begin("b", source: .agent, environment: "a-Shell", folder: "")
+        let running = session.begin("b", source: .agent, folder: "")
         session.clear()
         #expect(session.blocks.map(\.id) == [running])
     }
 
     @Test func commandTextIsPlain() {
         var session = TerminalSession()
-        let id = session.begin("echo \u{1B}]0;x\u{7}hi", source: .agent, environment: "iOS", folder: "")
+        let id = session.begin("echo \u{1B}]0;x\u{7}hi", source: .agent, folder: "")
         #expect(session.block(id)?.command == "echo hi")
     }
 }
@@ -86,17 +86,14 @@ import Testing
     }
 }
 
-@Suite struct TerminalRouteTests {
-    @Test func findsProgramsAcrossListsAndPipes() {
-        #expect(CommandRoute.programs("A=1 ls -la | grep x && cat 'a|b'; echo hi") == ["ls", "grep", "cat", "echo"])
-        #expect(CommandRoute.builtInOnly("ls | wc -l", available: ["ls", "wc"]))
-        #expect(!CommandRoute.builtInOnly("git status", available: ["ls"]))
-    }
-
+@Suite struct TerminalCommandTests {
     @Test func spotsInteractivePrograms() {
-        #expect(CommandRoute.interactive("vim notes.txt") == "vim")
-        #expect(CommandRoute.interactive("python3") == "python3")
-        #expect(CommandRoute.interactive("python3 run.py") == nil)
+        #expect(InteractiveCommand.program("vim notes.txt") == "vim")
+        #expect(InteractiveCommand.program("python3") == "python3")
+        #expect(InteractiveCommand.program("python3 run.py") == nil)
+        // Across lists and pipes, after variable assignments, by the program's last path part.
+        #expect(InteractiveCommand.program("A=1 ls -la | grep x && cat 'a|b'; /usr/bin/less notes") == "less")
+        #expect(InteractiveCommand.program("echo 'vim' | wc -l") == nil)
     }
 
     @Test func keepsTheWorkingFolderInsideTheWorkspace() throws {

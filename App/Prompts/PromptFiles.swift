@@ -5,16 +5,16 @@ import DuskShell
 import Foundation
 
 enum PromptFiles {
-    /// Application Support/rules (D8): outside Documents, so neither Files nor a-Shell show
+    /// Application Support/rules (D8): outside Documents, so the Files app does not show
     /// it, and the command guard (`AccessPolicy`) refuses commands that name `Library/`.
     static var library: PromptLibrary {
         PromptLibrary(root: URL.applicationSupportDirectory.appending(path: "rules", directoryHint: .isDirectory))
     }
 
-    /// AGENTS.md, else CLAUDE.md, of a built-in shell project: opened without following
+    /// AGENTS.md, else CLAUDE.md, of a project: opened without following
     /// links at any level, a regular file, at most `TurnSettings.maxBytes` read.
     static func instructions(_ project: Project) -> (file: String, text: String)? {
-        guard !project.termux, let folder = projectFolder(project.path, in: IOSSystemShell.workspace) else { return nil }
+        guard let folder = projectFolder(project.path, in: IOSSystemShell.workspace) else { return nil }
         for name in ["AGENTS.md", "CLAUDE.md"] {
             if let text = read(folder.appending(path: name, directoryHint: .notDirectory)) { return (name, text) }
         }

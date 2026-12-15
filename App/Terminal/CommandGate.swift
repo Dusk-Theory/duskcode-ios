@@ -46,11 +46,6 @@ final class CommandGate {
 
     private(set) var mode: CommandMode
     private(set) var pause: CommandPause?
-    /// The model's command waits because its project uses a-Shell and a-Shell is not set
-    /// up: the user sets it up, runs it once in the built-in shell, or stops (D20).
-    private(set) var unavailable: Int64?
-    /// Commands the user sent to the built-in shell once instead of a-Shell.
-    @ObservationIgnored private var builtInOnce: Set<Int64> = []
     private var manual: Int64?
     @ObservationIgnored private var started: Int64?
     @ObservationIgnored private var submitted: Int64?
@@ -118,34 +113,12 @@ final class CommandGate {
         }
     }
 
-    /// Run the waiting command once in the built-in shell.
-    func runBuiltInOnce(_ command: Command) {
-        guard unavailable == command.id, !console.busy else { return }
-        unavailable = nil
-        builtInOnce.insert(command.id)
-        started = command.id
-        start(command)
-    }
-
-    /// Look again after the user came back from setting up a-Shell. True when the command
-    /// may go on.
-    func retryShell() -> Bool {
-        guard unavailable != nil, ShellRouter.aShellReady() else { return false }
-        unavailable = nil
-        return true
-    }
-
-    /// Run the model's command in its shell, or hold it on the D20 question when that shell
-    /// is a-Shell and a-Shell is not set up. False when held.
+    /// Run the model's command in the built-in shell. False for an unattended turn's
+    /// command, which never runs.
     @discardableResult
     func start(_ command: Command) -> Bool {
-        let once = builtInOnce.contains(command.id)
         guard !command.unattended else { return false }
-        if command.termux, !once, !ShellRouter.aShellReady() {
-            unavailable = command.id
-            return false
-        }
-        console.run(command.text, termux: command.termux && !once, seconds: command.timeout, request: command)
+        console.run(command.text, seconds: command.timeout, request: command)
         return true
     }
 
@@ -158,7 +131,6 @@ final class CommandGate {
 
     func stop() {
         pause = nil
-        unavailable = nil
         stopping = true
         console.cancelTool()
     }
@@ -195,8 +167,8 @@ final class CommandGate {
     func waiting(_ command: Command?) -> Bool {
         guard let command else { return false }
         guard command.isTerminal else { return needsApproval(command) }
-        if console.runningTool { return console.waitingOutside }
-        return pause != nil || unavailable == command.id || needsApproval(command)
+        if console.runningTool { return false }
+        return pause != nil || needsApproval(command)
     }
 
     /// Look at the state and act: start the pending command, or return its result when it
@@ -211,13 +183,11 @@ final class CommandGate {
             checked = nil
             repeats = 0
             pause = nil
-            unavailable = nil
-            builtInOnce = []
         }
         guard let command = s.command else { return nil }
         if stopping || submitted == command.id { return nil }
         // An unattended turn (D23): the engine never shows one of its calls that would
-        // wait, so this only backs it up. Nothing runs, a-Shell included, in any mode.
+        // wait, so this only backs it up. Nothing runs, in any mode.
         if command.unattended {
             submitted = command.id
             return ToolResult(id: command.id, output: ToolGate.unattendedRefusal)
@@ -242,7 +212,7 @@ final class CommandGate {
             return nil
         }
         checkpoint(command, steps: s.settings.steps)
-        if pause != nil || unavailable == command.id { return nil }
+        if pause != nil { return nil }
         if started != command.id {
             if console.busy { return nil }
             if start(command) { started = command.id }
@@ -254,6 +224,6 @@ final class CommandGate {
         }
         guard policy.share() == .allow else { return nil }
         submitted = command.id
-        return ToolResult(id: command.id, output: result.toolOutput)
+        return ToolResult(id: command.id, output: result.output)
     }
 }

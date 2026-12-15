@@ -28,12 +28,23 @@ private func words(_ text: String) -> [ScriptWord] {
 
 /// Properties over generated input: 3 fixed seeds × 400 cases each (`Property`).
 @Suite struct ShellScriptProperties {
-    /// `quotePath(x)` read back by the parser is x, as one quoted word, for any string,
-    /// also as an argument inside a list.
-    @Test func quotePathRoundTripsThroughTheParser() {
+    /// `x` in single quotes, `'` written as `'\''`, by Unicode scalar as sh reads it.
+    private func singleQuoted(_ text: String) -> String {
+        var quoted = String.UnicodeScalarView()
+        quoted.append("'")
+        for scalar in text.unicodeScalars {
+            if scalar == "'" { quoted.append(contentsOf: "'\\''".unicodeScalars) } else { quoted.append(scalar) }
+        }
+        quoted.append("'")
+        return String(quoted)
+    }
+
+    /// `x` single-quoted and read back by the parser is x, as one quoted word, for any
+    /// string, also as an argument inside a list.
+    @Test func singleQuotedWordsRoundTripThroughTheParser() {
         Property.check { rng, seed, index in
             let text = rng.string(maxLength: 40)
-            let quoted = quotePath(text)
+            let quoted = singleQuoted(text)
             let label = "seed \(seed) case \(index): \(text.debugDescription)"
             let word = words(quoted)
             #expect(word.count == 1 && word.first.map { same($0.text, text) && !$0.bare } == true, "\(label)")

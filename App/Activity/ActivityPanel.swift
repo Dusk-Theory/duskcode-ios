@@ -18,7 +18,7 @@ struct StepRow: View {
         let status = step.stopped ? uiString("core_stopped", table: .diagnostics)
             : !step.isTerminal ? uiString(report.code == 0 ? "tool_done" : "tool_failed", table: .activity)
             : report.code.map { uiString("exit_code", table: .activity, $0) } ?? uiString("error", table: .common)
-        let place = step.isTerminal ? environmentName(step.termux) : step.tool ?? ""
+        let place = step.isTerminal ? shellName : step.tool ?? ""
         SheetRule()
         VStack(alignment: .leading, spacing: 0) {
             Button {

@@ -18,7 +18,7 @@ struct TerminalPanel: View {
         VStack(spacing: 0) {
             header(console)
             Dusk.line.frame(height: 1)
-            TerminalView(console: console, termux: s.shell, seconds: s.settings.commandTimeout, findRequest: findRequest,
+            TerminalView(console: console, seconds: s.settings.commandTimeout, findRequest: findRequest,
                          stopTool: { vm.execute(.stop) }, close: close)
         }
         .background(Dusk.panel)
@@ -42,15 +42,6 @@ struct TerminalPanel: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 4)
-            if s.shell, !console.busy, ShellRouter.builtInOnly(console.draft) {
-                Button(uiString("run_builtin", table: .terminal)) {
-                    console.submit(termux: false, seconds: s.settings.commandTimeout)
-                }
-                .font(Dusk.text(13, .medium))
-                .buttonStyle(.bordered)
-                .tint(Dusk.mint)
-                .accessibilityHint(uiString("run_builtin_hint", table: .terminal))
-            }
             ActionButton("magnifying_glass", label: uiString("find", table: .terminal), tint: Dusk.muted) { findRequest += 1 }
             menu(console)
             ActionButton("x", label: uiString("close", table: .common), tint: Dusk.muted, action: close)
@@ -60,8 +51,7 @@ struct TerminalPanel: View {
     }
 
     private var title: String {
-        let shell = s.shell ? "a-Shell · Shortcuts" : "iOS · sh"
-        return s.project.map { shell + " · " + $0.name } ?? shell + " · " + workspaceFolder
+        shellName + " · " + (s.project?.name ?? workspaceFolder)
     }
 
     private func menu(_ console: Console) -> some View {
@@ -69,16 +59,11 @@ struct TerminalPanel: View {
             Button(uiString("clear_screen", table: .terminal)) { console.clear() }
             Button(uiString("clear_history", table: .terminal), role: .destructive) { console.clearHistory() }
             Button(uiString("check_files", table: .terminal)) {
-                console.checkFiles(termux: s.shell, seconds: s.settings.commandTimeout, root: s.root)
+                console.checkFiles(seconds: s.settings.commandTimeout, root: s.root)
             }
             .disabled(console.busy)
-            Button(uiString("open_in_ashell", table: .terminal)) {
-                let line = console.draft
-                Task { _ = await AShellShortcut.open(line) }
-            }
             Divider()
             Button(uiString("permissions", table: .terminal)) { show(.permissions) }
-            Button(uiString("environment", table: .terminal)) { show(.settings) }
         } label: {
             Glyph("list", size: 23, color: Dusk.muted)
                 .frame(width: 44, height: 44)

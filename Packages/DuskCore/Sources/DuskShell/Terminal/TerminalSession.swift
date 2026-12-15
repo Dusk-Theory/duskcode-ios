@@ -17,8 +17,6 @@ public struct TerminalBlock: Identifiable, Equatable, Sendable {
 
     public enum Status: Equatable, Sendable {
         case running
-        /// Waiting on something outside the shell (a-Shell, the user); the text says what.
-        case waiting(String)
         /// Ended with an exit code.
         case exited(Int32)
         /// Stopped by the user.
@@ -29,8 +27,6 @@ public struct TerminalBlock: Identifiable, Equatable, Sendable {
 
     public let id: Int
     public let source: Source
-    /// Name of the shell as the user sees it ("iOS", "a-Shell").
-    public let environment: String
     /// Working folder relative to the workspace; "" is the workspace (`~`).
     public let folder: String
     public let command: String
@@ -42,10 +38,7 @@ public struct TerminalBlock: Identifiable, Equatable, Sendable {
     public internal(set) var trimmed = false
 
     public var isRunning: Bool {
-        switch status {
-        case .running, .waiting: true
-        default: false
-        }
+        status == .running
     }
 
     /// Lines this block takes in the scrollback: the prompt line (none for a note), the
@@ -80,11 +73,11 @@ public struct TerminalSession: Sendable {
 
     /// Start a block for `command`; returns its id.
     @discardableResult
-    public mutating func begin(_ command: String, source: TerminalBlock.Source, environment: String,
-                               folder: String, status: TerminalBlock.Status = .running) -> Int {
+    public mutating func begin(_ command: String, source: TerminalBlock.Source, folder: String,
+                               status: TerminalBlock.Status = .running) -> Int {
         let id = nextID
         nextID += 1
-        let block = TerminalBlock(id: id, source: source, environment: environment, folder: folder,
+        let block = TerminalBlock(id: id, source: source, folder: folder,
                                   command: AnsiParser.plain(command), status: status)
         blocks.append(block)
         parsers[id] = AnsiParser()
@@ -96,7 +89,7 @@ public struct TerminalSession: Sendable {
 
     /// A block of text without a prompt.
     public mutating func note(_ text: String) {
-        let id = begin("", source: .note, environment: "", folder: "")
+        let id = begin("", source: .note, folder: "")
         append(text, to: id)
         finish(id, status: .exited(0))
     }
@@ -122,12 +115,6 @@ public struct TerminalSession: Sendable {
             block.lines += finished
             block.tail = parser.current
         }
-    }
-
-    /// Change what a running block waits for.
-    public mutating func mark(_ id: Int, _ status: TerminalBlock.Status) {
-        guard let index = index(id), blocks[index].isRunning else { return }
-        update(index) { $0.status = status }
     }
 
     /// End a block. `final` is the whole result text: whatever it adds to the streamed

@@ -57,7 +57,7 @@ struct AccessModes: View {
     }
 
     private func risks(_ choice: CommandMode) -> String {
-        var parts = [s.settings.endpoint, uiString("permission_risks", table: .terminal, s.shell ? "a-Shell" : "Duskcode"),
+        var parts = [s.settings.endpoint, uiString("permission_risks", table: .terminal, "Duskcode"),
                      uiString(choice == .bypass ? "bypass_risks" : "run_risks", table: .terminal),
                      uiString("no_sandbox", table: .settings)]
         if !s.settings.terminalTool { parts.append(uiString("tools_turn_on", table: .settings)) }

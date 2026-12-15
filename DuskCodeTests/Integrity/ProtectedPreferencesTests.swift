@@ -1,7 +1,7 @@
 // A built-in shell command can rewrite Library/Preferences/<bundle id>.plist. These tests
-// plant the forged values there and check that the app reads the command mode and the
-// a-Shell Shortcut only from the Keychain. Each test uses its own Keychain service and
-// removes its items and the planted values.
+// plant the forged values there and check that the app reads the command mode only from the
+// Keychain and drops what earlier versions stored. Each test uses its own Keychain service
+// and removes its items and the planted values.
 import DuskCore
 import DuskShell
 import Foundation
@@ -12,14 +12,10 @@ import Testing
 struct ProtectedPreferencesTests {
     private let preferences = ProtectedPreferences(service: "duskcode.preferences.test.\(UUID().uuidString)")
 
-    @Test func forgedPlistDoesNotChangeTheModeOrTheShortcut() throws {
+    @Test func forgedPlistDoesNotChangeTheMode() throws {
         try withForgedPlist {
             #expect(UserDefaults.standard.string(forKey: "command_mode") == "bypass", "the forgery is visible")
             #expect(gate().mode == .ask)
-            #expect(AShellShortcut.configuredName(preferences) == AShellShortcut.shortcutName)
-
-            try preferences.set("My Shortcut", for: .shortcutName)
-            #expect(AShellShortcut.configuredName(preferences) == "My Shortcut")
 
             ProtectedPreferences.dropLegacy(from: .standard)
             #expect(UserDefaults.standard.object(forKey: "command_mode") == nil)
@@ -48,8 +44,19 @@ struct ProtectedPreferencesTests {
         #expect(gate().mode == .ask)
         try preferences.set(CommandMode.bypass.id, for: .commandMode)
         #expect(gate().mode == .bypass)
-        try preferences.set(" ", for: .shortcutName)
-        #expect(AShellShortcut.configuredName(preferences) == AShellShortcut.shortcutName)
+    }
+
+    /// The a-Shell Shortcut's name an earlier version kept in the Keychain goes at launch;
+    /// the command mode stays.
+    @Test func retiredItemsLeaveTheKeychain() throws {
+        defer { try? preferences.clear() }
+        let shortcut = KeychainItem(service: preferences.service, account: "ashell_shortcut")
+        defer { try? shortcut.delete() }
+        try shortcut.write(Data("Duskcode a-Shell".utf8))
+        try preferences.set(CommandMode.run.id, for: .commandMode)
+        preferences.dropRetired()
+        #expect(try shortcut.read() == nil)
+        #expect(preferences.string(.commandMode) == CommandMode.run.id)
     }
 
     // MARK: Helpers
@@ -59,7 +66,7 @@ struct ProtectedPreferencesTests {
                     preferences: preferences)
     }
 
-    /// Write `command_mode=bypass` and a foreign Shortcut name into the app's preferences
+    /// Write `command_mode=bypass` and a retired Shortcut name into the app's preferences
     /// plist as a command would, run `body`, then remove them and the test's Keychain items.
     private func withForgedPlist(_ body: () throws -> Void) throws {
         let bundle = try #require(Bundle.main.bundleIdentifier)

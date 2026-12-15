@@ -205,23 +205,6 @@
         }
       }
     },
-    "project_termux" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use a-Shell"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Использовать a-Shell"
-          }
-        }
-      }
-    },
     "projects_busy" : {
       "extractionState" : "manual",
       "localizations" : {

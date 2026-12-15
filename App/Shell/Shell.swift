@@ -1,24 +1,11 @@
 import DuskCore
 import Foundation
 
-/// Where a command runs. The core's `termux` flag (Project, Command, Settings) selects it:
-/// false is the built-in shell, true the external one.
-enum ShellEnvironment: String, Sendable, CaseIterable {
-    /// ios_system inside the app process; HOME and projects under Documents/workspace.
-    case ios
-    /// a-Shell, driven through a user-installed Shortcut (the Termux analogue).
-    case aShell
-
-    init(termux: Bool) { self = termux ? .aShell : .ios }
-    var termux: Bool { self == .aShell }
-}
-
 /// One non-interactive command line, run in a fresh shell.
 struct ShellRequest: Sendable, Equatable {
     /// The command line, run like `sh -c`.
     var command: String
-    /// Working directory: an absolute URL for `.ios`; ignored by `.aShell`, where the
-    /// command itself enters the project (`enterProject`). nil is the workspace root.
+    /// Working directory, an absolute URL; nil is the workspace root.
     var cwd: URL?
     /// Seconds before the command is killed.
     var timeout: Int
@@ -33,15 +20,6 @@ struct ShellRequest: Sendable, Equatable {
 enum ShellEvent: Sendable, Equatable {
     /// A chunk of output (stdout and stderr merged), raw bytes as the command wrote them.
     case output(Data)
-    /// The command waits outside this app.
-    case waiting(ShellWait)
-}
-
-enum ShellWait: Sendable, Equatable {
-    /// Shortcuts is opening a-Shell.
-    case shortcut
-    /// a-Shell runs the command; the app waits for its status file.
-    case aShell
 }
 
 /// Where a shell reports `ShellEvent`s; called on any thread.
@@ -61,13 +39,9 @@ struct ShellOutput: Sendable, Equatable {
     var folder: String?
 }
 
-/// A way to run one command and wait for it. Implementations: `IOSSystemShell`,
-/// `AShellShortcut`.
+/// A way to run one command and wait for it: `IOSSystemShell`, or a stand-in in tests.
 protocol Shell: Sendable {
-    var environment: ShellEnvironment { get }
-    /// Whether the environment can run commands now (a-Shell installed and set up).
-    func available() async -> Bool
-    /// Run and wait, reporting output and waits to `events` as they happen. Returns a result
+    /// Run and wait, reporting output to `events` as it arrives. Returns a result
     /// for every command that started, also on timeout (`code == nil`, `text` says why).
     /// Throws only when it cannot start or when the calling task is cancelled: cancellation
     /// must kill the command and throw `CancellationError`.
@@ -88,7 +62,6 @@ extension Shell {
 struct Execution: Sendable, Equatable {
     var command: String
     var output: String
-    var termux: Bool
     var report: Report = Report()
     var root: String = ""
     /// The merged output without the exit-code line, as the terminal shows it.

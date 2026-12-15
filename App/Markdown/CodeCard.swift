@@ -23,11 +23,8 @@ struct CodeCard: View, Equatable {
 
     nonisolated static func == (a: CodeCard, b: CodeCard) -> Bool {
         a.block == b.block && a.streaming == b.streaming && a.project == b.project && a.theme == b.theme
-            && a.settings.wrapCode == b.settings.wrapCode && a.settings.termux == b.settings.termux
-            && a.settings.commandTimeout == b.settings.commandTimeout
+            && a.settings.wrapCode == b.settings.wrapCode && a.settings.commandTimeout == b.settings.commandTimeout
     }
-
-    private var termux: Bool { project?.termux ?? settings.termux }
 
     private var code: String {
         let text = block.runs.map(\.text).joined()
@@ -84,7 +81,7 @@ struct CodeCard: View, Equatable {
             }
             if running, console.busy {
                 ProgressView().progressViewStyle(.linear).tint(Dusk.amber)
-                Button(termux ? uiString("stop_waiting", table: .terminal) : uiString("stop", table: .common)) {
+                Button(uiString("stop", table: .common)) {
                     Haptics.play(.stop)
                     console.cancel()
                 }
@@ -117,7 +114,7 @@ struct CodeCard: View, Equatable {
                 run(code)
             }
         } message: {
-            Text([termux ? "a-Shell" : "iOS · sh", project?.path, "", code, "", uiString("review_command", table: .terminal)]
+            Text([shellName, project?.path, "", code, "", uiString("review_command", table: .terminal)]
                 .compactMap { $0 }.joined(separator: "\n"))
         }
     }
@@ -126,7 +123,7 @@ struct CodeCard: View, Equatable {
         guard !console.busy else { return }
         running = true
         result = nil
-        console.run(code, termux: termux, seconds: settings.commandTimeout, root: project?.path ?? "") { execution in
+        console.run(code, seconds: settings.commandTimeout, root: project?.path ?? "") { execution in
             running = false
             result = execution?.output
         }

@@ -8,8 +8,6 @@ import UIKit
 
 struct TerminalView: UIViewRepresentable {
     let console: Console
-    /// Manual commands run in a-Shell.
-    let termux: Bool
     let seconds: Int
     /// Bumped by the find button.
     let findRequest: Int
@@ -47,7 +45,7 @@ struct TerminalView: UIViewRepresentable {
             view.show(coordinator.renderer.render(session))
         }
         view.prompt.setPrefix(console.busy ? NSAttributedString()
-            : ScrollbackText.promptPrefix(user: true, environment: environmentName(termux), folder: console.folder))
+            : ScrollbackText.promptPrefix(user: true, folder: console.folder))
         let field = view.prompt.field
         if field.markedTextRange == nil, field.text != console.draft { field.text = console.draft }
         if coordinator.findRequest != findRequest {
@@ -74,7 +72,7 @@ struct TerminalView: UIViewRepresentable {
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
             guard let parent, !parent.console.busy else { return false }
             parent.console.draft = textField.text ?? ""
-            parent.console.submit(termux: parent.termux, seconds: parent.seconds)
+            parent.console.submit(seconds: parent.seconds)
             textField.text = parent.console.draft
             return false
         }
@@ -159,7 +157,7 @@ struct TerminalView: UIViewRepresentable {
             let console = parent.console
             let workspace = IOSSystemShell.workspace
             let folder = console.folder.isEmpty ? workspace : workspace.appending(path: console.folder, directoryHint: .isDirectory)
-            let result = Completion.complete(console.draft, folder: folder, workspace: workspace, commands: ShellRouter.builtInCommands)
+            let result = Completion.complete(console.draft, folder: folder, workspace: workspace, commands: IOSSystemShell.commands)
             console.draft = result.line
             if !result.candidates.isEmpty { console.note(result.candidates.joined(separator: "  ")) }
         }

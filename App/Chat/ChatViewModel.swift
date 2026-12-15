@@ -60,7 +60,10 @@ final class ChatViewModel {
         if preferences != nil { InstallMarker.purgeLeftovers(database: self.database) }
         let console = Console(terminal: Terminal(diff: { engine.diff(before: $0, after: $1, partial: $2) }))
         self.console = console
-        if preferences != nil { ProtectedPreferences.dropLegacy(from: .standard) }
+        if let preferences {
+            ProtectedPreferences.dropLegacy(from: .standard)
+            preferences.dropRetired()
+        }
         commands = CommandGate(console: console, preferences: preferences)
         console.onIdle = { [weak self] in self?.reevaluate() }
         runs.onOpen = { [weak self] in self?.openRun() }
@@ -146,17 +149,6 @@ final class ChatViewModel {
         reevaluate()
     }
 
-    /// Run the model's waiting command once in the built-in shell (D20).
-    func runBuiltInOnce(_ command: Command) {
-        commands.runBuiltInOnce(command)
-        reevaluate()
-    }
-
-    /// The user may have set up a-Shell: let the waiting command go on.
-    func retryShell() {
-        if commands.retryShell() { reevaluate() }
-    }
-
     /// Handoff notes for the active chat. Throws a `DuskError` or a provider message.
     func summarize(_ s: Snapshot) async throws -> String {
         try await engine.summarize(chat: s.active, endpoint: s.settings.endpoint, model: s.settings.remoteModel)
@@ -240,12 +232,6 @@ final class ChatViewModel {
     /// Tokens in a text. Safe to call off the main actor.
     nonisolated func count(_ text: String) -> Int {
         engine.count(text)
-    }
-
-    /// A `duskcode://` URL. Only the a-Shell Shortcut's callbacks are accepted; any other
-    /// app can open the scheme, so nothing else is acted on.
-    func open(_ url: URL) {
-        _ = AShellShortcut.handle(url)
     }
 
     /// Bring the chat to the front and select the one whose turn is running or just ended.

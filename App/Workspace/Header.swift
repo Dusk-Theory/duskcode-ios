@@ -49,10 +49,10 @@ struct Header: View {
         .frame(minHeight: 58)
     }
 
-    /// Permission mode and environment, or how the provider is connected, then the project.
+    /// Permission mode, or how the provider is connected, then the project.
     private var status: String {
         let base = if s.remote, s.settings.terminalTool, mode != .ask {
-            uiString(mode.title, table: .terminal) + (s.shell ? " · a-Shell" : " · iOS")
+            uiString(mode.title, table: .terminal)
         } else if s.remote {
             uiString("https", table: .chat)
         } else {

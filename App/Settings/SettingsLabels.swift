@@ -59,8 +59,6 @@ extension SettingRow {
         case .effort: uiString("reasoning_effort", table: .settings)
         case .stream: uiString("stream", table: .settings)
         case .terminalTool: uiString("allow_tools", table: .settings)
-        case .environment: uiString("default_shell", table: .settings)
-        case .shortcut: uiString("shortcut_name", table: .settings)
         case .searchBackend: uiString("search_backend", table: .connectors)
         case .webConnectors: uiString("web_connectors", table: .connectors)
         case .systemPrompt: uiString("system_prompt", table: .settings)

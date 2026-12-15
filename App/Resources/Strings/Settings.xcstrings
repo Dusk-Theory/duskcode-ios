@@ -109,13 +109,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "If work stops when the screen locks, allow Background App Refresh for Duskcode. iOS limits background time, and a-Shell commands need the app on screen. Long runs use more power."
+            "value" : "If work stops when the screen locks, allow Background App Refresh for Duskcode. iOS limits background time. Long runs use more power."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Если при блокировке работа прерывается, разрешите Duskcode обновление контента в фоне. iOS ограничивает время фоновой работы, а командам a-Shell нужно, чтобы приложение было на экране. Долгие задачи увеличивают расход заряда."
+            "value" : "Если при блокировке работа прерывается, разрешите Duskcode обновление контента в фоне. iOS ограничивает время фоновой работы. Долгие задачи увеличивают расход заряда."
           }
         }
       }
@@ -205,40 +205,6 @@
         }
       }
     },
-    "ashell_missing" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "a-Shell or Shortcuts was not found. Install a-Shell from the App Store and open it once to set up the environment."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "a-Shell или «Команды» не найдены. Установите a-Shell из App Store и откройте его один раз для настройки среды."
-          }
-        }
-      }
-    },
-    "ashell_setup" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "a-Shell commands run through the Shortcuts app. 1) In a-Shell run pickFolder, choose On My iPhone › Duskcode › workspace, then run bookmark duskcode: projects are folders in workspace, and a-Shell reaches them through this bookmark. 2) Create a shortcut named “%1$@” that receives text, with one action: a-Shell “Execute Command” with the Shortcut Input as its command. Each command opens Shortcuts and a-Shell, runs with sh in the project folder and comes back to Duskcode, which reads the output from workspace/.duskcode. A shortcut may instead return JSON with the keys output and status. A timeout cannot stop a command already running in a-Shell. Any app that can run this shortcut can run commands in a-Shell."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Команды a-Shell выполняются через приложение «Команды». 1) В a-Shell выполните pickFolder, выберите На iPhone › Duskcode › workspace, затем выполните bookmark duskcode: проекты — это папки внутри workspace, и a-Shell находит их по этой закладке. 2) Создайте команду с названием «%1$@», которая принимает текст, с одним действием: a-Shell «Execute Command» с входными данными команды в качестве команды. Каждая команда открывает «Команды» и a-Shell, выполняется через sh в папке проекта и возвращается в Duskcode, который читает вывод из workspace/.duskcode. Вместо этого команда может вернуть JSON с ключами output и status. Тайм-аут не останавливает команду, уже запущенную в a-Shell. Любое приложение, которое может запустить эту команду, сможет выполнять команды в a-Shell."
-          }
-        }
-      }
-    },
     "auto_limit" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -252,23 +218,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Лимит контекста определяется автоматически. "
-          }
-        }
-      }
-    },
-    "builtin_shell_hint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The built-in iOS shell runs inside Duskcode and starts in Documents/workspace. The folder is visible in the Files app."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Встроенная оболочка iOS работает внутри Duskcode и запускается в каталоге Documents/workspace. Папка видна в приложении «Файлы»."
           }
         }
       }
@@ -632,23 +581,6 @@
         }
       }
     },
-    "default_shell" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Default shell"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Оболочка по умолчанию"
-          }
-        }
-      }
-    },
     "disabled" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -951,23 +883,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Забыть %1$@?"
-          }
-        }
-      }
-    },
-    "get_ashell" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Get a-Shell in the App Store"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Открыть a-Shell в App Store"
           }
         }
       }
@@ -1635,40 +1550,6 @@
         }
       }
     },
-    "open_ashell" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open a-Shell"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Открыть a-Shell"
-          }
-        }
-      }
-    },
-    "open_shortcuts" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Shortcuts"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Открыть «Команды»"
-          }
-        }
-      }
-    },
     "orphan_key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1835,23 +1716,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Шаблон"
-          }
-        }
-      }
-    },
-    "project_override" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Project %1$@ uses %2$@. The default shell applies to chats without a project."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Проект «%1$@» использует %2$@. Оболочка по умолчанию применяется к чатам без проекта."
           }
         }
       }
@@ -2179,23 +2043,6 @@
         }
       }
     },
-    "shortcut_name" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "a-Shell Shortcut name"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Имя быстрой команды a-Shell"
-          }
-        }
-      }
-    },
     "show_model" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2508,13 +2355,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The model can ask to run commands in the selected shell. Approvals decide which run without asking."
+            "value" : "The model can ask to run commands in the built-in terminal. Approvals decide which run without asking."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Модель может просить выполнить команды в выбранной оболочке. Что запускается без вопросов, решают одобрения."
+            "value" : "Модель может просить выполнить команды во встроенном терминале. Что запускается без вопросов, решают одобрения."
           }
         }
       }

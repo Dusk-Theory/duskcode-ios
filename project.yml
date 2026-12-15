@@ -54,18 +54,10 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, ru]
         ITSAppUsesNonExemptEncryption: false
-        # Documents/workspace is the shell's home; show it in Files so a-Shell and the
-        # user can reach the same folders.
+        # Documents/workspace is the shell's home; show it in Files so the user can reach
+        # the same folders.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
-        # duskcode://shell/<token>/ok|done|err|cancel — result of the a-Shell Shortcut, counted
-        # only with the token of the command in flight. Nothing else is accepted: any app can
-        # open this scheme.
-        CFBundleURLTypes:
-          - CFBundleURLName: dev.duskcode.ios
-            CFBundleTypeRole: Editor
-            CFBundleURLSchemes: [duskcode]
-        LSApplicationQueriesSchemes: [shortcuts, ashell]
         # Plain http only to a model server on the user's own network (decision D4); the
         # core checks the profile, the host and every resolved address first.
         NSAppTransportSecurity:

@@ -62,13 +62,13 @@ struct Approval: View {
             dismiss: (uiString("end_request", table: .terminal), { vm.execute(.stop) }),
             confirm: (console.busy ? uiString("running", table: .common) : uiString(result == nil ? "run" : "send", table: .common), !console.busy, {
                 if let result {
-                    vm.execute(.toolResult(ToolResult(id: cmd.id, output: result.toolOutput)))
+                    vm.execute(.toolResult(ToolResult(id: cmd.id, output: result.output)))
                 } else {
                     vm.commands.start(cmd)
                 }
             })
         ) {
-            Text(uiString(cmd.termux ? "ashell_home" : "shell_sandbox", table: .terminal)).foregroundStyle(Dusk.warning)
+            Text(uiString("shell_sandbox", table: .terminal)).foregroundStyle(Dusk.warning)
             if !cmd.root.isEmpty { Text(cmd.root).foregroundStyle(Dusk.mint) }
             Text(cmd.server).foregroundStyle(Dusk.secondary)
             Text(uiString("step_position", table: .terminal, cmd.step, cmd.position, cmd.batch)).foregroundStyle(Dusk.muted)
@@ -107,10 +107,9 @@ struct CommandCheckpoint: View {
 }
 
 /// The question about the model's command, if one waits for the user: drawn over the
-/// workspace and over the full-screen terminal. `setup` opens the a-Shell settings.
+/// workspace and over the full-screen terminal.
 struct CommandQuestion: View {
     let vm: ChatViewModel
-    let setup: () -> Void
 
     var body: some View {
         if let command = vm.state?.command {
@@ -118,37 +117,9 @@ struct CommandQuestion: View {
                 if vm.commands.needsApproval(command) { ToolApproval(cmd: command, vm: vm).id(command.id) }
             } else if let pause = vm.commands.pause {
                 CommandCheckpoint(cmd: command, reason: pause, vm: vm)
-            } else if vm.commands.unavailable == command.id {
-                ShellFallback(cmd: command, vm: vm, setup: setup)
             } else if vm.commands.needsApproval(command) {
                 Approval(cmd: command, vm: vm).id(command.id)
             }
-        }
-    }
-}
-
-/// D20: the project runs commands in a-Shell, which is not set up. Set it up, run this
-/// command once in the built-in shell, or stop the request. Checked again whenever the app
-/// comes back to the front.
-struct ShellFallback: View {
-    let cmd: Command
-    let vm: ChatViewModel
-    let setup: () -> Void
-    @Environment(\.scenePhase) private var phase
-
-    var body: some View {
-        DialogCard(
-            title: uiString("ashell_not_ready", table: .terminal),
-            dismiss: (uiString("stop", table: .common), { vm.execute(.stop) }),
-            confirm: (uiString("run_builtin_once", table: .terminal), !vm.console.busy, { vm.runBuiltInOnce(cmd) })
-        ) {
-            Text(uiString("ashell_fallback_hint", table: .terminal))
-            Output(cmd.text).padding(.vertical, 8)
-            SheetLink(uiString("setup_ashell", table: .terminal), action: setup)
-        }
-        .font(Dusk.text(15))
-        .onChange(of: phase) { _, now in
-            if now == .active { vm.retryShell() }
         }
     }
 }

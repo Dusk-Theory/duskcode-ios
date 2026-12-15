@@ -16,13 +16,18 @@ import Foundation
 import IOSSystem
 
 final class IOSSystemShell: Shell, @unchecked Sendable {
-    let environment = ShellEnvironment.ios
-
     /// Documents/workspace: HOME of the built-in shell and the root of its projects. It is
-    /// visible in Files, so a-Shell can bookmark the same folder (`AShellShortcut`).
+    /// visible in Files, so the user reaches the same folders there.
     static var workspace: URL {
         URL.documentsDirectory.appending(path: "workspace", directoryHint: .isDirectory)
     }
+
+    /// Every command the shell runs: `commandDictionary.plist` and the builtins (completion).
+    static let commands: Set<String> = {
+        let url = Bundle.main.url(forResource: "commandDictionary", withExtension: "plist")
+        let names = url.flatMap { NSDictionary(contentsOf: $0) as? [String: Any] }.map { Set($0.keys) } ?? []
+        return names.union(Builtins.names)
+    }()
 
     /// Variables that ios_system's initializeEnvironment() points at Documents or Library, for
     /// a-Shell's layout. Every command and the Files app can write there, so a planted file
@@ -58,8 +63,6 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
 
     private let lock = NSLock()
     private var current: ShellRun?
-
-    func available() async -> Bool { true }
 
     func run(_ request: ShellRequest, events: @escaping ShellEvents) async throws -> ShellOutput {
         try Task.checkCancellation()

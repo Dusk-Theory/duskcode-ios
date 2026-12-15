@@ -6,7 +6,7 @@ import Foundation
 extension Terminal {
     /// Run `action` between two inventories of the project and attach their difference to
     /// the report. Without a project the action runs alone.
-    func tracked(root: String, termux: Bool, action: @Sendable () async throws -> Execution) async throws -> Execution {
+    func tracked(root: String, action: @Sendable () async throws -> Execution) async throws -> Execution {
         guard !root.isEmpty else { return try await action() }
         let folder = Terminal.enter(root)
         let before = folder.flatMap(ProjectInventory.capture)

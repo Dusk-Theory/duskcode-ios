@@ -31,7 +31,7 @@ private struct TerminalHost: ViewModifier {
                 if let s = vm.state {
                     TerminalPanel(s: s, vm: vm, close: { open = false }, show: leave)
                         .background(Dusk.panel.ignoresSafeArea())
-                        .overlay { CommandQuestion(vm: vm, setup: { leave(.settings) }) }
+                        .overlay { CommandQuestion(vm: vm) }
                 }
             }
     }

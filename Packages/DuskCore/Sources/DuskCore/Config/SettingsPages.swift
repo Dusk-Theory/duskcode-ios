@@ -49,7 +49,7 @@ public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
 /// One setting, findable by search.
 public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
     case providers, defaultModel, effort, stream
-    case terminalTool, environment, shortcut
+    case terminalTool
     case searchBackend, webConnectors
     case systemPrompt, modes, snippets, instructions
     case scheduledTasks
@@ -68,7 +68,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
     public var page: SettingsPage {
         switch self {
         case .providers, .defaultModel, .effort, .stream: .models
-        case .terminalTool, .environment, .shortcut: .tools
+        case .terminalTool: .tools
         case .searchBackend, .webConnectors: .connectors
         case .systemPrompt, .modes, .snippets, .instructions: .chat
         case .scheduledTasks: .scheduled
@@ -92,8 +92,6 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .effort: "effort reasoning thinking"
         case .stream: "stream streaming"
         case .terminalTool: "terminal tool tools commands shell files read edit write search tasks"
-        case .environment: "environment shell a-shell builtin"
-        case .shortcut: "shortcut a-shell"
         case .searchBackend: "search web duckduckgo searxng brave key"
         case .webConnectors: "connectors web fetch internet images wikimedia open url links"
         case .systemPrompt: "system prompt instructions"

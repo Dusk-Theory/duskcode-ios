@@ -17,7 +17,6 @@ enum TerminalPalette {
     static var agent: UIColor { UIColor(Dusk.iris) }
     static var path: UIColor { UIColor(hex: standard[4]) }
     static var error: UIColor { UIColor(Dusk.red) }
-    static var waiting: UIColor { UIColor(Dusk.warning) }
     static var cursor: UIColor { UIColor(Dusk.amber) }
 
     static let fontSize: CGFloat = 14
@@ -116,8 +115,6 @@ extension UIColor {
             out.append(plain("\n"))
         }
         switch block.status {
-        case let .waiting(text):
-            out.append(plain(text + "\n", color: TerminalPalette.waiting, italic: true))
         case let .exited(code) where code != 0 && block.source != .note:
             out.append(plain("[exit \(code)]\n", color: TerminalPalette.error))
         case .stopped:
@@ -129,10 +126,9 @@ extension UIColor {
     }
 
     /// `user@duskcode ~/project $ command`; the agent's commands as `agent@…`.
-    static func promptPrefix(user: Bool, environment: String, folder: String) -> NSAttributedString {
+    static func promptPrefix(user: Bool, folder: String) -> NSAttributedString {
         let out = NSMutableAttributedString()
-        let host = environment == environmentName(true) ? "a-shell" : "duskcode"
-        out.append(plain((user ? "user@" : "agent@") + host, color: user ? TerminalPalette.user : TerminalPalette.agent, bold: true))
+        out.append(plain((user ? "user@" : "agent@") + "duskcode", color: user ? TerminalPalette.user : TerminalPalette.agent, bold: true))
         out.append(plain(" "))
         out.append(plain(WorkingFolder.display(folder), color: TerminalPalette.path, bold: true))
         out.append(plain(" $ ", color: TerminalPalette.ink))
@@ -141,7 +137,7 @@ extension UIColor {
 
     private static func prompt(_ block: TerminalBlock) -> NSAttributedString {
         let out = NSMutableAttributedString(attributedString:
-            promptPrefix(user: block.source == .user, environment: block.environment, folder: block.folder))
+            promptPrefix(user: block.source == .user, folder: block.folder))
         out.append(plain(block.command + "\n", color: TerminalPalette.ink))
         return out
     }

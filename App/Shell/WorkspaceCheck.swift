@@ -5,18 +5,16 @@ import Foundation
 extension Terminal {
     /// "Check files and output": the steps of `WorkspaceCheck` through the same adapter as an
     /// interactive or approved model command, stopping at the first that fails.
-    func checkWorkspace(termux: Bool, timeout: Int, root: String = "") async throws -> Execution {
-        let check = WorkspaceCheck(termux: termux)
+    func checkWorkspace(timeout: Int, root: String = "") async throws -> Execution {
+        let check = WorkspaceCheck()
         let label = uiString("test_files", table: .terminal, check.directory)
         for step in check.steps {
-            let result = try await execute(step.command, termux: termux, timeout: timeout, root: root)
+            let result = try await execute(step.command, timeout: timeout, root: root)
             if !step.passes(result.output, format: { uiString("exit_output", table: .terminal, $0, $1) }) {
-                return Execution(command: label, output: uiString("check_failed", table: .terminal, Self.name(step.stage), result.output),
-                                 termux: termux)
+                return Execution(command: label, output: uiString("check_failed", table: .terminal, Self.name(step.stage), result.output))
             }
         }
-        return Execution(command: label, output: uiString("check_success", table: .terminal) + uiString("check_report", table: .terminal, check.id),
-                         termux: termux)
+        return Execution(command: label, output: uiString("check_success", table: .terminal) + uiString("check_report", table: .terminal, check.id))
     }
 
     /// The name of a step in a failure report.

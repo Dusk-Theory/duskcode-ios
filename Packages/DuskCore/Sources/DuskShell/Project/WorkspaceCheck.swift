@@ -1,12 +1,11 @@
-// "Check files and output": the commands that prove an environment can create, edit, rename
+// "Check files and output": the commands that prove the shell can create, edit, rename
 // and delete files in the workspace and report stdout, stderr and the exit code, and what
 // each one must print. The app runs them through the same adapter as any command.
 import Foundation
 
 /// Four commands that create, edit, rename and delete a file in a fresh folder, then check
-/// stdout, stderr and exit code 7. a-Shell runs the Android commands as they are (dash); the
-/// built-in shell has no `printf` redirection to stderr, so it writes with `echo` and gets
-/// its stderr line from `ls` of a missing name.
+/// stdout, stderr and exit code 7. The built-in shell has no `printf` redirection to stderr,
+/// so it writes with `echo` and gets its stderr line from `ls` of a missing name.
 public struct WorkspaceCheck: Sendable, Equatable {
     /// What a step proves, in the order the steps run.
     public enum Stage: Sendable, Equatable, CaseIterable {
@@ -45,29 +44,20 @@ public struct WorkspaceCheck: Sendable, Equatable {
     /// The commands in the order they run; the check stops at the first that fails.
     public let steps: [Step]
 
-    /// The check for the built-in shell (`termux` false) or a-Shell, with folder
-    /// `.dusk-check-<id>`.
-    public init(termux: Bool, id: UUID = UUID()) {
+    /// The check with folder `.dusk-check-<id>`.
+    public init(id: UUID = UUID()) {
         let id = id.uuidString.lowercased()
         let dir = ".dusk-check-\(id)"
-        let commands: (create: String, edit: String, clean: String, streams: String)
-        if termux {
-            commands = ("umask 077 && mkdir \(dir) && cd \(dir) && printf '%s' \(id) > first && cat first",
-                        "cd \(dir) && printf '%s' '-ok' >> first && mv first second && cat second",
-                        "cd \(dir) && test -f second && rm second && cd .. && rmdir \(dir) && test ! -e \(dir) && printf 'clean'",
-                        "printf 'stdout-test\\n'; printf 'stderr-test\\n' >&2; exit 7")
-        } else {
-            commands = ("umask 077 && mkdir \(dir) && cd \(dir) && echo -n \(id) > first && cat first",
-                        "cd \(dir) && echo -n -ok >> first && mv first second && cat second",
-                        "cd \(dir) && test -f second && rm second && cd .. && rmdir \(dir) && test ! -e \(dir) && printf 'clean'",
-                        "echo stdout-test; ls stderr-test; exit 7")
-        }
         self.id = id
         steps = [
-            Step(stage: .create, command: commands.create, expectation: .exactly(id)),
-            Step(stage: .edit, command: commands.edit, expectation: .exactly("\(id)-ok")),
-            Step(stage: .clean, command: commands.clean, expectation: .exactly("clean")),
-            Step(stage: .streams, command: commands.streams, expectation: .streams),
+            Step(stage: .create, command: "umask 077 && mkdir \(dir) && cd \(dir) && echo -n \(id) > first && cat first",
+                 expectation: .exactly(id)),
+            Step(stage: .edit, command: "cd \(dir) && echo -n -ok >> first && mv first second && cat second",
+                 expectation: .exactly("\(id)-ok")),
+            Step(stage: .clean,
+                 command: "cd \(dir) && test -f second && rm second && cd .. && rmdir \(dir) && test ! -e \(dir) && printf 'clean'",
+                 expectation: .exactly("clean")),
+            Step(stage: .streams, command: "echo stdout-test; ls stderr-test; exit 7", expectation: .streams),
         ]
     }
 

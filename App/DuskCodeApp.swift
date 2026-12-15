@@ -21,7 +21,6 @@ struct DuskCodeApp: App {
                 .duskTheme(chat.state?.settings)
                 .toggleStyle(.haptic)
                 .environment(\.locale, AppLanguage.shared.locale)
-                .onOpenURL { chat.open($0) }
                 .openURLPrompts()
                 .onChange(of: phase, initial: true) { _, phase in
                     chat.runs.visible = phase == .active

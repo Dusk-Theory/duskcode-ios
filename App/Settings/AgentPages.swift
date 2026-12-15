@@ -1,5 +1,5 @@
 // Agent › Models (providers, the default model and effort) and Agent › Tools (the
-// terminal tool, the default shell, a-Shell).
+// terminal tool and the switch of every tool).
 import DuskCore
 import SwiftUI
 
@@ -94,12 +94,7 @@ struct ProviderRow: View {
 }
 
 struct ToolsPage: View {
-    let s: Snapshot
     @Bindable var draft: SettingsDraft
-
-    @State private var shortcut = AShellShortcut.configuredName()
-
-    private func environment(_ external: Bool) -> String { external ? "a-Shell" : "iOS" }
 
     var body: some View {
         Section {
@@ -120,32 +115,6 @@ struct ToolsPage: View {
             Text(uiString("tool_switches", table: .settings))
         }
         .disabled(!draft.settings.terminalTool)
-        Section {
-            Picker(SettingRow.environment.title, selection: $draft.settings.termux) {
-                Text(environment(false)).tag(false)
-                Text(environment(true)).tag(true)
-            }
-            .pickerStyle(.segmented)
-            .haptic(.select, trigger: draft.settings.termux)
-            if let project = s.project {
-                Text(uiString("project_override", table: .settings, project.name, environment(s.shell)))
-                    .font(Dusk.text(13)).foregroundStyle(Dusk.muted)
-            }
-        } header: {
-            Text(SettingRow.environment.title)
-        } footer: {
-            Text(uiString("builtin_shell_hint", table: .settings))
-        }
-        if draft.settings.termux || s.project?.termux == true {
-            Section(SettingRow.shortcut.title) {
-                TextField(AShellShortcut.shortcutName, text: $shortcut)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .onSubmit(saveShortcut)
-                    .onDisappear(perform: saveShortcut)
-                AShellAccess()
-            }
-        }
     }
 
     /// A tool's switch: on unless its name is in `toolsOff`.
@@ -164,11 +133,5 @@ struct ToolsPage: View {
         case .network: uiString("tool_access_network", table: .settings)
         case .shell: uiString("tool_access_shell", table: .settings)
         }
-    }
-
-    /// The name lives in the Keychain (`ProtectedPreferences`), not in the settings record.
-    private func saveShortcut() {
-        let name = String(shortcut.trimmingCharacters(in: .whitespacesAndNewlines).prefix(128))
-        try? ProtectedPreferences().set(name.isEmpty || name == AShellShortcut.shortcutName ? nil : name, for: .shortcutName)
     }
 }

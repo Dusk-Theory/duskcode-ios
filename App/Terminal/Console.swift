@@ -22,9 +22,6 @@ final class Console {
     private var job: Task<Void, Never>?
     /// The running command was requested by the model.
     private(set) var runningTool = false
-    /// The running command waits outside the app (Shortcuts, a-Shell): for the agent's run
-    /// that counts as waiting for the user.
-    private(set) var waitingOutside = false
     var busy: Bool { job != nil }
     /// Output of the model's command `id`, kept until the next one finishes.
     private(set) var reviewed: (id: Int64, execution: Execution)?
@@ -41,70 +38,71 @@ final class Console {
         folder = WorkingFolder.accepts(saved, in: IOSSystemShell.workspace) ? saved : ""
     }
 
-    /// Application Support/terminal: outside the shared workspace, so the Files app and
-    /// a-Shell cannot read the history.
+    /// Application Support/terminal: outside the shared workspace, so the Files app cannot
+    /// read the history.
     nonisolated static var storage: URL {
         URL.applicationSupportDirectory.appending(path: "terminal", directoryHint: .isDirectory)
     }
 
     private static let folderKey = "terminal_folder"
 
-    func prepare(root: String, termux: Bool) async throws {
-        try await terminal.prepare(root: root, termux: termux)
+    func prepare(root: String) async throws {
+        try await terminal.prepare(root: root)
     }
 
     // MARK: Running
 
     /// Start a command unless one is running. With `request` it is the model's command and
     /// runs in the request's project; otherwise in `root`. `onFinish` gets nil when cancelled.
-    func run(_ text: String, termux: Bool, seconds: Int, request: Command? = nil, root: String = "",
+    func run(_ text: String, seconds: Int, request: Command? = nil, root: String = "",
              onFinish: ((Execution?) -> Void)? = nil) {
         let terminal = terminal
         let folder = request?.root ?? root
-        launch(text, source: request == nil ? .user : .agent, termux: termux, folder: folder, request: request,
+        launch(text, source: request == nil ? .user : .agent, folder: folder, request: request,
                onFinish: onFinish) { events in
-            try await terminal.execute(text, termux: termux, timeout: seconds, root: folder, events: events)
+            try await terminal.execute(text, timeout: seconds, root: folder, events: events)
         }
     }
 
     /// Run the prompt's line as the user's command in the terminal's working folder, with
-    /// colours, and remember it.
-    func submit(termux: Bool, seconds: Int) {
+    /// colours, and remember it. A program that waits for the keyboard does not run: the
+    /// terminal gives commands no input yet, so the block says so instead of hanging.
+    func submit(seconds: Int) {
         let line = draft
         guard !busy, !line.isBlank else { return }
         draft = ""
         history.record(line)
         saveHistory()
-        if let program = CommandRoute.interactive(line) {
-            let id = session.begin(line, source: .user, environment: environmentName(termux), folder: folder)
+        if let program = InteractiveCommand.program(line) {
+            let id = session.begin(line, source: .user, folder: folder)
             session.finish(id, status: .failed, final: uiString("interactive_hint", table: .terminal, program))
             return
         }
         let terminal = terminal
         let start = folder
-        launch(line, source: .user, termux: termux, folder: start, request: nil, onFinish: { [weak self] execution in
+        launch(line, source: .user, folder: start, request: nil, onFinish: { [weak self] execution in
             guard let self, let next = execution?.folder, next != folder else { return }
             folder = next
             defaults?.set(next, forKey: Self.folderKey)
         }) { events in
-            try await terminal.execute(line, termux: termux, timeout: seconds, root: start, colors: true, events: events)
+            try await terminal.execute(line, timeout: seconds, root: start, colors: true, events: events)
         }
     }
 
-    func checkFiles(termux: Bool, seconds: Int, root: String = "") {
+    func checkFiles(seconds: Int, root: String = "") {
         let terminal = terminal
-        launch(uiString("check_files", table: .terminal), source: .user, termux: termux, folder: root, request: nil,
+        launch(uiString("check_files", table: .terminal), source: .user, folder: root, request: nil,
                onFinish: nil, shows: \.output) { _ in
-            try await terminal.checkWorkspace(termux: termux, timeout: seconds, root: root)
+            try await terminal.checkWorkspace(timeout: seconds, root: root)
         }
     }
 
-    private func launch(_ command: String, source: TerminalBlock.Source, termux: Bool, folder: String,
+    private func launch(_ command: String, source: TerminalBlock.Source, folder: String,
                         request: Command?, onFinish: ((Execution?) -> Void)?, shows: KeyPath<Execution, String> = \.text,
                         _ action: @escaping @Sendable (_ events: @escaping ShellEvents) async throws -> Execution) {
         guard !busy else { return }
         runningTool = request != nil
-        let id = session.begin(command, source: source, environment: environmentName(termux), folder: folder)
+        let id = session.begin(command, source: source, folder: folder)
         let awake = request == nil ? KeepAwake() : nil
         let buffer = StreamBuffer()
         // Held only while the command runs.
@@ -129,23 +127,16 @@ final class Console {
                 session.finish(id, status: .stopped)
             }
             runningTool = false
-            waitingOutside = false
             job = nil
             onFinish?(completed)
             onIdle?()
         }
     }
 
-    /// Move streamed output and the latest wait from `buffer` into block `id`.
+    /// Move streamed output from `buffer` into block `id`.
     private func drain(_ buffer: StreamBuffer, into id: Int) {
-        let (data, wait) = buffer.take()
+        let data = buffer.take()
         if !data.isEmpty { session.append(data, to: id) }
-        if wait != nil { waitingOutside = true }
-        switch wait {
-        case .shortcut: session.mark(id, .waiting(uiString("waiting_shortcut", table: .terminal)))
-        case .aShell: session.mark(id, .waiting(uiString("waiting_ashell", table: .terminal)))
-        case nil: break
-        }
     }
 
     func cancelTool() {
@@ -198,12 +189,11 @@ final class Console {
     }
 }
 
-/// Output and waits of the running command, gathered on the shell's threads and moved to
-/// the main actor in batches, so a chatty command does not redraw per chunk.
+/// Output of the running command, gathered on the shell's threads and moved to the main
+/// actor in batches, so a chatty command does not redraw per chunk.
 private final class StreamBuffer: @unchecked Sendable {
     private let lock = NSLock()
     private var data = Data()
-    private var wait: ShellWait?
     private var scheduled = false
 
     /// Keep `event`; true when the caller must schedule a drain.
@@ -211,7 +201,6 @@ private final class StreamBuffer: @unchecked Sendable {
         lock.withLock {
             switch event {
             case let .output(chunk): data.append(chunk)
-            case let .waiting(next): wait = next
             }
             if scheduled { return false }
             scheduled = true
@@ -219,14 +208,13 @@ private final class StreamBuffer: @unchecked Sendable {
         }
     }
 
-    func take() -> (Data, ShellWait?) {
+    func take() -> Data {
         lock.withLock {
             defer {
                 data = Data()
-                wait = nil
                 scheduled = false
             }
-            return (data, wait)
+            return data
         }
     }
 }

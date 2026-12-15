@@ -1,9 +1,9 @@
-// Facts about a command line that decide where it can run: which programs it calls, whether
-// the built-in shell has them all, and whether one needs a keyboard (no shell here has a
-// terminal for input, so those belong in a-Shell's own window).
+// Whether a command line needs a keyboard. The built-in terminal gives a command no input
+// yet, so the user's own command that would wait for it gets an explanation instead of a
+// run that hangs until its time limit.
 import Foundation
 
-public enum CommandRoute {
+public enum InteractiveCommand {
     /// Programs that always wait for keyboard input.
     static let alwaysInteractive: Set<String> = [
         "vim", "vi", "nano", "ed", "less", "more", "man", "top", "ssh", "sftp", "telnet", "mosh",
@@ -13,21 +13,9 @@ public enum CommandRoute {
         "python", "python3", "ipython", "lua", "luajit", "node", "jsc", "irb", "bc", "dc", "sqlite3", "lldb",
     ]
 
-    /// The program of every simple command of `line`: lists and pipelines split, variable
-    /// assignments before the name skipped.
-    public static func programs(_ line: String) -> [String] {
-        commands(line).compactMap(\.first)
-    }
-
-    /// Every program of `line` is one of `available` (the built-in shell's commands and
-    /// builtins). False for an empty line.
-    public static func builtInOnly(_ line: String, available: Set<String>) -> Bool {
-        let names = programs(line)
-        return !names.isEmpty && names.allSatisfy(available.contains)
-    }
-
-    /// The first program of `line` that needs a keyboard, if any.
-    public static func interactive(_ line: String) -> String? {
+    /// The first program of `line` that needs a keyboard, if any: lists and pipelines split,
+    /// variable assignments before the name skipped.
+    public static func program(_ line: String) -> String? {
         for words in commands(line) {
             guard let name = words.first.map({ ($0 as NSString).lastPathComponent }) else { continue }
             if alwaysInteractive.contains(name) { return name }

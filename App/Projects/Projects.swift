@@ -1,14 +1,11 @@
-// Projects: list, attach, create or edit (name, path, environment, instructions) and forget
-// projects. Creating prepares the folder with `vm.console.prepare(root:termux:)` before
-// `.saveProject`.
+// Projects: list, attach, create or edit (name, path, instructions) and forget projects.
+// Creating prepares the folder with `vm.console.prepare(root:)` before `.saveProject`.
 import DuskCore
 import DuskShell
 import SwiftUI
 
 /// Where a project folder lives, as the user reads it.
-private func location(_ termux: Bool) -> String {
-    environmentName(termux) + " · " + workspaceFolder + "/"
-}
+private let location = workspaceFolder + "/"
 
 /// What saving a new project does.
 enum ProjectCreation {
@@ -34,7 +31,7 @@ struct Projects: View {
         self.vm = vm
         self.show = show
         self.creating = creating
-        _editor = State(initialValue: creating.map { _ in Project(id: 0, name: "", path: "", termux: s.settings.termux, note: "") })
+        _editor = State(initialValue: creating.map { _ in Project(id: 0, name: "", path: "", termux: false, note: "") })
     }
 
     var body: some View {
@@ -50,7 +47,7 @@ struct Projects: View {
             } else {
                 Hint(uiString("project_scope", table: .projects))
                 SheetOption(icon: "plus", title: uiString("add_project", table: .projects), color: Dusk.amber) {
-                    if !busy { editor = Project(id: 0, name: "", path: "", termux: s.settings.termux, note: "") }
+                    if !busy { editor = Project(id: 0, name: "", path: "", termux: false, note: "") }
                 }
                 .accessibilityIdentifier("addProject")
                 SheetOption(icon: "terminal_window", title: uiString("no_project", table: .projects), selected: s.project == nil) {
@@ -65,7 +62,7 @@ struct Projects: View {
                 ForEach(found) { project in
                     HStack(spacing: 0) {
                         SheetOption(icon: "folder", title: project.name, selected: s.project?.id == project.id,
-                                    hint: location(project.termux) + project.path) {
+                                    hint: location + project.path) {
                             if !busy { apply(.attach(chat: s.active, project: project.id)) }
                         }
                         ActionButton("pencil", label: uiString("edit_project", table: .projects), tint: Dusk.secondary) { editor = project }
@@ -91,8 +88,8 @@ struct Projects: View {
 }
 
 /// The form of a new (`id == 0`) or existing project. Only a new project chooses its
-/// environment and folder; the folder is a relative path of plain names, entered without
-/// following symlinks (`validPath`, `enterProject`).
+/// folder: a relative path of plain names, entered without following symlinks
+/// (`validPath`, `projectFolder`).
 private struct ProjectEditor: View {
     let project: Project
     /// Saving a new project starts a new chat in it instead of attaching the active chat.
@@ -106,7 +103,6 @@ private struct ProjectEditor: View {
 
     @State private var name: String
     @State private var path: String
-    @State private var termux: Bool
     @State private var note: String
     @State private var checking = false
     @State private var failure: String?
@@ -123,7 +119,6 @@ private struct ProjectEditor: View {
         self.forget = forget
         _name = State(initialValue: project.name)
         _path = State(initialValue: project.path)
-        _termux = State(initialValue: project.termux)
         _note = State(initialValue: project.note)
     }
 
@@ -133,13 +128,12 @@ private struct ProjectEditor: View {
         SheetField(label: uiString("project_name", table: .projects), value: Binding(get: { name }, set: { name = String($0.prefix(80)) }),
                    autofocus: fresh)
         if fresh {
-            SheetToggle(title: uiString("project_termux", table: .projects), enabled: $termux)
-            Hint(location(termux))
+            Hint(location)
             SheetField(label: uiString("project_path", table: .projects), value: Binding(get: { path }, set: { path = String($0.prefix(300)) }),
                        code: true, placeholder: "logbrief-01")
             Hint(uiString("project_path_hint", table: .projects))
         } else {
-            Text(location(termux) + path)
+            Text(location + path)
                 .font(Dusk.text(16))
                 .foregroundStyle(Dusk.mint)
                 .textSelection(.enabled)
@@ -157,9 +151,9 @@ private struct ProjectEditor: View {
             failure = nil
             Task {
                 do {
-                    if fresh { try await vm.console.prepare(root: folder, termux: termux) }
+                    if fresh { try await vm.console.prepare(root: folder) }
                     let saved = Project(id: project.id, name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-                                        path: folder, termux: termux, note: note)
+                                        path: folder, termux: false, note: note)
                     apply(fresh && newChat ? .createProject(project: saved) : .saveProject(chat: s.active, project: saved))
                 } catch is CancellationError {
                 } catch let error as DuskError {

@@ -11,7 +11,7 @@ struct CommandPermissions: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(environmentName(s.shell) + " · " + s.model)
+            Text(shellName + " · " + s.model)
                 .font(Dusk.text(16))
                 .foregroundStyle(Dusk.mint)
                 .padding(.horizontal, 6)
