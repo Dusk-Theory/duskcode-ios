@@ -2,23 +2,26 @@ import DuskCore
 import DuskShell
 import SwiftUI
 
-/// The top bar of the chat column: the chat list button, the chat menu with the title and
-/// status, the navigator and the context ring.
+/// The top bar of the chat column: the chat history on the left, the title and status
+/// (opening the chat sheet), the context ring, then the new chat button and the ⋯ menu.
 struct Header: View {
     let s: Snapshot
     let usage: Usage
     let mode: CommandMode
     let menu: () -> Void
     let show: (Page) -> Void
+    let act: (ChatAction) -> Void
 
     var body: some View {
         HStack(spacing: 0) {
             ActionButton("list", label: uiString("chat_list", table: .chat), action: menu)
+                .accessibilityIdentifier("history")
             Button {
                 show(.chat)
             } label: {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 5) {
+                        if s.temporary { Glyph("cloud", size: 15, color: Dusk.iris) }
                         Text(s.title)
                             .font(Dusk.text(16, .semibold))
                             .foregroundStyle(Dusk.ink)
@@ -37,10 +40,10 @@ struct Header: View {
             .buttonStyle(.plain)
             .duskHover()
             .accessibilityIdentifier("chatMenu")
-            if !s.messages.isEmpty {
-                ActionButton("magnifying_glass", label: uiString("navigator", table: .chat), tint: Dusk.secondary) { show(.navigator) }
-            }
             ring
+            NewChatButton(act: act).equatable()
+            ChatMenu(chat: s.active, inProject: s.project != nil, busy: s.generating == s.active,
+                     projects: s.projects, act: act).equatable()
         }
         .padding(.horizontal, 4)
         .frame(minHeight: 58)

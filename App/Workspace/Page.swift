@@ -2,6 +2,10 @@
 enum Page: String, Identifiable, CaseIterable {
     case model, effort, context, settings, provider, chat, rename, delete, prompts, terminal
     case permissions, navigator, projects, changes
+    /// A new project for the active chat (the ⋯ menu).
+    case addProject
+    /// A new project with a new chat in it (the history drawer).
+    case newProject
 
     var id: String { rawValue }
 
@@ -9,7 +13,7 @@ enum Page: String, Identifiable, CaseIterable {
     /// from outside would drop that input.
     var holdsInput: Bool {
         switch self {
-        case .settings, .provider, .rename, .projects, .context: true
+        case .settings, .provider, .rename, .projects, .context, .addProject, .newProject: true
         default: false
         }
     }

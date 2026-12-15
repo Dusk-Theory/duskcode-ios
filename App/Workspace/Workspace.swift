@@ -92,7 +92,8 @@ struct Workspace: View {
 
     private func chat(_ s: Snapshot) -> some View {
         VStack(spacing: 0) {
-            Header(s: s, usage: vm.estimate ?? s.usage, mode: vm.commands.mode, menu: toggleChats, show: { show($0) })
+            Header(s: s, usage: vm.estimate ?? s.usage, mode: vm.commands.mode, menu: toggleChats, show: { show($0) },
+                   act: perform)
             Dusk.line.frame(height: 1)
             VStack(spacing: 0) {
                 ZoomChat(saved: s.settings.zoom, save: { vm.execute(.zoom(percent: $0)) }) {
@@ -127,6 +128,21 @@ struct Workspace: View {
         }
         .background(Dusk.sky.ignoresSafeArea())
         .terminalHost(open: $terminal, vm: vm, show: { show($0) })
+    }
+
+    /// A button of the top bar. Reads the current state, as the Equatable menus keep the
+    /// closure of their last redraw.
+    private func perform(_ action: ChatAction) {
+        guard let s = vm.state else { return }
+        switch action {
+        case .new: vm.execute(.new)
+        case .temporary: vm.execute(.start(project: s.project?.id, temporary: true))
+        case .rename: show(.rename)
+        case .search: show(.navigator)
+        case let .attach(project): vm.execute(.attach(chat: s.active, project: project))
+        case .newProject: show(.addProject)
+        case .delete: show(.delete)
+        }
     }
 
     private func toggleChats() {
@@ -206,7 +222,8 @@ struct Workspace: View {
 
     // MARK: Keyboard
 
-    /// ⌘N new chat, ⌘F search chats, ⌘, settings. ⌘↩ belongs to the send button.
+    /// ⌘N new chat, ⌘⇧N temporary chat, ⌘F search chats, ⌘, settings. ⌘↩ belongs to the
+    /// send button.
     private var shortcuts: some View {
         Group {
             Button(uiString("new_chat", table: .chat)) {
@@ -215,6 +232,11 @@ struct Workspace: View {
                 vm.execute(.new)
             }
             .keyboardShortcut("n", modifiers: .command)
+            Button(uiString("new_temporary_chat", table: .chat)) {
+                drawer = false
+                perform(.temporary)
+            }
+            .keyboardShortcut("n", modifiers: [.command, .shift])
             Button(uiString("search", table: .chat)) {
                 guard vm.state != nil else { return }
                 search = true

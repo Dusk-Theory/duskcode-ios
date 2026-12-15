@@ -10,14 +10,32 @@ private func location(_ termux: Bool) -> String {
     environmentName(termux) + " · " + workspaceFolder + "/"
 }
 
+/// What saving a new project does.
+enum ProjectCreation {
+    /// Attach the active chat to it.
+    case attach
+    /// Start a new chat in it (`Request.createProject`).
+    case newChat
+}
+
 struct Projects: View {
     let s: Snapshot
     let vm: ChatViewModel
     let show: (Page?) -> Void
+    /// Open straight in the form of a new project.
+    let creating: ProjectCreation?
 
     @State private var editor: Project?
     @State private var forget: Project?
     @State private var query = ""
+
+    init(s: Snapshot, vm: ChatViewModel, show: @escaping (Page?) -> Void, creating: ProjectCreation? = nil) {
+        self.s = s
+        self.vm = vm
+        self.show = show
+        self.creating = creating
+        _editor = State(initialValue: creating.map { _ in Project(id: 0, name: "", path: "", termux: s.settings.termux, note: "") })
+    }
 
     var body: some View {
         // Only the chat whose turn runs keeps its project; the core refuses the rest too.
@@ -25,8 +43,9 @@ struct Projects: View {
         VStack(alignment: .leading, spacing: 0) {
             if busy { Hint(uiString("projects_busy", table: .projects)) }
             if let project = editor {
-                ProjectEditor(project: project, busy: busy, s: s, vm: vm, apply: apply,
-                              cancel: { editor = nil }, forget: { forget = project })
+                ProjectEditor(project: project, newChat: creating == .newChat, busy: busy && creating != .newChat,
+                              s: s, vm: vm, apply: apply,
+                              cancel: { if creating == nil { editor = nil } else { show(nil) } }, forget: { forget = project })
                     .id(project.id)
             } else {
                 Hint(uiString("project_scope", table: .projects))
@@ -76,6 +95,8 @@ struct Projects: View {
 /// following symlinks (`validPath`, `enterProject`).
 private struct ProjectEditor: View {
     let project: Project
+    /// Saving a new project starts a new chat in it instead of attaching the active chat.
+    let newChat: Bool
     let busy: Bool
     let s: Snapshot
     let vm: ChatViewModel
@@ -90,9 +111,10 @@ private struct ProjectEditor: View {
     @State private var checking = false
     @State private var failure: String?
 
-    init(project: Project, busy: Bool, s: Snapshot, vm: ChatViewModel, apply: @escaping (Request) -> Void,
+    init(project: Project, newChat: Bool, busy: Bool, s: Snapshot, vm: ChatViewModel, apply: @escaping (Request) -> Void,
          cancel: @escaping () -> Void, forget: @escaping () -> Void) {
         self.project = project
+        self.newChat = newChat
         self.busy = busy
         self.s = s
         self.vm = vm
@@ -136,9 +158,9 @@ private struct ProjectEditor: View {
             Task {
                 do {
                     if fresh { try await vm.console.prepare(root: folder, termux: termux) }
-                    apply(.saveProject(chat: s.active, project: Project(
-                        id: project.id, name: name.trimmingCharacters(in: .whitespacesAndNewlines), path: folder,
-                        termux: termux, note: note)))
+                    let saved = Project(id: project.id, name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                                        path: folder, termux: termux, note: note)
+                    apply(fresh && newChat ? .createProject(project: saved) : .saveProject(chat: s.active, project: saved))
                 } catch is CancellationError {
                 } catch let error as DuskError {
                     failure = error.code

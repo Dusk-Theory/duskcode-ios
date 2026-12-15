@@ -60,6 +60,7 @@ struct Sheet: View {
     private var title: String {
         switch page {
         case .projects: uiString("projects", table: .common)
+        case .addProject, .newProject: uiString("add_project", table: .projects)
         case .changes: uiString("changes", table: .activity)
         case .navigator: uiString("navigator", table: .chat)
         case .model: uiString("model", table: .composer)
@@ -125,6 +126,10 @@ struct Sheet: View {
             ContextPanel(s: s, vm: vm, run: run)
         case .projects:
             Projects(s: s, vm: vm, show: show)
+        case .addProject:
+            Projects(s: s, vm: vm, show: show, creating: .attach)
+        case .newProject:
+            Projects(s: s, vm: vm, show: show, creating: .newChat)
         case .changes:
             ChangeHistory(s: s)
         case .settings, .provider:
