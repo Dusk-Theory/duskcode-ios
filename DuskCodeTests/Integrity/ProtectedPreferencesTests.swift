@@ -32,8 +32,10 @@ struct ProtectedPreferencesTests {
         #expect(gate().mode == .run, "a new launch restores the choice")
         first.revoke()
         #expect(gate().mode == .ask)
-        // Nothing but ask without a connected provider with the terminal tool.
-        gate().choose(Snapshot(active: 1), .bypass)
+        // Nothing but ask while a turn runs. Without a provider or the terminal tool the
+        // choice is kept: Full access turns the tool on in the same tap, and a command
+        // runs unasked only when it matches a turn of a connected provider with the tool.
+        gate().choose(Snapshot(active: 1, settings: Settings(terminalTool: true), remote: true, generating: 1), .bypass)
         #expect(gate().mode == .ask)
     }
 
