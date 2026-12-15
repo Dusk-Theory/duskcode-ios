@@ -35,10 +35,11 @@ if [ "$doc_map" != "$real_map" ]; then
     status=1
 fi
 
-# Dependencies point one way: the core imports no UI framework and no shell frameworks, and
-# only the built-in shell imports IOSSystem.
-if grep -rnE --include='*.swift' '^(@testable )?import (UIKit|SwiftUI|IOSSystem)\b' Packages/DuskCore; then
-    echo "check-clean: DuskCore must not import UIKit, SwiftUI or IOSSystem" >&2
+# Dependencies point one way: the package (DuskCore and DuskShell, sources and tests) imports
+# no UI framework and no shell frameworks, and only the built-in shell imports IOSSystem.
+if grep -rnE --include='*.swift' '^(@testable )?import (UIKit|SwiftUI|IOSSystem)\b' \
+    Packages/DuskCore/Sources/DuskCore Packages/DuskCore/Sources/DuskShell Packages/DuskCore/Tests; then
+    echo "check-clean: DuskCore and DuskShell must not import UIKit, SwiftUI or IOSSystem" >&2
     status=1
 fi
 if grep -rlE --include='*.swift' '^import IOSSystem\b' App | grep -vx 'App/Shell/IOSSystemShell.swift'; then

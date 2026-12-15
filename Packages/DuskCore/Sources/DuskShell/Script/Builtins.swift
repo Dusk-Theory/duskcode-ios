@@ -3,29 +3,29 @@
 import Foundation
 
 /// Where a builtin writes and what it returns.
-struct BuiltinResult: Equatable, Sendable {
-    var status: Int32
-    var stdout = ""
-    var stderr = ""
+public struct BuiltinResult: Equatable, Sendable {
+    public internal(set) var status: Int32
+    public internal(set) var stdout = ""
+    public internal(set) var stderr = ""
     /// The builtin was `exit`: stop the list with `status`.
-    var exit = false
+    public internal(set) var exit = false
     /// The new working directory after `cd`.
-    var cwd: URL?
+    public internal(set) var cwd: URL?
 }
 
 /// Where the output of a builtin goes, parsed from its redirections.
-struct BuiltinRedirect: Equatable, Sendable {
-    enum Target: Equatable, Sendable { case stdout, stderr, file(String, append: Bool) }
-    var out = Target.stdout
-    var err = Target.stderr
+public struct BuiltinRedirect: Equatable, Sendable {
+    public enum Target: Equatable, Sendable { case stdout, stderr, file(String, append: Bool) }
+    public internal(set) var out = Target.stdout
+    public internal(set) var err = Target.stderr
 }
 
-enum Builtins {
-    static let names: Set<String> = ["cd", "exit", "true", "false", ":", "test", "[", "printf", "umask"]
+public enum Builtins {
+    public static let names: Set<String> = ["cd", "exit", "true", "false", ":", "test", "[", "printf", "umask"]
 
     /// Separate redirections (`>f`, `> f`, `>>f`, `2>f`, `2>&1`, `>&2`, `1>&2`, `&>f`)
     /// from the arguments.
-    static func redirections(_ words: [ScriptWord]) -> (args: [String], redirect: BuiltinRedirect)? {
+    public static func redirections(_ words: [ScriptWord]) -> (args: [String], redirect: BuiltinRedirect)? {
         var args: [String] = []
         var redirect = BuiltinRedirect()
         var i = 0
@@ -58,7 +58,7 @@ enum Builtins {
     }
 
     /// Run builtin `args[0]` in `cwd`. `last` is the status of the previous step.
-    static func run(_ args: [String], cwd: URL, home: URL, last: Int32) -> BuiltinResult {
+    public static func run(_ args: [String], cwd: URL, home: URL, last: Int32) -> BuiltinResult {
         let name = args[0]
         let rest = Array(args.dropFirst())
         switch name {

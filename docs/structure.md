@@ -11,16 +11,19 @@ DuskCodeTests/          тесты, которым нужен процесс п�
 Packages/
   DuskCore/             ядро: решения и состояние, без UIKit и SwiftUI
     Sources/DuskCore/   по папке на домен
+    Sources/DuskShell/  решения встроенной оболочки: командная строка, пути, политика
     Tests/DuskCoreTests/  тесты, по папке на домен ядра
+    Tests/DuskShellTests/ тесты DuskShell, по папке на домен
   IOSSystem/            фреймворки встроенной оболочки (ios_system и его зависимости)
 scripts/                сборка фреймворков, проверки строк, чистоты и структуры
 docs/                   документация для разработчиков
 project.yml             описание проекта для XcodeGen
 ```
 
-Зависимости идут в одну сторону: `App → DuskCore` и `App → IOSSystem`. DuskCore не
-импортирует UIKit, SwiftUI и IOSSystem, только Foundation, SQLite3, `os` и swift-markdown,
-поэтому собирается и тестируется на macOS без Xcode. IOSSystem импортирует только
+Зависимости идут в одну сторону: `App → DuskCore`, `App → DuskShell` и `App → IOSSystem`.
+DuskCore не импортирует UIKit, SwiftUI и IOSSystem, только Foundation, SQLite3, `os` и
+swift-markdown, поэтому собирается и тестируется на macOS без Xcode. DuskShell — вторая
+библиотека того же пакета: только Foundation, без DuskCore. IOSSystem импортирует только
 `App/Shell/IOSSystemShell.swift`.
 
 ## Правила
@@ -76,7 +79,7 @@ App/                                       1
   Markdown/                                5
   Projects/                                1
   Settings/                                5
-  Shell/                                  10
+  Shell/                                   9
   Terminal/                                5
   UI/                                      0
     Theme/                                 1
@@ -107,10 +110,10 @@ App/                                       1
   разрешений, доступ a-Shell. Не здесь: запись настроек, умолчания и проверка (ядро,
   `Config/`), ключ (`Credentials/`).
 - `Shell/` — где выполняются команды: протокол `Shell`, встроенная оболочка ios_system
-  (`IOSSystemShell`, `ShellScript`, `Builtins`, `ProcessBaseline` — состояние процесса, с
-  которого начинается каждый запрос), a-Shell через быстрые команды, адаптер
-  `Terminal`, вход в папку проекта и опись её файлов, имена сред. Не здесь: решение,
-  выполнять ли команду (`Terminal/`), экраны.
+  (`IOSSystemShell`, `ProcessBaseline` — состояние процесса, с которого начинается каждый
+  запрос), a-Shell через быстрые команды, адаптер `Terminal`, вход в папку проекта и опись
+  её файлов, имена сред. Не здесь: разбор командной строки и встроенные команды
+  (DuskShell, `Script/`), решение, выполнять ли команду (`Terminal/`), экраны.
 - `Terminal/` — ручной терминал (`TerminalPanel`, `Console`), режим разрешений и решение по
   каждой команде модели (`CommandGate`), диалоги одобрения и проверки вывода. Не здесь:
   запуск команд (`Shell/`).
@@ -168,6 +171,18 @@ Packages/DuskCore/Sources/DuskCore/        1
   `Report` о том, что вышло. Не здесь: описание инструмента для модели (`Provider/`) и
   исполнение (приложение, `Shell/`).
 
+### DuskShell
+
+```text
+Packages/DuskCore/Sources/DuskShell/       0
+  Script/                                  2
+```
+
+- `Script/` — командная строка встроенной оболочки: список (`;`, перевод строки, `&&`,
+  `||`) и слова с кавычками и переменными (`ShellScript`), встроенные команды, которых нет
+  в ios_system (`Builtins`: `cd`, `exit`, `test`, `printf`, `umask`…). Не здесь: запуск
+  через ios_system (приложение, `Shell/IOSSystemShell.swift`).
+
 ### DuskCoreTests
 
 ```text
@@ -181,6 +196,13 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
   Store/                                   1
   Text/                                    2
   Thread/                                  1
+```
+
+### DuskShellTests
+
+```text
+Packages/DuskCore/Tests/DuskShellTests/    0
+  Script/                                  1
 ```
 
 ### IOSSystem

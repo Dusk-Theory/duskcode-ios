@@ -31,6 +31,8 @@ targets:
       - path: App
     dependencies:
       - package: DuskCore
+      - package: DuskCore
+        product: DuskShell
       - package: IOSSystem
     scheme:
       testTargets: [DuskCodeTests]

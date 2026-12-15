@@ -6,23 +6,23 @@
 import Foundation
 
 /// One simple command of a list and the operator that joins it to the previous one.
-struct ScriptStep: Equatable, Sendable {
-    enum Join: Equatable, Sendable { case always, and, or }
-    var join: Join
-    var text: String
+public struct ScriptStep: Equatable, Sendable {
+    public enum Join: Equatable, Sendable { case always, and, or }
+    public internal(set) var join: Join
+    public internal(set) var text: String
 }
 
 /// A word after quote removal. `bare` is false when any part of it was quoted, so `'>'`
 /// stays an argument while `>` is a redirection.
-struct ScriptWord: Equatable, Sendable {
-    var text: String
-    var bare: Bool
+public struct ScriptWord: Equatable, Sendable {
+    public internal(set) var text: String
+    public internal(set) var bare: Bool
 }
 
-enum ShellScript {
+public enum ShellScript {
     /// Split at unquoted `;`, newlines, `&&` and `||`. Comments (`#` at the start of a
     /// word) are dropped. Empty steps are skipped.
-    static func steps(_ line: String) -> [ScriptStep] {
+    public static func steps(_ line: String) -> [ScriptStep] {
         var steps: [ScriptStep] = []
         var current = ""
         var join = ScriptStep.Join.always
@@ -79,7 +79,7 @@ enum ShellScript {
 
     /// Words of one simple command with quotes removed; `$HOME`, `$PWD`, `$?` and a
     /// leading `~` expanded outside single quotes.
-    static func words(_ text: String, home: String, pwd: String, status: Int32) -> [ScriptWord] {
+    public static func words(_ text: String, home: String, pwd: String, status: Int32) -> [ScriptWord] {
         var words: [ScriptWord] = []
         var word = ""
         var bare = true
@@ -162,7 +162,7 @@ enum ShellScript {
 
     /// Whether a simple command contains an unquoted pipe; builtins do not take part in
     /// pipelines, so such a step always goes to ios_system.
-    static func hasPipe(_ text: String) -> Bool {
+    public static func hasPipe(_ text: String) -> Bool {
         var quote: Character?
         var escaped = false
         for c in text {

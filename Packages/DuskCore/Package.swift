@@ -6,6 +6,7 @@ let package = Package(
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
         .library(name: "DuskCore", targets: ["DuskCore"]),
+        .library(name: "DuskShell", targets: ["DuskShell"]),
     ],
     dependencies: [
         .package(url: "https://github.com/swiftlang/swift-markdown.git", from: "0.5.0"),
@@ -18,5 +19,12 @@ let package = Package(
             swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
         .testTarget(name: "DuskCoreTests", dependencies: ["DuskCore"]),
+        // The built-in shell's decisions: command lines, builtins, project paths and the
+        // command policy. Foundation only, so it builds and tests on macOS.
+        .target(
+            name: "DuskShell",
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
+        ),
+        .testTarget(name: "DuskShellTests", dependencies: ["DuskShell"]),
     ]
 )
