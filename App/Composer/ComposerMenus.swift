@@ -24,7 +24,7 @@ struct ComposerPlus: View {
             Divider()
             Button(action: examples) { Label(uiString("examples", table: .composer), systemImage: "text.bubble") }
         } label: {
-            Glyph("plus", size: 21, color: Dusk.secondary)
+            Glyph("paperclip", size: 21, color: Dusk.secondary)
                 .frame(width: 36, height: 36)
                 .background(Dusk.raised.opacity(0.6), in: Circle())
                 .frame(width: 44, height: 44)

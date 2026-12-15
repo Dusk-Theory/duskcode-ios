@@ -1282,13 +1282,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Write a message or tap “+” below\nto try an example."
+            "value" : "Write a message or tap the paperclip\nbelow to try an example."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Напиши сообщение или выбери\nпример по кнопке «+» внизу."
+            "value" : "Напиши сообщение или выбери\nпример по кнопке со скрепкой внизу."
           }
         }
       }
