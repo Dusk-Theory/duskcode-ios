@@ -15,7 +15,11 @@ let package = Package(
         .target(
             name: "DuskCore",
             dependencies: [.product(name: "Markdown", package: "swift-markdown")],
-            resources: [.copy("Context/Tokenizer/o200k_base.tiktoken")],
+            resources: [
+                .copy("Context/Tokenizer/o200k_base.tiktoken"),
+                // The skills and agents the app ships, with their license and notice.
+                .copy("Catalog/BuiltIn"),
+            ],
             swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
         .testTarget(name: "DuskCoreTests", dependencies: ["DuskCore"]),

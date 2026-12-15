@@ -99,6 +99,34 @@ extension DuskError {
     /// A scheduled or Shortcuts run needs a saved project (D23), and a chat in it.
     public static let projectRequired = DuskError("dusk.project_required")
 
+    // skills and agents (iOS)
+    /// A SKILL.md or AGENT.md that does not start with front matter that reads.
+    public static let nodeFrontMatter = DuskError("dusk.node_front_matter")
+    /// No description, one past 1024 characters, or a `name` that differs from the folder.
+    public static let nodeInvalid = DuskError("dusk.node_invalid")
+    /// A node file with front matter and nothing after it.
+    public static let nodeEmpty = DuskError("dusk.node_empty")
+    /// A name that is not 1 to 64 of a-z, 0-9, - and _.
+    public static let nodeName = DuskError("dusk.node_name")
+    /// The folder or archive holds no SKILL.md (AGENT.md) at its top.
+    public static let nodeMissing = DuskError("dusk.node_missing")
+    /// More than `NodeBundle.maxBytes` in all, or a node file past its own limit.
+    public static let nodeTooLarge = DuskError("dusk.node_too_large")
+    /// More than `NodeBundle.maxFiles` files.
+    public static let nodeTooManyFiles = DuskError("dusk.node_too_many_files")
+    /// A symbolic link or a special file.
+    public static let nodeLink = DuskError("dusk.node_link")
+    /// A path that leaves the folder, is absolute or has a part that cannot be a file name.
+    public static let nodePath = DuskError("dusk.node_path")
+    /// A Markdown file that is not UTF-8 text.
+    public static let nodeNotText = DuskError("dusk.node_not_text")
+    /// A .zip that cannot be read: damaged, encrypted, ZIP64 or an unsupported method.
+    public static let nodeArchive = DuskError("dusk.node_archive")
+    /// A skill or agent of that name is already installed, or the name is a built-in one's.
+    public static let nodeTaken = DuskError("dusk.node_taken")
+    /// Built-in skills and agents are switched, not edited or deleted.
+    public static let nodeBuiltIn = DuskError("dusk.node_built_in")
+
     public static func window(_ tokens: Int) -> DuskError { DuskError("dusk.window:\(tokens)") }
     public static func http(_ status: Int) -> DuskError { DuskError("dusk.http:\(status)") }
     public static func status(_ status: Int) -> DuskError { DuskError("dusk.status:\(status)") }

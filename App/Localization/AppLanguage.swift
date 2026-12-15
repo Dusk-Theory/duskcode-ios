@@ -57,6 +57,7 @@ enum StringTable: String, Sendable {
     case activity = "Activity"
     case artifacts = "Artifacts"
     case background = "Background"
+    case catalog = "Catalog"
     case chat = "Chat"
     case common = "Common"
     case composer = "Composer"

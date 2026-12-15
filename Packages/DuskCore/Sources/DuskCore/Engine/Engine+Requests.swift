@@ -134,7 +134,7 @@ extension Engine {
         var settings = requested
         let previous = try store.settings()
         // Profiles, the active one and consent change only through the provider requests
-        // (MCP servers through the MCP methods),
+        // (MCP servers through the MCP methods, skills and agents through the catalog ones),
         // the theme only through `.theme` (a settings form opened before a theme change
         // must not put the old one back); with an active profile the endpoint is its own
         // and the model is saved with it.
@@ -142,6 +142,7 @@ extension Engine {
         settings.provider = previous.provider
         settings.consented = previous.consented
         settings.mcp = previous.mcp
+        settings.catalog = previous.catalog
         settings.theme = previous.theme
         settings.themeMode = previous.themeMode
         if let index = previous.profiles.firstIndex(where: { $0.id == previous.provider }) {

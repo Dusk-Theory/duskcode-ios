@@ -134,7 +134,7 @@ extension Engine {
         // Nobody is there to answer the app's prompt.
         if turn.unattended { services.openURL = { _, _ in .declined } }
         return ToolContext(chat: chat, scope: turn.scope, reads: reads, differ: dependencies.differ, board: board,
-                           connectors: turn.connectors, services: services, now: dependencies.now)
+                           connectors: turn.connectors, catalog: turn.catalog, services: services, now: dependencies.now)
     }
 
     private func board(_ chat: Int64) throws -> [AgentTask] {

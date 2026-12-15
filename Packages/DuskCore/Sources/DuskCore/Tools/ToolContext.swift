@@ -1,5 +1,5 @@
 // What a native tool may use while it runs: the chat's folders, what was read in the chat,
-// the differ, the chat's task board, the connector settings and the app's services.
+// the differ, the chat's task board, the connector and catalog settings and the app's services.
 // Built by the engine for each call.
 import Foundation
 
@@ -15,18 +15,21 @@ public struct ToolContext: Sendable {
     public let board: TaskBoardAccess
     /// Settings › Connectors as the turn started (search backend, SearXNG server).
     public let connectors: ConnectorSettings
+    /// Which skills and agents are on, as the turn started.
+    public let catalog: CatalogSettings
     public let services: ToolServices
     public let now: @Sendable () -> Date
 
     public init(chat: Int64, scope: FileScope? = nil, reads: ReadLedger = ReadLedger(), differ: any Differ,
-                board: TaskBoardAccess = .none, connectors: ConnectorSettings = .default, services: ToolServices = .none,
-                now: @escaping @Sendable () -> Date = { Date() }) {
+                board: TaskBoardAccess = .none, connectors: ConnectorSettings = .default, catalog: CatalogSettings = .default,
+                services: ToolServices = .none, now: @escaping @Sendable () -> Date = { Date() }) {
         self.chat = chat
         self.scope = scope
         self.reads = reads
         self.differ = differ
         self.board = board
         self.connectors = connectors
+        self.catalog = catalog
         self.services = services
         self.now = now
     }

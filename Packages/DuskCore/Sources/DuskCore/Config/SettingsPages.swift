@@ -16,7 +16,7 @@ public enum SettingsGroup: String, CaseIterable, Sendable {
 
 /// A page of the settings, in list order.
 public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
-    case models, tools, connectors, prompt, chat, scheduled
+    case models, tools, connectors, prompt, chat, skills, scheduled
     case approvals, limits, secrets
     case appearance, language, notifications, usage, logs, setup
 
@@ -24,7 +24,7 @@ public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
 
     public var group: SettingsGroup {
         switch self {
-        case .models, .tools, .connectors, .prompt, .chat, .scheduled: .agent
+        case .models, .tools, .connectors, .prompt, .chat, .skills, .scheduled: .agent
         case .approvals, .limits, .secrets: .safety
         case .appearance, .language, .notifications, .usage, .logs, .setup: .app
         }
@@ -53,6 +53,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
     case terminalTool
     case searchBackend, webConnectors
     case systemPrompt, modes, snippets, instructions
+    case skills
     case scheduledTasks
     case accessMode, steps
     case outputLimit, serverTimeout, commandTimeout, window
@@ -73,6 +74,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .searchBackend, .webConnectors: .connectors
         case .systemPrompt: .prompt
         case .modes, .snippets, .instructions: .chat
+        case .skills: .skills
         case .scheduledTasks: .scheduled
         case .accessMode, .steps: .approvals
         case .outputLimit, .serverTimeout, .commandTimeout, .window: .limits
@@ -100,6 +102,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .modes: "modes plan"
         case .snippets: "snippets prompts mentions @"
         case .instructions: "agents.md claude.md project instructions"
+        case .skills: "skills skill.md load_skill instructions import zip folder workshop"
         case .scheduledTasks: "scheduled schedule tasks timer reminders repeat daily shortcuts siri"
         case .accessMode: "access permissions approve full manual auto bypass"
         case .steps: "steps checkpoint budget commands"

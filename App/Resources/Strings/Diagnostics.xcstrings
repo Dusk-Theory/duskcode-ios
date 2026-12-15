@@ -630,6 +630,227 @@
         }
       }
     },
+    "core_node_archive" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The .zip cannot be read: damaged, encrypted or in an unsupported format."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удаётся прочитать .zip: он повреждён, зашифрован или в неподдерживаемом формате."
+          }
+        }
+      }
+    },
+    "core_node_built_in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built-in ones can only be switched on or off."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Встроенные можно только включить или выключить."
+          }
+        }
+      }
+    },
+    "core_node_empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is nothing after the front matter."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "После заголовка ничего нет."
+          }
+        }
+      }
+    },
+    "core_node_front_matter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file must start with front matter between two --- lines that reads as YAML."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Файл должен начинаться с заголовка между двумя строками --- в формате YAML."
+          }
+        }
+      }
+    },
+    "core_node_invalid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The front matter needs a description of up to 1024 characters, and its name must match the folder."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В заголовке нужно описание до 1024 символов, а имя должно совпадать с папкой."
+          }
+        }
+      }
+    },
+    "core_node_link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links and special files are not imported."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ссылки и особые файлы не импортируются."
+          }
+        }
+      }
+    },
+    "core_node_missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No SKILL.md or AGENT.md at the top of the folder or archive."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В корне папки или архива нет SKILL.md или AGENT.md."
+          }
+        }
+      }
+    },
+    "core_node_name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The name must be 1–64 lowercase letters, digits, - or _."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Имя — от 1 до 64 строчных латинских букв, цифр, - или _."
+          }
+        }
+      }
+    },
+    "core_node_not_text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Markdown file in it is not UTF-8 text."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Файл Markdown внутри — не текст UTF-8."
+          }
+        }
+      }
+    },
+    "core_node_path" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A path in it could leave its folder or is not a valid file name."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Путь внутри может выйти за пределы папки или не является допустимым именем файла."
+          }
+        }
+      }
+    },
+    "core_node_taken" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One with this name is already there."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С таким именем уже есть."
+          }
+        }
+      }
+    },
+    "core_node_too_large" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too large: at most 2 MiB in all, 256 KiB for the main file."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Слишком большой: не больше 2 МиБ всего и 256 КиБ для основного файла."
+          }
+        }
+      }
+    },
+    "core_node_too_many_files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many files: at most 200."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Слишком много файлов: не больше 200."
+          }
+        }
+      }
+    },
     "core_not_open" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -54,6 +54,8 @@ public actor Engine {
         public var folders: ChatFolders?
         /// Saved snippets and modes; nil has only the built-in modes.
         public var prompts: PromptLibrary?
+        /// Skills and agents, built-in and the user's; nil has none (and no `load_skill`).
+        public var catalog: CatalogLibrary?
         /// The instructions file of a project (AGENTS.md, else CLAUDE.md) as the app read
         /// it without following links; nil when there is none. The engine caps and labels it.
         public var instructions: @Sendable (_ project: Project) -> (file: String, text: String)?
@@ -73,7 +75,7 @@ public actor Engine {
                     textStats: @escaping @Sendable (_ text: String) -> Int64?,
                     now: @escaping @Sendable () -> Date = { Date() }, calendar: Calendar = .autoupdatingCurrent,
                     folders: ChatFolders? = nil,
-                    prompts: PromptLibrary? = nil,
+                    prompts: PromptLibrary? = nil, catalog: CatalogLibrary? = nil,
                     instructions: @escaping @Sendable (_ project: Project) -> (file: String, text: String)? = { _ in nil },
                     incidents: (any IncidentSink)? = nil, tools: ToolCatalog = .standard,
                     services: ToolServices = .none, mcp: MCPHub = MCPHub()) {
@@ -88,9 +90,10 @@ public actor Engine {
             self.calendar = calendar
             self.folders = folders
             self.prompts = prompts
+            self.catalog = catalog
             self.instructions = instructions
             self.incidents = incidents
-            self.tools = tools.with(source: mcp)
+            self.tools = (catalog.map { tools.with(library: $0) } ?? tools).with(source: mcp)
             self.services = services
             self.mcp = mcp
         }
@@ -98,12 +101,13 @@ public actor Engine {
         /// The real subsystems. `sealer` is asked for the database key each time the store
         /// opens; the app reads it from the Keychain.
         public static func live(sealer: @escaping @Sendable () throws -> Sealer, prompts: PromptLibrary? = nil,
+                                catalog library: CatalogLibrary? = nil,
                                 instructions: @escaping @Sendable (_ project: Project) -> (file: String, text: String)? = { _ in nil },
                                 folders: ChatFolders? = nil, incidents: (any IncidentSink)? = nil,
                                 tools: ToolCatalog = .standard, services: ToolServices = .none) -> Dependencies {
             let tokens = O200kTokenCounter()
             let mcp = MCPHub()
-            let catalog = tools.with(source: mcp)
+            let catalog = (library.map { tools.with(library: $0) } ?? tools).with(source: mcp)
             let provider = RoutingProvider(fallback: OpenAIProvider(tokens: tokens, planner: DefaultContextPlanner(tokens: tokens)),
                                            wire: { settings in
                                                settings.profiles.first { $0.endpoint == settings.endpoint }?.kind.wire
@@ -120,6 +124,7 @@ public actor Engine {
                 textStats: { TextStats.count($0) },
                 folders: folders,
                 prompts: prompts,
+                catalog: library,
                 instructions: instructions,
                 incidents: incidents,
                 tools: catalog,

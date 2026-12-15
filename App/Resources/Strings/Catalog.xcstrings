@@ -1,0 +1,261 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "agent_import" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import agent…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импортировать агента…"
+          }
+        }
+      }
+    },
+    "agents" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agents"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агенты"
+          }
+        }
+      }
+    },
+    "agents_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An agent is a folder with an AGENT.md: its text is the system prompt of a helper the chat asks with ask_agent. It works in a context of its own with the tools it names, never more than the chat has: in Manual approve its calls still ask you, and a scheduled run gives it only reading tools. It cannot ask another agent."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент — папка с файлом AGENT.md: его текст — системный промпт помощника, которого чат вызывает через ask_agent. Он работает в собственном контексте с указанными инструментами, но не больше, чем есть у чата: в режиме ручного одобрения его вызовы всё так же спрашивают вас, а в запуске по расписанию ему доступны только инструменты чтения. Другого агента он вызвать не может."
+          }
+        }
+      }
+    },
+    "catalog_built_in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built-in"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Встроенный"
+          }
+        }
+      }
+    },
+    "catalog_changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changed outside the app: off until you check it and switch it on again."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменён вне приложения: выключен, пока вы не проверите его и не включите снова."
+          }
+        }
+      }
+    },
+    "catalog_delete_confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete %@ and its folder?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить %@ вместе с папкой?"
+          }
+        }
+      }
+    },
+    "catalog_edit_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving checks the front matter; text that does not read is not saved."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "При сохранении проверяется заголовок; текст, который не читается, не сохранится."
+          }
+        }
+      }
+    },
+    "catalog_files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other files"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Другие файлы"
+          }
+        }
+      }
+    },
+    "catalog_imported" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imported %@ and switched it on."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ импортирован и включён."
+          }
+        }
+      }
+    },
+    "catalog_read_only" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built in: switch it on or off; it cannot be edited."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Встроенный: его можно включить или выключить, но не изменить."
+          }
+        }
+      }
+    },
+    "catalog_source" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Источник: %@"
+          }
+        }
+      }
+    },
+    "catalog_yours" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yours"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваш"
+          }
+        }
+      }
+    },
+    "skill_import" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import skill…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импортировать навык…"
+          }
+        }
+      }
+    },
+    "skills" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skills"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Навыки"
+          }
+        }
+      }
+    },
+    "skills_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A skill is a folder with a SKILL.md: instructions the agent loads with load_skill when a task matches its description. Import a folder or a .zip from Files, up to 2 MiB and 200 files. Nothing in a skill runs by itself: the agent can only read its files, and a skill never changes the chat's tools or access."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Навык — папка с файлом SKILL.md: инструкции, которые агент загружает через load_skill, когда задача подходит под описание. Импортируйте папку или .zip из Файлов, до 2 МиБ и 200 файлов. Ничего из навыка не запускается само: агент может только читать его файлы, а навык не меняет инструменты и доступ чата."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

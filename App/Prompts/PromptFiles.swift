@@ -11,6 +11,13 @@ enum PromptFiles {
         PromptLibrary(root: URL.applicationSupportDirectory.appending(path: "rules", directoryHint: .isDirectory))
     }
 
+    /// The user's skills and agents in Application Support/rules/skills and /agents (D8),
+    /// beside the ones the app ships. Not in Documents: Files only imports them, through
+    /// the checks of `NodeBundle`.
+    static var catalog: CatalogLibrary {
+        CatalogLibrary(user: URL.applicationSupportDirectory.appending(path: "rules", directoryHint: .isDirectory))
+    }
+
     /// AGENTS.md, else CLAUDE.md, of a project: opened without following
     /// links at any level, a regular file, at most `TurnSettings.maxBytes` read.
     static func instructions(_ project: Project) -> (file: String, text: String)? {

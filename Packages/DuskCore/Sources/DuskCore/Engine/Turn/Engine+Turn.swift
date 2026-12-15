@@ -15,6 +15,8 @@ extension Engine {
         let scope: FileScope?
         /// Settings › Connectors for the web tools.
         let connectors: ConnectorSettings
+        /// Which skills and agents are on.
+        let catalog: CatalogSettings
         /// Started by a schedule or Shortcuts: nobody is there to approve, so anything that
         /// would wait for the user is refused at once (`ToolGate`, D23).
         let unattended: Bool
@@ -172,7 +174,7 @@ extension Engine {
             FileScope(workspace: $0.workspace, project: prepared.project?.path, folder: prepared.folder)
         }
         turn = Turn(serial: serial, chat: chat, message: message, root: prepared.project?.path ?? saved ?? "", scope: scope,
-                    connectors: prepared.settings.connectors, unattended: unattended,
+                    connectors: prepared.settings.connectors, catalog: prepared.settings.catalog, unattended: unattended,
                     endpoint: prepared.settings.endpoint, model: prepared.settings.remoteModel, detail: detail,
                     started: now, task: task, announced: now)
     }

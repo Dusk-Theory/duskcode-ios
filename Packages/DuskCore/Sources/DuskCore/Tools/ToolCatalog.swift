@@ -31,6 +31,12 @@ public struct ToolCatalog: Sendable {
         self.source = source
     }
 
+    /// The same tools with the skills tool of `library` after them, unless already there.
+    public func with(library: CatalogLibrary) -> ToolCatalog {
+        let more: [any AgentTool] = [LoadSkillTool(library: library)].filter { tool in !names.contains(tool.name) }
+        return ToolCatalog(tools + more, source: source)
+    }
+
     /// The same tools with `source` for the dynamic ones.
     public func with(source: any ToolSource) -> ToolCatalog {
         ToolCatalog(tools, source: source)

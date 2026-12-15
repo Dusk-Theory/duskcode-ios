@@ -327,13 +327,13 @@ struct Fixture {
 
     /// An engine with its database open. `stats` false is the Android "plugin failed" case.
     init(stats: Bool = false, incidents: (any IncidentSink)? = nil, tools: ToolCatalog = .standard,
-         folders: ChatFolders? = nil) async throws {
+         folders: ChatFolders? = nil, catalog: CatalogLibrary? = nil) async throws {
         let store = store
         engine = Engine(dependencies: Engine.Dependencies(
             openStore: { _ in store }, provider: provider, tokens: WordCounter(), planner: SimplePlanner(),
             markdown: NoMarkdown(), differ: NoDiffer(),
-            textStats: { stats ? Int64($0.unicodeScalars.count) : nil }, folders: folders, incidents: incidents,
-            tools: tools))
+            textStats: { stats ? Int64($0.unicodeScalars.count) : nil }, folders: folders, catalog: catalog,
+            incidents: incidents, tools: tools))
         _ = try await engine.execute(.open(path: ":memory:", plugins: ""))
     }
 

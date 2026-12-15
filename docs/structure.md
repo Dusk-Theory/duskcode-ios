@@ -73,7 +73,8 @@ App/                                       1
   Artifacts/                               2
   Attachments/                             4
   Background/                              1
-  Chat/                                    8
+  Catalog/                                 2
+  Chat/                                    9
   Composer/                                6
   Connectors/                              8
   Context/                                 2
@@ -114,6 +115,11 @@ App/                                       1
   `Attachments/`).
 - `Background/` — ход агента вне экрана: фоновая задача и уведомление о том, чем он
   кончился. Не здесь: сам ход (ядро, `Engine/`).
+- `Catalog/` — навыки и агенты на экране: страницы Agent › Skills и Agent › Agents
+  (`CatalogPage`: список с переключателями и меткой «Встроенный» / «Ваш», предупреждение
+  об изменении вне приложения, импорт папки или .zip из Файлов) и лист узла (`NodeSheet`:
+  встроенный только для чтения, свой — редактор текста, сохранение с проверкой и
+  удаление). Не здесь: разбор, проверки импорта, переключатели и инструменты (ядро, `Catalog/`).
 - `Chat/` — `ChatViewModel` (состояние, которое читают все экраны, и единственный способ его
   изменить), папки сессий чатов, шторка приватности, приветствие, переименование. Не
   здесь: лента (`Transcript/`), поле ввода (`Composer/`).
@@ -221,6 +227,9 @@ App/                                       1
 Packages/DuskCore/Sources/DuskCore/        1
   Artifacts/                               2
   Attachments/                             4
+  Catalog/                                 5
+    Import/                                2
+    Tools/                                 1
   Changes/                                 3
   Composer/                                4
   Config/                                  5
@@ -229,7 +238,7 @@ Packages/DuskCore/Sources/DuskCore/        1
     Search/                                4
   Context/                                 5
     Tokenizer/                             4
-  Engine/                                  9
+  Engine/                                 10
     Turn/                                  4
   Images/                                  6
   Logs/                                    4
@@ -263,6 +272,22 @@ Packages/DuskCore/Sources/DuskCore/        1
   `sources/` чата без перехода по ссылкам), `Sources` (что становится картинкой, текстом или
   файлом и что из этого уходит в запрос: картинки только с новым ходом и закреплёнными).
   Не здесь: экран (приложение, `Attachments/`), части `image_url` (`Provider/WireFormat.swift`).
+- `Catalog/` — навыки и агенты (порт catalog/nodes оригинала): папка с SKILL.md или
+  AGENT.md — узел, имя папки — его имя (`CatalogNode`: `[a-z0-9_-]`, до 64), заголовок
+  читается как небольшая часть YAML с пределами (`FrontMatter`), незнакомые ключи
+  пропускаются. `CatalogLibrary` — встроенные узлы из ресурсов пакета (`BuiltIn/` с
+  LICENSE и NOTICE) и свои в Application Support/rules (D8), кэш на 5 секунд;
+  `NodeFolder` — диск без перехода по ссылкам. `CatalogSettings` (в запечатанных
+  настройках): встроенные включены, пока их не выключили, свои — только пока SHA-256
+  файла равен одобренному, поэтому файл, изменённый не приложением, выключается.
+  `Catalog/Import/` — импорт из Файлов (`NodeBundle`: до 2 МиБ и 200 файлов, глубина 8,
+  без ссылок, `..` и абсолютных путей, Markdown только UTF-8) и чтение .zip
+  (`ZipArchive`: stored и deflate через Compression, без шифрования и ZIP64, CRC-32,
+  размер до распаковки). `Catalog/Tools/` — `load_skill` (класс `read`: список
+  включённых навыков с пределами, инструкции с рамкой «установлено пользователем»,
+  следующие навыки и файлы папки, чтение файла навыка). Ничего из навыка не
+  запускается. Не здесь: экран (приложение, `Catalog/`), методы для страниц
+  (`Engine/Engine+Catalog.swift`).
 - `Composer/` — правила поля ввода: черновик со вставками и пределами (`Draft`), разбор
   `/команд` (`SlashCommand`), `@`-слово под курсором (`Mention`), очередь сообщений
   (`Outbox`), заполненность контекста (`ContextMeter`). Не здесь: экран (`Composer/` в
@@ -292,7 +317,9 @@ Packages/DuskCore/Sources/DuskCore/        1
   (`Provider/`).
 - `Engine/` — `Engine`: одна база чатов, одно подключение к провайдеру и не больше одного
   идущего хода; принимает запросы и сообщает подписчикам, как идёт ответ; серверы MCP в
-  настройках (`Engine+MCP`), задачи по расписанию (`Engine+Schedules`). `Engine/Turn/` —
+  настройках (`Engine+MCP`), задачи по расписанию (`Engine+Schedules`), навыки и агенты
+  (`Engine+Catalog`: список, переключение, текст, правка, импорт и удаление — единственный
+  путь изменить `Settings.catalog`). `Engine/Turn/` —
   идущий ход: начало и конец (`Engine+Turn`), вызовы инструментов с ожиданием и запуском
   (`Engine+Tools`), ход ответа для подписчиков (`Engine+Progress`), место для результата
   команды (`Reply`). Не здесь: SQL, HTTP, разбор ответов.
@@ -408,6 +435,7 @@ Packages/DuskCore/Sources/DuskShell/       0
 Packages/DuskCore/Tests/DuskCoreTests/     1
   Artifacts/                               1
   Attachments/                             1
+  Catalog/                                 4
   Changes/                                 1
   Composer/                                1
   Config/                                  2
