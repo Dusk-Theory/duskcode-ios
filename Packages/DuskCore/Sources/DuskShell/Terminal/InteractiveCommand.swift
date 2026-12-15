@@ -1,6 +1,7 @@
-// Whether a command line needs a keyboard. The built-in terminal gives a command no input
-// yet, so the user's own command that would wait for it gets an explanation instead of a
-// run that hangs until its time limit.
+// Whether a command line needs a keyboard. Only a line typed at the terminal prompt gets one
+// (the terminal feeds its stdin); the agent's commands and code blocks run with stdin
+// /dev/null, so such a program would end at once or wait for nothing. Those runs are refused
+// with an explanation instead.
 import Foundation
 
 public enum InteractiveCommand {

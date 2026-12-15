@@ -2,52 +2,46 @@ import Foundation
 import Testing
 @testable import DuskShell
 
-@Suite struct TerminalSessionTests {
-    @Test func streamsIntoTheBlockAndAddsOnlyWhatTheResultAdds() {
-        var session = TerminalSession()
-        let id = session.begin("ls", source: .user, folder: "")
-        session.append(Data("a\nb".utf8), to: id)
-        #expect(session.block(id)?.lines.map(\.text) == ["a"])
-        #expect(session.block(id)?.tail.text == "b")
-        session.finish(id, status: .failed, final: "Timed out\na\nb")
-        let block = session.block(id)
-        #expect(block?.lines.map(\.text) == ["a", "b", "Timed out"])
-        #expect(block?.status == .failed)
-    }
-
+@Suite struct TerminalTextTests {
     @Test func remainderFindsNotesAroundTheStreamedText() {
-        #expect(TerminalSession.remainder("out", after: "out") == "")
-        #expect(TerminalSession.remainder("Timed out\nout", after: "out") == "Timed out")
-        #expect(TerminalSession.remainder("ou\n[limit]", after: "out") == "\n[limit]")
-        #expect(TerminalSession.remainder("all", after: "") == "all")
+        #expect(TerminalText.remainder("out", after: "out") == "")
+        #expect(TerminalText.remainder("Timed out\nout", after: "out") == "Timed out")
+        #expect(TerminalText.remainder("ou\n[limit]", after: "out") == "\n[limit]")
+        #expect(TerminalText.remainder("all", after: "") == "all")
     }
 
-    @Test func keepsTheScrollbackCap() {
-        var session = TerminalSession(limit: 10)
-        let first = session.begin("a", source: .agent, folder: "")
-        session.append(String(repeating: "x\n", count: 6), to: first)
-        session.finish(first, status: .exited(0))
-        let second = session.begin("b", source: .user, folder: "p")
-        session.append(String(repeating: "y\n", count: 6), to: second)
-        session.finish(second, status: .exited(1))
-        #expect(session.lineCount <= 10)
-        #expect(session.blocks.last?.lines.count == 6)
-        #expect(session.blocks.first?.trimmed == true || session.blocks.count == 1)
+    @Test func promptIsColouredAndMeasured() {
+        let prompt = TerminalText.prompt(user: true, folder: "proj")
+        #expect(prompt.text == "\u{1B}[1;32muser@duskcode\u{1B}[0m \u{1B}[1;34m~/proj\u{1B}[0m $ ")
+        #expect(prompt.width == "user@duskcode ~/proj $ ".count)
+        #expect(TerminalText.prompt(user: false, folder: "").text.hasPrefix("\u{1B}[1;35magent@duskcode"))
     }
 
-    @Test func clearKeepsRunningBlocks() {
-        var session = TerminalSession()
-        let done = session.begin("a", source: .user, folder: "")
-        session.finish(done, status: .exited(0))
-        let running = session.begin("b", source: .agent, folder: "")
-        session.clear()
-        #expect(session.blocks.map(\.id) == [running])
+    @Test func commandLineAndFolderCarryNoEscapes() {
+        let line = TerminalText.commandLine("echo \u{1B}]0;x\u{7}hi\nls", user: false, folder: "a\u{1B}[2Jb")
+        #expect(line.hasSuffix("echo hi\r\nls\r\n"))
+        #expect(!line.contains("\u{1B}[2J"))
+        #expect(!line.contains("\u{1B}]"))
     }
 
-    @Test func commandTextIsPlain() {
-        var session = TerminalSession()
-        let id = session.begin("echo \u{1B}]0;x\u{7}hi", source: .agent, folder: "")
-        #expect(session.block(id)?.command == "echo hi")
+    @Test func endingsAndLineFeeds() {
+        #expect(TerminalText.ending(.exited(0)) == "")
+        #expect(TerminalText.ending(.exited(2)) == "\u{1B}[31m[exit 2]\u{1B}[0m\r\n")
+        #expect(TerminalText.ending(.stopped) == "\u{1B}[31m^C\u{1B}[0m\r\n")
+        #expect(TerminalText.ending(.failed) == "")
+        #expect(TerminalText.crlf("a\nb\r\nc") == "a\r\nb\r\nc")
+        #expect(TerminalText.crlf(Array("a\nb".utf8)) == Array("a\r\nb".utf8))
+    }
+
+    @Test func safeOutputKeepsColoursAndDropsEverythingElse() {
+        var output = SafeOutput()
+        let hostile = "\u{1B}[31mred\u{1B}[0m \u{1B}]52;c;cHduZWQ=\u{7}\u{1B}[2J\u{1B}[6n\u{1B}]8;;https://e.invalid\u{1B}\\x\u{1B}]8;;\u{1B}\\\nnext"
+        let first = output.feed(Data(hostile.utf8))
+        #expect(first == "\u{1B}[0;31mred\u{1B}[0m x\r\n")
+        #expect(output.finish() == "next\r\n")
+        #expect(output.finish() == "")
+        var bright = SafeOutput()
+        #expect(bright.feed("\u{1B}[1;92;48;5;200mz\n") == "\u{1B}[0;1;92;48;5;200mz\u{1B}[0m\r\n")
     }
 }
 

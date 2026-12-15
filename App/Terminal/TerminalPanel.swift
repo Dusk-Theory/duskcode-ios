@@ -1,5 +1,6 @@
-// The terminal screen: a header with the shell and folder, and the terminal surface. Shown
-// full screen on iPhone and as a resizable bottom panel on iPad (`TerminalHost`).
+// The terminal screen: a header with the shell and folder, the find bar when open, and the
+// terminal surface. Shown full screen on iPhone and as a resizable bottom panel on iPad
+// (`TerminalHost`). A link tapped in the terminal opens only after the user confirms it.
 import DuskCore
 import SwiftUI
 
@@ -11,15 +12,22 @@ struct TerminalPanel: View {
     /// Close the terminal and open a sheet.
     let show: (Page) -> Void
 
-    @State private var findRequest = 0
+    @State private var finding = false
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let console = vm.console
         VStack(spacing: 0) {
             header(console)
             Dusk.line.frame(height: 1)
-            TerminalView(console: console, seconds: s.settings.commandTimeout, findRequest: findRequest,
-                         stopTool: { vm.execute(.stop) }, close: close)
+            if finding {
+                TerminalFindBar(screen: console.screen) {
+                    finding = false
+                    console.screen.focus()
+                }
+                Dusk.line.frame(height: 1)
+            }
+            TerminalSurface(console: console, stopTool: { vm.execute(.stop) }, close: close)
         }
         .background(Dusk.panel)
         .foregroundStyle(Dusk.ink)
@@ -30,6 +38,16 @@ struct TerminalPanel: View {
             if !root.isEmpty, console.folder != root, !console.folder.hasPrefix(root + "/") { console.enter(root) }
         }
         .onChange(of: s.root) { _, root in console.enter(root) }
+        .onChange(of: console.findRequest) { finding = true }
+        .confirmationDialog(uiString("link_title", table: .terminal),
+                            isPresented: Binding(get: { console.link != nil }, set: { if !$0 { console.link = nil } }),
+                            titleVisibility: .visible, presenting: console.link) { url in
+            Button(uiString("open_in_browser", table: .connectors)) { openURL(url) }
+            Button(uiString("cancel", table: .common), role: .cancel) {}
+        } message: { url in
+            // The host first and the whole address, so a disguised link shows before it opens.
+            Text((url.host() ?? "") + "\n" + String(url.absoluteString.prefix(2000)))
+        }
     }
 
     private func header(_ console: Console) -> some View {
@@ -42,7 +60,7 @@ struct TerminalPanel: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 4)
-            ActionButton("magnifying_glass", label: uiString("find", table: .terminal), tint: Dusk.muted) { findRequest += 1 }
+            ActionButton("magnifying_glass", label: uiString("find", table: .terminal), tint: Dusk.muted) { finding.toggle() }
             menu(console)
             ActionButton("x", label: uiString("close", table: .common), tint: Dusk.muted, action: close)
                 .keyboardShortcut(.cancelAction)

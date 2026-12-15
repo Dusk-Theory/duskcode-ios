@@ -292,23 +292,6 @@
         }
       }
     },
-    "command" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Command"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Команда"
-          }
-        }
-      }
-    },
     "command_size" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -479,19 +462,53 @@
         }
       }
     },
+    "find_next" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next match"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующее совпадение"
+          }
+        }
+      }
+    },
+    "find_previous" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous match"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предыдущее совпадение"
+          }
+        }
+      }
+    },
     "interactive_hint" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ waits for keyboard input, which this terminal cannot give yet."
+            "value" : "%1$@ waits for keyboard input, so it runs only when typed at the terminal prompt."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ ждёт ввода с клавиатуры, а этот терминал пока не умеет его передавать."
+            "value" : "%1$@ ждёт ввода с клавиатуры, поэтому запускается только из строки терминала."
           }
         }
       }
@@ -628,6 +645,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вправо"
+          }
+        }
+      }
+    },
+    "link_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open this link?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть ссылку?"
           }
         }
       }

@@ -1,0 +1,116 @@
+// The terminal end to end: a line typed at the prompt runs through the real IOSSystemShell
+// and ios_system, and its output lands in SwiftTerm's buffer with its colours; it reads the
+// keyboard; the model's commands still cannot wait for input. Each test works in its own
+// folder under the workspace and removes it.
+import DuskCore
+import DuskShell
+import Foundation
+import SwiftTerm
+import Testing
+@testable import DuskCode
+
+@MainActor @Suite(.serialized)
+struct ConsoleTerminalTests {
+    @Test func typedCommandColoursReachTheScreen() async throws {
+        try await withConsole { console, folder in
+            let colored = "\u{1B}[31mred\u{1B}[0m plain\n"
+            try colored.write(to: folder.appending(path: "colors.txt"), atomically: true, encoding: .utf8)
+            type("cat colors.txt\r", into: console)
+            try await waitIdle(console)
+
+            let line = try #require(row(containing: "red plain", in: console.screen))
+            let text = line.translateToString(trimRight: true)
+            let start = try #require(text.range(of: "red plain")).lowerBound.utf16Offset(in: text)
+            #expect(line[start].attribute.fg == .ansi256(code: 1), "red keeps its colour")
+            #expect(line[start + 4].attribute.fg == .defaultColor, "the reset ends it")
+            #expect(console.history.entries.last == "cat colors.txt")
+        }
+    }
+
+    @Test func typedCommandReadsTheKeyboard() async throws {
+        try await withConsole { console, _ in
+            type("cat\r", into: console)
+            #expect(console.busy)
+            type("typed line\r", into: console)
+            // Ctrl-D on an empty line ends the input, and cat with it.
+            console.input([0x04])
+            try await waitIdle(console)
+
+            let rows = screenText(console.screen)
+            #expect(rows.filter { $0 == "typed line" }.count == 2, "echoed once by the editor, once by cat: \(rows)")
+            #expect(rows.last?.hasSuffix("$") == true, "the prompt is back: \(rows)")
+        }
+    }
+
+    @Test func ctrlCStopsATypedCommand() async throws {
+        try await withConsole { console, _ in
+            let start = Date()
+            type("sleep 20\r", into: console)
+            try await Task.sleep(for: .milliseconds(300))
+            console.input([0x03])
+            try await waitIdle(console)
+            #expect(Date().timeIntervalSince(start) < 10, "Ctrl-C ends sleep long before its 20 s")
+        }
+    }
+
+    @Test func modelCommandThatWaitsForInputIsRefused() async throws {
+        try await withConsole { console, _ in
+            var result: Execution?
+            console.run("vim notes.txt", seconds: 5) { result = $0 }
+            try await waitIdle(console)
+            let execution = try #require(result)
+            #expect(execution.output.contains("vim"))
+            #expect(execution.report.code == nil, "it never ran")
+        }
+    }
+
+    @Test func modelCommandGetsNoKeyboard() async throws {
+        try await withConsole { console, _ in
+            var result: Execution?
+            // cat with no file reads stdin: /dev/null ends it at once.
+            console.run("cat", seconds: 5) { result = $0 }
+            try await waitIdle(console)
+            #expect(result?.report.code == 0)
+        }
+    }
+
+    // MARK: Helpers
+
+    private func type(_ text: String, into console: Console) {
+        console.input(Array(text.utf8))
+    }
+
+    private func waitIdle(_ console: Console) async throws {
+        for _ in 0..<300 where console.busy {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        try #require(!console.busy, "the command did not end")
+    }
+
+    /// The screen's rows as text, trailing blanks and empty rows dropped.
+    private func screenText(_ screen: TerminalScreen) -> [String] {
+        let terminal = screen.view.getTerminal()
+        return (0..<terminal.rows).compactMap { terminal.getLine(row: $0)?.translateToString(trimRight: true) }
+            .map { String($0.reversed().drop { $0 == " " }.reversed()) }
+            .filter { !$0.isEmpty }
+    }
+
+    private func row(containing text: String, in screen: TerminalScreen) -> BufferLine? {
+        let terminal = screen.view.getTerminal()
+        return (0..<terminal.rows).lazy.compactMap { terminal.getLine(row: $0) }
+            .first { $0.translateToString(trimRight: true).contains(text) }
+    }
+
+    /// A console whose prompt starts in a fresh folder of the workspace.
+    private func withConsole(_ body: (Console, URL) async throws -> Void) async throws {
+        let name = "term-\(UUID().uuidString.prefix(8))"
+        let folder = IOSSystemShell.workspace.appending(path: name, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let console = Console(terminal: Terminal(diff: { _, _, _ in Changes(files: [], partial: false) }),
+                              storage: nil, defaults: nil)
+        console.enter(name)
+        try #require(console.folder == name)
+        try await body(console, folder)
+    }
+}

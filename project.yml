@@ -15,6 +15,15 @@ packages:
     path: Packages/DuskCore
   IOSSystem:
     path: Packages/IOSSystem
+  # The terminal emulator of the user's session (App/Terminal). MIT, licence text in
+  # App/Resources/Licenses/swiftterm.txt. Pinned exactly to v1.11.2, the newest release that
+  # builds with a stock Xcode: v1.12+ compile a Metal shader (needs the separately downloaded
+  # Metal Toolchain), v1.19+ also run a build-tool plug-in that must be trusted first
+  # (-skipPackagePluginValidation), and 1.99.x are previews of 2.0. The app uses only API
+  # that v1.21.0 keeps, so moving up is this line once those two are accepted.
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm
+    exactVersion: 1.11.2
 
 settings:
   base:
@@ -34,6 +43,7 @@ targets:
       - package: DuskCore
         product: DuskShell
       - package: IOSSystem
+      - package: SwiftTerm
     scheme:
       testTargets: [DuskCodeTests]
     # Python for the built-in shell (scripts/build-python.sh): the standard library and one
