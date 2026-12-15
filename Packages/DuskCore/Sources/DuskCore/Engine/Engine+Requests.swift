@@ -113,11 +113,15 @@ extension Engine {
     private func configure(_ requested: Settings, remote: Bool, key: String?, _ store: any ChatStore) throws {
         var settings = requested
         let previous = try store.settings()
-        // Profiles, the active one and consent change only through the provider requests;
-        // with an active profile the endpoint is its own and the model is saved with it.
+        // Profiles, the active one and consent change only through the provider requests,
+        // the theme only through `.theme` (a settings form opened before a theme change
+        // must not put the old one back); with an active profile the endpoint is its own
+        // and the model is saved with it.
         settings.profiles = previous.profiles
         settings.provider = previous.provider
         settings.consented = previous.consented
+        settings.theme = previous.theme
+        settings.themeMode = previous.themeMode
         if let index = previous.profiles.firstIndex(where: { $0.id == previous.provider }) {
             settings.endpoint = previous.profiles[index].endpoint
             if !settings.remoteModel.isBlank { settings.profiles[index].model = settings.remoteModel }

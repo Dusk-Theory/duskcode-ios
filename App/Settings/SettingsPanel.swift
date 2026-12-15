@@ -134,7 +134,7 @@ struct SettingsPanel: View {
             case .approvals: ApprovalsPage(s: s, vm: vm, draft: draft)
             case .limits: LimitsPage(s: s, draft: draft)
             case .secrets: SecretsPage(s: s, vm: vm)
-            case .appearance: AppearancePage(draft: draft)
+            case .appearance: AppearancePage(s: s, vm: vm, draft: draft)
             case .language: LanguagePage(draft: draft)
             case .notifications, .usage: SystemPage(page: page)
             }

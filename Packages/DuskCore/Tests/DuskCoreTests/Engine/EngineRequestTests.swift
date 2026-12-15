@@ -167,3 +167,19 @@ import Testing
     await #expect(throws: DuskError.notOpen) { try await engine.execute(.refresh) }
     await #expect(throws: DuskError.crash) { try await engine.execute(.open(path: ":memory:", plugins: "")) }
 }
+
+@Test func onlyTheThemeRequestChangesTheTheme() async throws {
+    let f = try await Fixture()
+    let before = try await f.connect()
+    let themed = try await f.engine.execute(.theme(id: "solar-dusk", mode: "fixed"))
+    #expect(themed.settings.theme == "solar-dusk" && themed.settings.themeMode == "fixed")
+    // A settings form opened before the change saves its stale copy.
+    var stale = before.settings
+    stale.zoom = 125
+    let saved = try await f.engine.execute(.configure(settings: stale, remote: true, key: nil))
+    #expect(saved.settings.zoom == 125)
+    #expect(saved.settings.theme == "solar-dusk" && saved.settings.themeMode == "fixed")
+    // Unknown ids and modes fall back instead of being stored.
+    let unknown = try await f.engine.execute(.theme(id: "nope", mode: "sideways"))
+    #expect(unknown.settings.theme == ThemeCatalog.defaultID && unknown.settings.themeMode == "system")
+}

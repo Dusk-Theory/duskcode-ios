@@ -26,10 +26,18 @@ private let snapshot = Snapshot(
     #expect(Set(try json(snapshot.settings).keys) == [
         "effort", "prompt", "sendEffort", "rememberProvider", "endpoint", "remoteModel", "autoLimit", "limitSource",
         "zoom", "stream", "outputLimit", "timeout", "termux", "terminalTool", "commandTimeout", "steps", "wrapCode",
-        "theme", "themeMode", "labels",
     ])
     #expect(Set(try json(snapshot.usage).keys) == ["system", "tools", "history", "mcp", "project", "note", "reserve",
                                                    "omitted", "pinned", "draft", "live"])
+}
+
+@Test func appearanceKeysAreWrittenOnlyWhenChosen() throws {
+    let chosen = Settings(theme: "eclipse", themeMode: "fixed", labels: false)
+    let object = try json(chosen)
+    #expect(object["theme"] as? String == "eclipse" && object["themeMode"] as? String == "fixed")
+    #expect(object["labels"] as? Bool == false)
+    let back = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(chosen))
+    #expect(back.theme == "eclipse" && back.themeMode == "fixed" && !back.labels)
 }
 
 @Test func snapshotDecodesRustOutput() throws {

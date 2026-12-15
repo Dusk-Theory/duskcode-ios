@@ -4,9 +4,17 @@ import SwiftUI
 import UIKit
 
 struct AppearancePage: View {
+    let s: Snapshot
+    let vm: ChatViewModel
     @Bindable var draft: SettingsDraft
 
     var body: some View {
+        // The theme is worn at once and saved by its own request, not by Save.
+        Section {
+            ThemePicker(s: s, vm: vm)
+        } header: {
+            Text(uiString("theme", table: .settings))
+        }
         Section {
             Picker(SettingRow.textSize.title, selection: $draft.settings.zoom) {
                 Text(uiString("small", table: .settings)).tag(82)
@@ -23,6 +31,9 @@ struct AppearancePage: View {
         }
         Section {
             Toggle(SettingRow.wrapCode.title, isOn: $draft.settings.wrapCode)
+            Toggle(uiString("colour_labels", table: .settings), isOn: $draft.settings.labels)
+        } footer: {
+            Text(uiString("colour_labels_hint", table: .settings))
         }
     }
 }
