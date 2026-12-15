@@ -76,6 +76,7 @@ struct Sheet: View {
         case .projects: uiString("projects", table: .common)
         case .addProject, .newProject: uiString("add_project", table: .projects)
         case .changes: uiString("changes", table: .activity)
+        case .artifacts: uiString("artifacts", table: .artifacts)
         case .navigator: uiString("navigator", table: .chat)
         case .model, .effort: uiString("model_effort", table: .settings)
         case .context: uiString("context", table: .common)
@@ -126,6 +127,8 @@ struct Sheet: View {
             Projects(s: s, vm: vm, show: show, creating: .newChat)
         case .changes:
             ChangeHistory(s: s)
+        case .artifacts:
+            ArtifactsPage(s: s, vm: vm)
         case .settings, .provider:
             EmptyView()
         case .permissions:
@@ -136,6 +139,7 @@ struct Sheet: View {
         case .chat:
             SheetOption(icon: "folder", title: uiString("projects", table: .common), hint: s.project?.name) { show(.projects) }
             SheetOption(icon: "diff", title: uiString("changes", table: .activity)) { show(.changes) }
+            SheetOption(icon: "copy_simple", title: uiString("artifacts", table: .artifacts)) { show(.artifacts) }
             if let folder, let url = ChatFolders.filesURL(folder) {
                 SheetOption(icon: "folder", title: uiString("chat_folder", table: .chat), hint: folder) { openURL(url) }
             }

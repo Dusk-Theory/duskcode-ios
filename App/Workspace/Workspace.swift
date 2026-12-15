@@ -149,6 +149,7 @@ struct Workspace: View {
         case .temporary: vm.execute(.start(project: s.project?.id, temporary: true))
         case .rename: show(.rename)
         case .search: find.show()
+        case .artifacts: show(.artifacts)
         case let .attach(project): vm.execute(.attach(chat: s.active, project: project))
         case .newProject: show(.addProject)
         case .delete: show(.delete)

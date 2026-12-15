@@ -2,6 +2,8 @@
 enum Page: String, Identifiable, CaseIterable {
     case model, effort, context, settings, provider, chat, rename, delete, prompts, terminal
     case permissions, navigator, projects, changes
+    /// The files of the chat's folder and project.
+    case artifacts
     /// A new project for the active chat (the ⋯ menu).
     case addProject
     /// A new project with a new chat in it (the history drawer).

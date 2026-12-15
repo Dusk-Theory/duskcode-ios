@@ -10,6 +10,7 @@ enum ChatAction {
     case temporary
     case rename
     case search
+    case artifacts
     case attach(Int64)
     case newProject
     case delete
@@ -42,7 +43,7 @@ struct NewChatButton: View, Equatable {
     }
 }
 
-/// The ⋯ menu: Rename, Search in chat, Add to project (only outside a project), Delete.
+/// The ⋯ menu: Rename, Search in chat, Artifacts, Add to project (only outside a project), Delete.
 struct ChatMenu: View, Equatable {
     let chat: Int64
     let inProject: Bool
@@ -59,6 +60,7 @@ struct ChatMenu: View, Equatable {
         Menu {
             Button { act(.rename) } label: { Label(uiString("rename", table: .chat), image: "pencil") }
             Button { act(.search) } label: { Label(uiString("search_in_chat", table: .chat), image: "magnifying_glass") }
+            Button { act(.artifacts) } label: { Label(uiString("artifacts", table: .artifacts), image: "copy_simple") }
             if !inProject {
                 Menu {
                     ForEach(projects) { project in

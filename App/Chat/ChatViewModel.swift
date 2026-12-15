@@ -9,7 +9,7 @@ import Observation
 /// asked for (`enqueue`).
 @MainActor @Observable
 final class ChatViewModel {
-    @ObservationIgnored private let engine: Engine
+    @ObservationIgnored let engine: Engine
     @ObservationIgnored private let database: String
 
     let runs: AgentRuns

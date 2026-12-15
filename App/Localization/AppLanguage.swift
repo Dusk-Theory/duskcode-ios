@@ -55,6 +55,7 @@ final class AppLanguage: @unchecked Sendable {
 /// their strings without touching each other's files. A key lives in exactly one table.
 enum StringTable: String, Sendable {
     case activity = "Activity"
+    case artifacts = "Artifacts"
     case background = "Background"
     case chat = "Chat"
     case common = "Common"

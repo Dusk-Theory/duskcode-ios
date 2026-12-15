@@ -70,9 +70,10 @@ swift-markdown, поэтому собирается и тестируется н
 ```text
 App/                                       1
   Activity/                                3
+  Artifacts/                               2
   Attachments/                             4
   Background/                              1
-  Chat/                                    5
+  Chat/                                    6
   Composer/                                6
   Context/                                 2
   Credentials/                             6
@@ -99,6 +100,10 @@ App/                                       1
 - `DuskCodeApp.swift` — точка входа `@main`: создаёт `ChatViewModel` и корневой экран.
 - `Activity/` — что агент сделал за ход: строка «Работал N» с шагами и файлами под ответом
   и изменённые файлы шага и всего чата (`Page.changes`). Не здесь: построение diff (ядро, `Changes/`).
+- `Artifacts/` — лист «Артефакты»: файлы папки чата и проекта сеткой с фильтром по виду,
+  QuickLook, «Поделиться», «Показать в Файлах», удаление с подтверждением; HTML показывается
+  без JavaScript и без загрузок из сети (`HTMLPreview`). Не здесь: обход папок и удаление
+  (ядро, `Artifacts/`).
 - `Attachments/` — файлы к сообщению на экране: меню + (камера с проверкой доступа,
   PhotosPicker, Files, вставка картинки), полоса вложений в карточке ввода с оценкой токенов,
   миниатюры в пузыре и QuickLook. Не здесь: подготовка, хранение и отправка файлов (ядро,
@@ -180,13 +185,14 @@ App/                                       1
 
 ```text
 Packages/DuskCore/Sources/DuskCore/        1
+  Artifacts/                               2
   Attachments/                             4
   Changes/                                 3
   Composer/                                4
   Config/                                  5
   Context/                                 5
     Tokenizer/                             4
-  Engine/                                  9
+  Engine/                                  10
   Logs/                                    4
   Project/                                 1
   Prompts/                                 2
@@ -204,6 +210,10 @@ Packages/DuskCore/Sources/DuskCore/        1
 ```
 
 - `DuskError.swift` — диагностика с кодом `dusk.…`, общая для всех доменов.
+- `Artifacts/` — что чат сделал или получил: `Artifact` (вид по UTType) и `ArtifactIndex`
+  (обход папки чата и проекта: не больше 2000 файлов и глубины 6, без ссылок и скрытых
+  файлов; удаление через `openat` с `O_NOFOLLOW`, только обычный файл внутри корня). Не
+  здесь: экран (приложение, `Artifacts/`).
 - `Attachments/` — файлы, которые пользователь прикладывает к сообщению (D12): `Attachment`
   (запись в таблице `attachments`), `ImagePreparer` (ImageIO: размер из заголовка до
   декодирования, 1568 px, 4 МиБ, JPEG 0.85, без EXIF и GPS), `SourceStore` (папка
@@ -300,6 +310,7 @@ Packages/DuskCore/Sources/DuskShell/       0
 
 ```text
 Packages/DuskCore/Tests/DuskCoreTests/     1
+  Artifacts/                               1
   Attachments/                             1
   Changes/                                 1
   Composer/                                1
