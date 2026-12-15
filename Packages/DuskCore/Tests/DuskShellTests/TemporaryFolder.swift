@@ -9,9 +9,8 @@ final class TemporaryFolder {
     init() throws {
         let made = FileManager.default.temporaryDirectory.appending(path: "dusk-shell-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: made, withIntermediateDirectories: false)
-        guard let real = realpath(made.path, nil) else { throw CocoaError(.fileNoSuchFile) }
-        defer { free(real) }
-        url = URL(filePath: String(cString: real), directoryHint: .isDirectory)
+        guard let real = realPath(made) else { throw CocoaError(.fileNoSuchFile) }
+        url = URL(filePath: real, directoryHint: .isDirectory)
     }
 
     deinit { try? FileManager.default.removeItem(at: url) }
@@ -32,4 +31,12 @@ final class TemporaryFolder {
     func link(_ path: String, to destination: String) throws {
         try FileManager.default.createSymbolicLink(atPath: url.appending(path: path).path, withDestinationPath: destination)
     }
+}
+
+/// The path of `url` with every symlink resolved, as realpath(3) gives it; nil when it does
+/// not exist.
+func realPath(_ url: URL) -> String? {
+    guard let real = realpath(url.path(percentEncoded: false), nil) else { return nil }
+    defer { free(real) }
+    return String(cString: real)
 }

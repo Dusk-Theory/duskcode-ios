@@ -57,10 +57,11 @@ public func projectFolder(_ root: String, in workspace: URL, create: Bool = fals
     guard !root.isEmpty else { return folder }
     guard validPath(root) else { return nil }
     for component in pathComponents(root) {
+        // Without a trailing slash: lstat("link/") follows the link.
+        let entry = folder.appending(path: component, directoryHint: .notDirectory)
         folder = folder.appending(path: component, directoryHint: .isDirectory)
-        let path = folder.path(percentEncoded: false)
         var info = stat()
-        if lstat(path, &info) != 0 {
+        if lstat(entry.path(percentEncoded: false), &info) != 0 {
             guard create, (try? manager.createDirectory(at: folder, withIntermediateDirectories: false)) != nil else {
                 return nil
             }

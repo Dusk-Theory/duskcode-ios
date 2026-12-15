@@ -95,6 +95,22 @@ import Testing
             && isDirectory.boolValue)
     }
 
+    /// Regression: the walk checked "name/" with lstat, which follows a link, so a
+    /// symlink in the workspace led anywhere.
+    @Test func refusesSymlinks() throws {
+        let outside = try TemporaryFolder()
+        let folder = try TemporaryFolder()
+        try folder.make("a")
+        try folder.link("out", to: outside.url.path)
+        try folder.link("a/up", to: "..")
+        try folder.link("inner", to: "a")
+        for root in ["out", "out/x", "a/up", "a/up/a", "inner", "inner/b"] {
+            #expect(projectFolder(root, in: folder.url) == nil, "\(root)")
+            #expect(projectFolder(root, in: folder.url, create: true) == nil, "\(root)")
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: outside.url.path).isEmpty)
+    }
+
     @Test func refusesFilesAndInvalidPaths() throws {
         let folder = try TemporaryFolder()
         try folder.make("a")
@@ -139,6 +155,26 @@ import Testing
         return (process.terminationStatus, String(decoding: data, as: UTF8.self))
     }
 
+    /// The lines `enterProject` writes enter exactly the folder `projectFolder` enters and
+    /// stop with 125 where it returns nil.
+    @Test func agreesWithProjectFolder() throws {
+        let outside = try TemporaryFolder()
+        let folder = try TemporaryFolder()
+        try folder.make("a/b")
+        try folder.link("out", to: outside.url.path)
+        try folder.link("a/up", to: "..")
+        for root in ["a", "a/b", "out", "a/up", "missing", "a/missing"] {
+            let result = try sh(enterProject(root) + "pwd -P", in: folder.url)
+            if let expected = projectFolder(root, in: folder.url) {
+                #expect(result.status == 0 && result.output == expected.path + "\n", "\(root)")
+            } else {
+                #expect(result.status == 125 && result.output.isEmpty, "\(root)")
+            }
+        }
+        let created = try sh(enterProject("n/m", create: true) + "pwd -P", in: folder.url)
+        #expect(created.status == 0 && created.output == folder.url.appending(path: "n/m").path + "\n")
+    }
+
     /// What sh reads back from `quotePath(x)` is x, for strings without NUL (sh stops a
     /// word there). 3 seeds × 60 cases: each case starts a process.
     @Test func quotePathRoundTripsThroughSh() throws {
@@ -174,6 +210,30 @@ import Testing
             let resolved = root.appending(path: path).standardizedFileURL.path
             #expect(resolved.unicodeScalars.starts(with: (root.path + "/").unicodeScalars) && path.unicodeScalars.first != "/",
                     "seed \(seed) case \(index): \(path.debugDescription)")
+        }
+    }
+
+    /// Whatever `projectFolder` returns, with or without creating, resolves inside the
+    /// workspace, even with symlinks to the outside and to the parent in the tree.
+    @Test func projectFolderNeverResolvesOutsideTheWorkspace() throws {
+        let outside = try TemporaryFolder()
+        let folder = try TemporaryFolder()
+        try folder.make("a/b")
+        try folder.write("file", "x")
+        try folder.link("out", to: outside.url.path)
+        try folder.link("a/up", to: "..")
+        try folder.link("b", to: "a")
+        let workspace = folder.url.path + "/"
+        try Property.check { rng, seed, index in
+            let path = Self.path(&rng)
+            let found = projectFolder(path, in: folder.url, create: rng.int(0...1) == 0)
+            if let found {
+                #expect(path.isEmpty || validPath(path))
+                let resolved = (realPath(found) ?? "") + "/"
+                #expect(resolved.unicodeScalars.starts(with: workspace.unicodeScalars), "seed \(seed) case \(index): \(path.debugDescription)")
+            }
+            let written = try FileManager.default.contentsOfDirectory(atPath: outside.url.path)
+            #expect(written.isEmpty, "seed \(seed) case \(index) wrote outside: \(path.debugDescription)")
         }
     }
 }
