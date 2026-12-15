@@ -162,13 +162,38 @@ private func run(_ tool: some AgentTool, _ json: String, _ context: ToolContext)
     let context = w.context()
     try FileManager.default.createDirectory(at: w.base.appending(path: "Documents/demo/.ssh"), withIntermediateDirectories: true)
     try w.write("Documents/demo/.ssh/config", "Host *\n")
-    _ = try await run(ReadFileTool(), #"{"path":".ssh/config"}"#, context)
     for path in [".ssh/config", ".SSH/known_hosts", "sub/.ssh/authorized_keys", "./.ssh/new"] {
         #expect(await refusal { try await run(WriteFileTool(), #"{"path":"\#(path)","content":"x"}"#, context) }?.contains("not allowed") == true, "\(path)")
     }
     let edit = #"{"path":".ssh/config","old_text":"Host *","new_text":"Host *\n  StrictHostKeyChecking no"}"#
     #expect(await refusal { try await run(EditFileTool(), edit, context) }?.contains("not allowed") == true)
     #expect(w.read("Documents/demo/.ssh/config") == "Host *\n")
+}
+
+/// An `.ssh` folder holds private keys: the model never reads, lists or searches one, so a
+/// key never reaches the model through a file tool.
+@Test func readsListsAndSearchesNeverReachAnSSHFolder() async throws {
+    let w = try Workspace()
+    let context = w.context()
+    for folder in ["Documents/demo/.ssh", "Documents/demo/sub/.SSH"] {
+        try FileManager.default.createDirectory(at: w.base.appending(path: folder), withIntermediateDirectories: true)
+    }
+    try w.write("Documents/demo/.ssh/id_ed25519", "PRIVATE KEY needle\n")
+    try w.write("Documents/demo/sub/.SSH/config", "needle\n")
+    for path in [".ssh/id_ed25519", "./.ssh/id_ed25519", "sub/.SSH/config", w.path("Documents/demo/.ssh/id_ed25519")] {
+        #expect(await refusal { try await run(ReadFileTool(), #"{"path":"\#(path)"}"#, context) }?.contains("not allowed") == true, "\(path)")
+    }
+    for path in [".ssh", "sub/.SSH"] {
+        #expect(await refusal { try await run(ListDirTool(), #"{"path":"\#(path)"}"#, context) }?.contains("not allowed") == true, "\(path)")
+        #expect(await refusal { try await run(SearchFilesTool(), #"{"query":"needle","path":"\#(path)"}"#, context) }?
+            .contains("not allowed") == true, "\(path)")
+    }
+    let search = try await run(SearchFilesTool(), #"{"query":"needle"}"#, context)
+    #expect(search.text.hasPrefix("No matches"), "\(search.text)")
+    // A project that is itself an .ssh folder is no way in either.
+    let keys = try #require(FileScope(workspace: w.workspace, project: "demo/.ssh", folder: nil))
+    #expect(throws: ToolFailure.self) { try keys.resolve("id_ed25519", for: .file) }
+    #expect(throws: ToolFailure.self) { try keys.resolve(".", for: .folder) }
 }
 
 @Test func listAndSearchSkipLinks() async throws {

@@ -281,13 +281,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This chat only. Commands that name the app's data (Library/ or dusk.db) are refused in every mode."
+            "value" : "This chat only. Commands that name the app's data (Library/ or dusk.db) or an .ssh folder are refused in every mode, and file tools never open .ssh."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Только для этого чата. Команды, затрагивающие данные приложения (Library/ или dusk.db), отклоняются в любом режиме."
+            "value" : "Только для этого чата. Команды, затрагивающие данные приложения (Library/ или dusk.db) или папку .ssh, отклоняются в любом режиме, а файловые инструменты никогда не открывают .ssh."
           }
         }
       }

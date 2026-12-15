@@ -54,7 +54,9 @@ public struct SearchFilesTool: AgentTool {
                 let display = folder.display.isEmpty ? name : folder.display + "/" + name
                 switch FileScope.kind(url) {
                 case .directory:
-                    if folder.depth < Self.maxDepth, !Self.skipped.contains(name) { queue.append((url, display, folder.depth + 1)) }
+                    if folder.depth < Self.maxDepth, !Self.skipped.contains(name), !FileScope.isSSH(name) {
+                        queue.append((url, display, folder.depth + 1))
+                    }
                 case .file:
                     if let pattern, fnmatch(pattern, name, 0) != 0 { continue }
                     files += 1

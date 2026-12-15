@@ -84,8 +84,8 @@ public struct FileScope: Sendable, Equatable {
 
     /// Resolve `raw` for `intent`; `writing` marks an edit of an existing file (`.create`
     /// always writes). Throws `ToolFailure` with words for the model: a path outside the
-    /// scope, with "..", through a link, of the wrong kind, or a write to a protected name
-    /// (`.env*`, `.ssh`, `.git`) or to the app's database.
+    /// scope, with "..", through a link, of the wrong kind, anything in an `.ssh` folder, or a
+    /// write to a protected name (`.env*`, `.git`) or to the app's database.
     public func resolve(_ raw: String, for intent: Intent, writing: Bool = false) throws -> Target {
         try Self.checkText(raw)
         let (root, rest) = try locate(raw)
@@ -96,6 +96,9 @@ public struct FileScope: Sendable, Equatable {
         }
         guard parts.count <= Self.maxComponents else { throw ToolFailure("the path is too deep") }
         if parts.contains(where: Self.isAppData) { throw ToolFailure("the app's own database is not available to tools") }
+        if (root.path.split(separator: "/").map(String.init) + parts).contains(where: Self.isSSH) {
+            throw ToolFailure("reading or changing an .ssh folder is not allowed: it holds SSH keys and the hosts ssh trusts")
+        }
         let relative = parts.joined(separator: "/")
         let display = root.prefix.isEmpty ? relative : (relative.isEmpty ? root.prefix : root.prefix + "/" + relative)
         let shown = display.isEmpty ? "." : display
@@ -189,7 +192,14 @@ public struct FileScope: Sendable, Equatable {
     /// Names a write may not touch: env files, SSH keys, git internals (hooks run code).
     static func isProtected(_ part: String) -> Bool {
         let name = part.lowercased()
-        return name.hasPrefix(".env") || name == ".ssh" || name == ".git"
+        return name.hasPrefix(".env") || isSSH(name) || name == ".git"
+    }
+
+    /// An `.ssh` folder, in any case: its private keys must never reach the model, and its
+    /// config and known_hosts decide which hosts ssh trusts. No tool reads, lists, searches
+    /// or writes it; the user works with it at the terminal.
+    static func isSSH(_ part: String) -> Bool {
+        part.lowercased() == ".ssh"
     }
 
     static func isAppData(_ part: String) -> Bool {
