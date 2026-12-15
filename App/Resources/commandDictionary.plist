@@ -305,8 +305,8 @@
 	</array>
 	<key>scp</key>
 	<array>
-		<string>scp.framework/scp</string>
-		<string>scp_main</string>
+		<string>MAIN</string>
+		<string>dusk_scp_main</string>
 		<string>12346ABCTdfOpqRrstvD:F:J:M:P:S:c:i:l:o:X:</string>
 		<string>file</string>
 	</array>
@@ -326,8 +326,8 @@
 	</array>
 	<key>sftp</key>
 	<array>
-		<string>sftp.framework/sftp</string>
-		<string>sftp_main</string>
+		<string>MAIN</string>
+		<string>dusk_sftp_main</string>
 		<string>1246AafhNpqrvCc:D:i:l:o:s:S:b:B:F:J:P:R:X:</string>
 		<string>file</string>
 	</array>
@@ -354,8 +354,8 @@
 	</array>
 	<key>ssh</key>
 	<array>
-		<string>ssh.framework/ssh</string>
-		<string>ssh_main</string>
+		<string>MAIN</string>
+		<string>dusk_ssh_main</string>
 		<string>1246ACGKMNTVXYZafgknqstvxyB:D:E:F:I:J:L:O:P:Q:R:S:W:b:c:e:i:l:m:o:p:w:</string>
 		<string>no</string>
 	</array>

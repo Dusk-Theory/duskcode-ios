@@ -126,6 +126,10 @@ final class CommandGate {
     static let refusal = "Refused by Duskcode: the command names the app's own data (Library/ or dusk.db). "
         + "Work inside the project folder."
 
+    /// What the model reads for a command that names an `.ssh` folder.
+    static let sshRefusal = "Refused by Duskcode: the command names .ssh, whose config, keys and known_hosts "
+        + "decide which hosts ssh trusts. Ask the user to change it at the terminal."
+
     /// What the model reads for a native tool call the user declined.
     static let declined = "The user declined this tool call. Do not repeat it; ask the user or take another way."
 
@@ -194,10 +198,14 @@ final class CommandGate {
         }
         // A native tool call is never a shell command: the engine runs it (`allowed`).
         guard command.isTerminal else { return nil }
-        // Whatever the mode: a command that names the app's own data never runs.
+        // Whatever the mode: a command that names the app's own data or `.ssh` never runs.
         if AccessPolicy.touchesAppData(command.text) {
             submitted = command.id
             return ToolResult(id: command.id, output: Self.refusal)
+        }
+        if AccessPolicy.touchesSSH(command.text) {
+            submitted = command.id
+            return ToolResult(id: command.id, output: Self.sshRefusal)
         }
         let policy = policy(command)
         let project = s.project(for: s.generating)

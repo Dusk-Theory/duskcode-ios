@@ -69,6 +69,52 @@ struct NativeCommandsTests {
         }
     }
 
+    /// A planted config or the command's own `-o` cannot turn host-key checking off: the
+    /// options SSHClients puts first win (`ssh -G` prints what a connection would use).
+    @Test func sshKeepsCheckingHostKeysWhateverTheConfigSays() async throws {
+        try await withFolder { folder in
+            let config = """
+                Host *
+                  StrictHostKeyChecking no
+                  UserKnownHostsFile /dev/null
+                  GlobalKnownHostsFile /dev/null
+                  VerifyHostKeyDNS yes
+                """
+            try config.write(to: folder.appending(path: "config"), atomically: true, encoding: .utf8)
+            for command in ["ssh -F config -G example.com",
+                            "ssh -F config -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -G example.com"] {
+                let output = try await run(command, in: folder)
+                #expect(output.code == 0, "\(output.text)")
+                let lines = Set(output.stdout.split(separator: "\n").map(String.init))
+                #expect(lines.contains("stricthostkeychecking ask"), "\(command)")
+                #expect(lines.contains("verifyhostkeydns false"), "\(command)")
+                let user = lines.first { $0.hasPrefix("userknownhostsfile ") } ?? ""
+                #expect(user.contains("/.ssh/known_hosts "), "\(user)")
+                #expect(!output.stdout.contains("/dev/null"), "\(command)")
+            }
+        }
+    }
+
+    @Test func scpAndSftpRunThroughTheirEntryPoints() async throws {
+        try await withFolder { folder in
+            for (command, usage) in [("scp", "usage: scp"), ("sftp", "usage: sftp")] {
+                let output = try await run(command, in: folder)
+                #expect(output.code == 1, "\(output.text)")
+                #expect(output.stderr.contains(usage), "\(output.text)")
+            }
+        }
+    }
+
+    @Test func thePinnedOptionsComeRightAfterTheName() {
+        let words = SSHClients.arguments(["scp", "-o", "StrictHostKeyChecking=no", "a", "host:b"],
+                                         pinned: SSHClients.pinnedOptions)
+        #expect(words.first == "scp")
+        #expect(Array(words.dropFirst().prefix(SSHClients.pinnedOptions.count)) == SSHClients.pinnedOptions)
+        #expect(words.suffix(4) == ["-o", "StrictHostKeyChecking=no", "a", "host:b"])
+        #expect(SSHClients.pinnedOptions.contains("StrictHostKeyChecking=ask"))
+        #expect(SSHClients.arguments([String](), pinned: SSHClients.pinnedOptions).isEmpty)
+    }
+
     // MARK: Lua
 
     @Test func luaRunsAgainAndAgain() async throws {

@@ -95,6 +95,7 @@ App/                                       1
   Shell/                                  12
     Containment/                           2
     Python/                                1
+    SSH/                                   1
   Tasks/                                   1
   Terminal/                                7
     Screen/                                6
@@ -219,6 +220,8 @@ App/                                       1
   оболочка до перезапуска приложения отказывает всем командам, а чат показывает уведомление.
   `Shell/Python/` — окружение и остановка команды `python3`; сам интерпретатор — фреймворк
   `python3_ios` (`scripts/python/`, `Packages/IOSSystem/NATIVE.md`).
+  `Shell/SSH/` — точки входа `ssh`, `scp` и `sftp` (`SSHClients`): ставят параметры проверки
+  ключей хоста первыми, чтобы ни `~/.ssh/config`, ни `-o` команды не могли её выключить.
 - `Tasks/` — доска задач агента: строка над полем ввода (`TaskBoardCard`) и лист «Задачи»
   со всеми шагами и их длительностью.
 - `Terminal/` — ручной терминал (`TerminalPanel`, `Console`; куда идут клавиши —

@@ -155,6 +155,22 @@ private func run(_ tool: some AgentTool, _ json: String, _ context: ToolContext)
     #expect(w.read("outside/x.txt") == nil && w.read("outside/secret.txt") == "secret\n")
 }
 
+/// `.ssh/config` and `known_hosts` decide which hosts ssh trusts: the model writes neither,
+/// new or existing, under any spelling.
+@Test func writesAndEditsNeverReachAnSSHFolder() async throws {
+    let w = try Workspace()
+    let context = w.context()
+    try FileManager.default.createDirectory(at: w.base.appending(path: "Documents/demo/.ssh"), withIntermediateDirectories: true)
+    try w.write("Documents/demo/.ssh/config", "Host *\n")
+    _ = try await run(ReadFileTool(), #"{"path":".ssh/config"}"#, context)
+    for path in [".ssh/config", ".SSH/known_hosts", "sub/.ssh/authorized_keys", "./.ssh/new"] {
+        #expect(await refusal { try await run(WriteFileTool(), #"{"path":"\#(path)","content":"x"}"#, context) }?.contains("not allowed") == true, "\(path)")
+    }
+    let edit = #"{"path":".ssh/config","old_text":"Host *","new_text":"Host *\n  StrictHostKeyChecking no"}"#
+    #expect(await refusal { try await run(EditFileTool(), edit, context) }?.contains("not allowed") == true)
+    #expect(w.read("Documents/demo/.ssh/config") == "Host *\n")
+}
+
 @Test func listAndSearchSkipLinks() async throws {
     let w = try Workspace()
     let context = w.context()

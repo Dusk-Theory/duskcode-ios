@@ -161,6 +161,18 @@ that is not listed there does not exist for the app, even when its code is in a 
 | `lua`, `luac` | `lua`, `luac` |
 | `vim`, `xxd` | `vim`, `vi`, `view`, `xxd` |
 
+`ssh`, `scp` and `sftp` are listed with the library `MAIN`: their entry points are
+`dusk_ssh_main`, `dusk_scp_main` and `dusk_sftp_main` in the app
+(`App/Shell/SSH/SSHClients.swift`), which put `-o StrictHostKeyChecking=ask`, the default
+`UserKnownHostsFile` and `GlobalKnownHostsFile`, and `-o VerifyHostKeyDNS=no` right after
+the command name and then call the client in its framework. OpenSSH keeps the first value it
+gets for an option and reads the command line before any config file, so neither a planted
+`~/.ssh/config` nor the command's own `-o` can turn host-key checking off or point it at
+another file. An unknown host key is asked about on the terminal; a command of the model has
+no terminal (its tty is `/dev/null`), so the answer is no and the connection fails. scp and
+sftp pass these options on to the ssh they start. The model's commands that name `.ssh` are
+refused (`AccessPolicy.touchesSSH`), and its file tools do not write there (`FileScope`).
+
 Commands the app no longer lists:
 
 | Command | Why |
@@ -243,7 +255,7 @@ so `IOSSystemShell` (with `ProcessBaseline`) starts and ends each request in the
 | Signal handlers | no | Commands from the bundled frameworks install handlers (bsdtar `SIGINFO` and `SIGUSR1`, others through `signal`/`sigaction`); ios_system sets `SIGSEGV`, `SIGBUS` and `SIGPIPE` again for every command. The handlers are code in the app's own frameworks and iOS sends the app no terminal signals; restoring them could race with a command of the previous request that is still being stopped. |
 | Resource limits | no | No listed command calls `setrlimit`; ios_system itself raises `RLIMIT_NOFILE` when descriptors run low. |
 | Open descriptors | no | A command that is stopped before it closes a file leaks the descriptor until the app exits. It gives no access a command does not already have: every command can open any file of the app container. |
-| Files | no | The workspace, `Documents`, `Library` and `tmp` persist by design. Of the files that change behaviour, curl's `.curlrc` is no longer read (see above); `HOME/.ssh/known_hosts` still decides which SSH host keys `scp://`/`sftp://` and the OpenSSH clients accept, and a command can add a key there. `HOME/.ssh/config` and `HOME/.vimrc` are read by every later `ssh`/`scp`/`sftp` and `vim` run; whatever in them would start a program fails closed, but a planted `config` can still change hosts, users, keys and host-key checking. Vim reads modelines (`modelineexpr` stays off). |
+| Files | no | The workspace, `Documents`, `Library` and `tmp` persist by design. Of the files that change behaviour, curl's `.curlrc` is no longer read (see above); `HOME/.ssh/known_hosts` still decides which SSH host keys `scp://`/`sftp://` and the OpenSSH clients accept, and a command can add a key there. `HOME/.ssh/config` and `HOME/.vimrc` are read by every later `ssh`/`scp`/`sftp` and `vim` run; whatever in them would start a program fails closed, and host-key checking is pinned on the command line (Commands, above), but a planted `config` can still change hosts, users and keys. Vim reads modelines (`modelineexpr` stays off). |
 
 All of this assumes the request's commands have ended. A thread cannot be killed, so a
 command that outlives its request would change the process under later ones. The shell

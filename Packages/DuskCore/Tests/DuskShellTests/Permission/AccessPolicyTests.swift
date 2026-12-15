@@ -18,3 +18,14 @@ import Testing
     let allowed = ["ls -la", "swift build", "cat src/library.swift", "grep -r dusk src", "rm -rf build/*", "cd .. && ls"]
     for command in allowed { #expect(!AccessPolicy.touchesAppData(command), "\(command)") }
 }
+
+@Test func commandsThatReachAnSSHFolderAreRefused() {
+    let refused = [
+        "echo 'Host *' >> ~/.ssh/config", "cat $HOME/.ssh/id_ed25519", "cd ~/.SSH && rm known_hosts",
+        "cp hosts ../.s?h/known_hosts", "tee \".ssh/config\" < x", "cd ~; cd .s\"sh\"",
+    ]
+    for command in refused { #expect(AccessPolicy.touchesSSH(command), "\(command)") }
+    let allowed = ["ssh -V", "ssh-keygen -l -f key.pub", "scp a host:b", "ls -a", "cat notes/ssh.md", "ls .*"]
+    for command in allowed { #expect(!AccessPolicy.touchesSSH(command), "\(command)") }
+    #expect(!AccessPolicy.touchesAppData("cat ~/.ssh/config"))
+}
