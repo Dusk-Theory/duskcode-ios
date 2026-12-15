@@ -266,7 +266,8 @@ final class Flag: @unchecked Sendable {
     func raise() { lock.withLock { raised = true } }
 }
 
-struct Timeout: Error {}
+/// Thrown by `eventually` when no answer comes.
+private struct Timeout: Error {}
 
 /// Ask again until there is an answer, as the Android UI polled.
 func eventually<T>(_ probe: () async throws -> T?) async throws -> T {
