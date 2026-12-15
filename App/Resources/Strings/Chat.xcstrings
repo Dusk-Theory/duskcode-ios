@@ -52,6 +52,23 @@
         }
       }
     },
+    "answered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answered"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Есть ответ"
+          }
+        }
+      }
+    },
     "branch" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -439,6 +456,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "К последнему сообщению"
+          }
+        }
+      }
+    },
+    "message_history" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message history"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "История сообщений"
           }
         }
       }
@@ -885,6 +919,23 @@
         }
       }
     },
+    "quote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quote"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цитировать"
+          }
+        }
+      }
+    },
     "rename" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -898,23 +949,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Переименовать"
-          }
-        }
-      }
-    },
-    "responding" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Responding · %1$@"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отвечаю · %1$@"
           }
         }
       }
@@ -1055,6 +1089,40 @@
         }
       }
     },
+    "select_text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select text"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выделить текст"
+          }
+        }
+      }
+    },
+    "sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправлено"
+          }
+        }
+      }
+    },
     "temporary_chat" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1106,19 +1174,19 @@
         }
       }
     },
-    "took" : {
+    "today" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Took %1$@"
+            "value" : "Today"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "За %1$@"
+            "value" : "Сегодня"
           }
         }
       }
@@ -1174,19 +1242,19 @@
         }
       }
     },
-    "untimed" : {
+    "unread" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Time unavailable"
+            "value" : "%1$@ new"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Без замера"
+            "value" : "Новых: %1$@"
           }
         }
       }
@@ -1208,6 +1276,23 @@
         }
       }
     },
+    "yesterday" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yesterday"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вчера"
+          }
+        }
+      }
+    },
     "you" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1221,6 +1306,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вы"
+          }
+        }
+      }
+    },
+    "you_are_here" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "you are here"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "вы здесь"
           }
         }
       }

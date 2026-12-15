@@ -1,119 +1,139 @@
-// One message of the transcript (the question, or the answer with its time and details,
-// then the actions and the agent activity) and the answer being written with its timer
-// (`vm.turnStarted`).
+// One row of the transcript: the user's bubble with its time and status, or the answer under
+// its "Worked for" row; and the answer being written (`vm.turnStarted`).
 import DuskCore
 import SwiftUI
 
 struct MessageRow: View {
-    let message: Message
+    let item: TranscriptItem
     let s: Snapshot
     let vm: ChatViewModel
+
+    var body: some View {
+        let message = item.message
+        VStack(alignment: .leading, spacing: 0) {
+            if item.user {
+                Bubble(item: item)
+                    .messageMenu(message, s: s, vm: vm)
+                    .swipeToQuote { vm.quote(message.content) }
+                if !item.steps.isEmpty { TurnActivity(steps: item.steps) }
+            } else {
+                TurnActivity(steps: item.steps, elapsed: message.elapsed, detail: message.detail)
+                    .swipeToQuote { vm.quote(message.content) }
+                ResponseText(raw: message.content, s: s, vm: vm)
+                    .padding(.top, 2)
+                    .messageMenu(message, s: s, vm: vm)
+                if item.lastAnswer {
+                    MessageActions(message: message, s: s, vm: vm)
+                } else {
+                    Spacer().frame(height: 18)
+                }
+            }
+        }
+        .id(message.id)
+    }
+}
+
+/// The user's message on the right, Telegram-like: the time and a check inside, a tail on
+/// the last of a group.
+private struct Bubble: View {
+    let item: TranscriptItem
 
     @Environment(\.zoom) private var zoom
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if message.role == "user" {
-                let shape = UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 16,
-                                                   bottomTrailingRadius: 4, topTrailingRadius: 16)
-                Text(message.content)
-                    .font(Dusk.text(16 * zoom))
-                    .lineSpacing(Dusk.lineGap(16, 23) * zoom)
-                    .textSelection(.enabled)
-                    .padding(.horizontal, 15)
-                    .padding(.vertical, 11)
-                    .background(Dusk.amber.opacity(0.09), in: shape)
-                    .overlay(shape.strokeBorder(Dusk.amber.opacity(0.16), lineWidth: 1))
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.leading, 32)
-            } else {
-                Answer(message: message, s: s, vm: vm)
+        let tail: CGFloat = item.joined ? 18 : 5
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: 18,
+                                           bottomTrailingRadius: tail, topTrailingRadius: 18)
+        VStack(alignment: .trailing, spacing: 2) {
+            Text(item.message.content)
+                .font(Dusk.text(16 * zoom))
+                .lineSpacing(Dusk.lineGap(16, 23) * zoom)
+                .foregroundStyle(Dusk.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 4) {
+                if let date = sentDate(item.message) {
+                    Text(date.formatted(.dateTime.hour().minute().locale(AppLanguage.shared.locale)))
+                }
+                Text(item.answered ? "✓✓" : "✓")
+                    .accessibilityLabel(uiString(item.answered ? "answered" : "sent", table: .chat))
             }
-            MessageActions(message: message, s: s, vm: vm)
-            if message.role == "user" { AgentActivity(message: message, s: s, console: vm.console) }
+            .font(Dusk.text(11 * zoom))
+            .monospacedDigit()
+            .foregroundStyle(item.answered ? Dusk.amber : Dusk.muted)
         }
+        .padding(.horizontal, 13)
+        .padding(.top, 9)
+        .padding(.bottom, 6)
+        .background(Dusk.amber.opacity(0.13), in: shape)
+        .overlay(shape.strokeBorder(Dusk.amber.opacity(0.18), lineWidth: 1))
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: 560 * zoom, alignment: .trailing)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.leading, 40)
+        .padding(.bottom, item.joined ? 3 : 14)
     }
 }
 
-/// The answer being written: a spinner until the first text, then the text as it grows.
+/// The answer being written: its live "Worked for" row, then the text as it grows.
 struct LiveAnswer: View {
     let s: Snapshot
     let vm: ChatViewModel
 
-    @Environment(\.zoom) private var zoom
-
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.1)) { context in
-            let elapsed = vm.turnStarted.map { max(0, Int64(context.date.timeIntervalSince($0) * 1000)) } ?? s.elapsed
-            if s.partial.isEmpty {
-                HStack(spacing: 10) {
-                    ProgressView().controlSize(.small).tint(Dusk.iris)
-                    Text(uiString("responding", table: .chat, duration(elapsed)))
-                        .font(Dusk.text(14 * zoom))
-                        .monospacedDigit()
-                        .foregroundStyle(Dusk.muted)
-                }
-            } else {
-                Speaker(elapsed: elapsed, running: true)
-            }
-        }
+        let question = s.messages.last { $0.role == "user" }
+        let command = s.command.flatMap { $0.message == question?.id ? $0 : nil }
+        let started = vm.turnStarted ?? Date(timeIntervalSinceNow: -Double(s.elapsed) / 1000)
+        TurnActivity(steps: question?.actions ?? [], started: started, liveTokens: s.usage.live,
+                     current: command.map { LiveStep(command: $0, status: status($0)) })
         if !s.partial.isEmpty { ResponseText(raw: s.partial, s: s, vm: vm, streaming: true) }
     }
-}
 
-/// The mark and how long the answer took, or is taking.
-private struct Speaker: View {
-    let elapsed: Int64?
-    var running = false
-
-    @Environment(\.zoom) private var zoom
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Image("mark")
-                .resizable()
-                .frame(width: 23, height: 23)
-                .accessibilityHidden(true)
-            Text(elapsed.map { uiString(running ? "responding" : "took", table: .chat, duration($0)) } ?? uiString("untimed", table: .chat))
-                .font(Dusk.text(15 * zoom, .semibold))
-                .monospacedDigit()
-                .foregroundStyle(Dusk.iris)
-        }
-        .padding(.trailing, 8)
-        .frame(minHeight: 42)
+    private func status(_ command: Command) -> String {
+        if vm.console.reviewed?.id == command.id { return uiString("review_pending", table: .activity) }
+        return vm.console.runningTool ? uiString("running", table: .common) : uiString("waiting_command", table: .activity)
     }
 }
 
-private struct Answer: View {
-    let message: Message
-    let s: Snapshot
-    let vm: ChatViewModel
+extension View {
+    /// Drag the message to the left to quote it in the draft. Runs beside the transcript's
+    /// own scrolling and acts only on a clearly sideways drag.
+    func swipeToQuote(_ quote: @escaping () -> Void) -> some View {
+        modifier(SwipeToQuote(quote: quote))
+    }
+}
 
-    @Environment(\.zoom) private var zoom
-    @State private var expanded = false
+private struct SwipeToQuote: ViewModifier {
+    let quote: () -> Void
 
-    var body: some View {
-        Button {
-            withAnimation(.easeOut(duration: 0.18)) { expanded.toggle() }
-        } label: {
-            HStack(spacing: 0) {
-                Speaker(elapsed: message.elapsed)
-                Glyph("caret_right", size: 14, color: Dusk.muted)
-                    .rotationEffect(.degrees(expanded ? 90 : 0))
+    @State private var offset: CGFloat = 0
+    private let reach: CGFloat = 56
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: offset)
+            .overlay(alignment: .trailing) {
+                if offset < -8 {
+                    Glyph(symbol: "arrowshape.turn.up.left.fill", size: 18,
+                          color: offset <= -reach ? Dusk.amber : Dusk.muted)
+                        .opacity(min(1, -offset / reach))
+                        .offset(x: 34)
+                        .accessibilityHidden(true)
+                }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 8))
-        }
-        .buttonStyle(.plain)
-        .duskHover()
-        .accessibilityIdentifier("detail")
-        if expanded {
-            Text(messageDetail(message.detail))
-                .font(Dusk.text(13 * zoom))
-                .foregroundStyle(Dusk.muted)
-                .padding(.bottom, 10)
-                .transition(.opacity)
-        }
-        ResponseText(raw: message.content, s: s, vm: vm)
-            .padding(.top, 4)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 24)
+                    .onChanged { drag in
+                        let sideways = abs(drag.translation.width) > abs(drag.translation.height) * 2
+                        guard sideways, drag.translation.width < 0 else { return }
+                        offset = max(-reach - 12, drag.translation.width * 0.6)
+                    }
+                    .onEnded { _ in
+                        if offset <= -reach { quote() }
+                        withAnimation(.spring(duration: 0.25)) { offset = 0 }
+                    }
+            )
+            .sensoryFeedback(.impact(weight: .light), trigger: offset <= -reach)
+            .accessibilityAction(named: uiString("quote", table: .chat), quote)
     }
 }

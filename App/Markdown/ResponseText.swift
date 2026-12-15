@@ -54,7 +54,6 @@ struct ResponseText: View {
                 Text(Marks.unmarked(raw))
                     .font(Dusk.text(16 * zoom))
                     .lineSpacing(Dusk.lineGap(16, 23) * zoom)
-                    .textSelection(.enabled)
             }
             ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                 row(block, theme: theme)
@@ -126,7 +125,6 @@ private struct Paragraph: View, Equatable {
             .lineSpacing(Dusk.lineGap(size, size + 7) * zoom)
             .foregroundStyle(block.quote || block.level == 6 ? Dusk.secondary : Dusk.ink)
             .tint(Dusk.iris)
-            .textSelection(.enabled)
             .padding(.top, block.level > 0 && block.level <= 2 ? 4 : 0)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(block.level > 0 ? .isHeader : [])

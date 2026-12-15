@@ -1,5 +1,6 @@
-// The transcript: questions and answers, the answer being written, and the greeting of
-// an empty chat. Follows the end unless the reader scrolls up; `jump` scrolls to a message.
+// The transcript as a messenger: the user's bubbles on the right, answers full width (D11),
+// sticky day separators, the answer being written, and the greeting of an empty chat.
+// Follows the end unless the reader scrolls up; jumps land by message id (`ChatNavigation`).
 import DuskCore
 import SwiftUI
 
@@ -15,6 +16,8 @@ struct Conversation: View {
     @State private var follow = true
     @State private var atEnd = true
     @State private var last: CGRect?
+    /// Messages the reader has seen at the end; the rest count as unread on the jump button.
+    @State private var seen = 0
 
     private static let space = "transcript"
     private static let bottom = "bottom"
@@ -22,7 +25,7 @@ struct Conversation: View {
     private var generating: Bool { s.generating == s.active }
 
     var body: some View {
-        if s.messages.isEmpty {
+        if s.messages.isEmpty && !generating {
             Welcome()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -35,10 +38,19 @@ struct Conversation: View {
     }
 
     private func transcript(_ height: CGFloat, _ proxy: ScrollViewProxy) -> some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(s.messages) { message in
-                    MessageRow(message: message, s: s, vm: vm)
+        let navigation = ChatNavigation.shared
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                ForEach(TranscriptLayout.days(s.messages, live: generating)) { day in
+                    Section {
+                        ForEach(day.items) { item in
+                            MessageRow(item: item, s: s, vm: vm)
+                                .background(FlashTint(on: item.id == navigation.flash))
+                                .onAppear { navigation.visible = item.id }
+                        }
+                    } header: {
+                        if let date = day.date { DaySeparator(date: date) }
+                    }
                 }
                 if generating { LiveAnswer(s: s, vm: vm) }
                 Color.clear.frame(height: 4).id(Self.bottom)
@@ -56,7 +68,10 @@ struct Conversation: View {
         .coordinateSpace(name: Self.space)
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("messages")
-        .onAppear { proxy.scrollTo(Self.bottom, anchor: .bottom) }
+        .onAppear {
+            seen = s.messages.count
+            proxy.scrollTo(Self.bottom, anchor: .bottom)
+        }
         .onChange(of: s.partial) { settle(proxy) }
         .onChange(of: generating) { settle(proxy) }
         .onChange(of: height) { settle(proxy) }
@@ -64,30 +79,55 @@ struct Conversation: View {
         .onChange(of: s.messages.count) {
             // A question just sent is always shown, wherever the reader was.
             if generating, s.partial.isEmpty, s.messages.last?.role == "user" { follow = true }
+            if follow || atEnd { seen = s.messages.count }
             settle(proxy)
         }
         .onChange(of: jump.wrappedValue) { _, index in
             guard let index else { return }
             jump.wrappedValue = nil
-            guard s.messages.indices.contains(index) else { return }
-            follow = false
-            withAnimation { proxy.scrollTo(s.messages[index].id, anchor: .top) }
+            if s.messages.indices.contains(index) { navigation.jump(to: s.messages[index].id) }
         }
-        .overlay(alignment: .bottom) {
+        .onChange(of: navigation.target, initial: true) { _, target in
+            guard let target else { return }
+            navigation.target = nil
+            guard s.messages.contains(where: { $0.id == target }) else { return }
+            follow = false
+            withAnimation { proxy.scrollTo(target, anchor: .center) }
+        }
+        .overlay(alignment: .bottomTrailing) {
             ZStack {
-                if !follow, !atEnd {
-                    ActionButton("arrow_down", label: uiString("jump_latest", table: .chat)) {
-                        follow = true
-                        withAnimation { proxy.scrollTo(Self.bottom, anchor: .bottom) }
-                    }
-                    .background(Dusk.raised, in: Circle())
-                    .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
-                    .padding(8)
-                    .transition(.opacity.combined(with: .scale(scale: 0.8)))
-                }
+                if !follow, !atEnd { latest(proxy) }
             }
             .animation(.easeOut(duration: 0.15), value: follow || atEnd)
         }
+    }
+
+    /// The jump to the newest message, with the count of messages that came meanwhile.
+    private func latest(_ proxy: ScrollViewProxy) -> some View {
+        let unread = max(0, s.messages.count - seen)
+        return ActionButton("arrow_down", label: uiString("jump_latest", table: .chat)) {
+            follow = true
+            seen = s.messages.count
+            withAnimation { proxy.scrollTo(Self.bottom, anchor: .bottom) }
+        }
+        .background(Dusk.raised, in: Circle())
+        .overlay(Circle().strokeBorder(Dusk.line, lineWidth: 1))
+        .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+        .overlay(alignment: .topTrailing) {
+            if unread > 0 {
+                Text(unread > 99 ? "99+" : "\(unread)")
+                    .font(Dusk.text(11, .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Dusk.onAccent)
+                    .padding(.horizontal, 5)
+                    .frame(minWidth: 18, minHeight: 18)
+                    .background(Dusk.amber, in: Capsule())
+                    .offset(x: 4, y: -4)
+                    .accessibilityLabel(uiString("unread", table: .chat, unread))
+            }
+        }
+        .padding(12)
+        .transition(.opacity.combined(with: .scale(scale: 0.8)))
     }
 
     /// The content moved or changed size. `frame` is the content in the scroll view's space:
@@ -99,6 +139,7 @@ struct Conversation: View {
         let resized = old.map { abs($0.height - frame.height) >= 0.5 } ?? true
         if end {
             if !follow { follow = true }
+            if seen != s.messages.count { seen = s.messages.count }
         } else if let old, !resized, frame.minY - old.minY > 1, !pinching {
             // Same content, further from the end: the reader scrolled up.
             if follow { follow = false }
@@ -111,5 +152,51 @@ struct Conversation: View {
 
     private func settle(_ proxy: ScrollViewProxy) {
         if follow, !pinching { proxy.scrollTo(Self.bottom, anchor: .bottom) }
+    }
+}
+
+/// The tint a jumped-to message wears for a moment; it appears without motion under
+/// Reduce Motion.
+private struct FlashTint: View {
+    let on: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 12)
+            .fill(Dusk.amber.opacity(on ? 0.16 : 0))
+            .padding(.horizontal, -8)
+            .animation(still ? nil : .easeOut(duration: 0.4), value: on)
+            .allowsHitTesting(false)
+    }
+}
+
+/// The day of the messages under it, pinned to the top while they scroll.
+private struct DaySeparator: View {
+    let date: Date
+
+    @Environment(\.zoom) private var zoom
+
+    var body: some View {
+        Text(label)
+            .font(Dusk.text(12 * zoom, .medium))
+            .foregroundStyle(Dusk.secondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Dusk.raised.opacity(0.92), in: Capsule())
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var label: String {
+        let calendar = Calendar.current
+        let locale = AppLanguage.shared.locale
+        if calendar.isDateInToday(date) { return uiString("today", table: .chat) }
+        if calendar.isDateInYesterday(date) { return uiString("yesterday", table: .chat) }
+        if calendar.isDate(date, equalTo: .now, toGranularity: .year) {
+            return date.formatted(.dateTime.day().month(.wide).locale(locale))
+        }
+        return date.formatted(.dateTime.day().month(.wide).year().locale(locale))
     }
 }
