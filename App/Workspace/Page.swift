@@ -1,9 +1,3 @@
-import DuskCore
-
-// SwiftUI declares its own `Settings` (the macOS settings scene). Inside the app the name
-// always means the core settings record.
-typealias Settings = DuskCore.Settings
-
 /// The sheets of the app. `Workspace` presents one at a
 /// time and `Sheet` draws its content.
 enum Page: String, Identifiable, CaseIterable {
