@@ -56,9 +56,9 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
 
     func available() async -> Bool { true }
 
-    func run(_ request: ShellRequest) async throws -> ShellOutput {
+    func run(_ request: ShellRequest, events: @escaping ShellEvents) async throws -> ShellOutput {
         try Task.checkCancellation()
-        let run = ShellRun(limit: request.outputLimit)
+        let run = ShellRun(limit: request.outputLimit, events: events)
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<ShellOutput, Error>) in
                 Self.queue.async { [self] in
@@ -113,6 +113,12 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
     private func execute(_ request: ShellRequest, _ run: ShellRun) -> ShellOutput {
         let start = DispatchTime.now()
         Self.prepare().restore()
+        if request.colors {
+            // Undone by the restore after the request, like an `export`.
+            setenv("CLICOLOR", "1", 1)
+            setenv("CLICOLOR_FORCE", "1", 1)
+            setenv("TERM", "xterm-256color", 1)
+        }
         let home = Self.workspace
         var cwd = (request.cwd ?? home).standardizedFileURL
 
@@ -214,7 +220,9 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         // requests (NSTemporaryDirectory() follows TMPDIR, new files get the umask).
         Self.prepare().restore()
 
-        return run.output(status: status, elapsed: Self.milliseconds(since: start))
+        var output = run.output(status: status, elapsed: Self.milliseconds(since: start))
+        output.folder = WorkingFolder.relative(cwd, in: home)
+        return output
     }
 
     private func write(_ text: String, to target: BuiltinRedirect.Target, cwd: URL,
@@ -251,6 +259,7 @@ final class ShellRun: @unchecked Sendable {
 
     private let lock = NSLock()
     private let limit: Int
+    private let events: ShellEvents
     private var stdout = Data()
     private var stderr = Data()
     private var merged = Data()
@@ -259,8 +268,9 @@ final class ShellRun: @unchecked Sendable {
     private var killer: DispatchSourceTimer?
     private var _reason: Reason?
 
-    init(limit: Int) {
+    init(limit: Int, events: @escaping ShellEvents = { _ in }) {
         self.limit = limit
+        self.events = events
     }
 
     var reason: Reason? { lock.withLock { _reason } }
@@ -302,8 +312,8 @@ final class ShellRun: @unchecked Sendable {
 
     func append(_ data: Data, to stream: Stream) {
         var overflow = false
-        lock.withLock {
-            guard capped == nil else { return }
+        let kept: Bool = lock.withLock {
+            guard capped == nil else { return false }
             if stream == .stdout { stdout.append(data) } else { stderr.append(data) }
             merged.append(data)
             // Characters, as on Android; bytes are a cheap lower bound to check first.
@@ -314,7 +324,9 @@ final class ShellRun: @unchecked Sendable {
                     overflow = true
                 }
             }
+            return true
         }
+        if kept { events(.output(data)) }
         if overflow { stop(.capped) }
     }
 

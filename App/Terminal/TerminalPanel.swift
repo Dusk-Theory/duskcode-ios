@@ -30,17 +30,16 @@ struct TerminalPanel: View {
                 console.checkFiles(termux: s.shell, seconds: prefs.commandTimeout, root: s.root)
             }
             .disabled(console.busy)
-            if !console.history.isEmpty {
+            if !console.session.blocks.isEmpty {
                 BoundedScroll(maxHeight: 280, bottom: true) {
                     VStack(alignment: .leading, spacing: 8) {
-                        ForEach(Array(console.history.enumerated()), id: \.offset) { _, item in
-                            Text((item.termux ? "a-shell" : "ios") + " $ " + item.command)
+                        ForEach(console.session.blocks) { block in
+                            Text(block.environment + " $ " + block.command)
                                 .font(Dusk.mono(15))
                                 .foregroundStyle(Dusk.amber)
                                 .textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            Output(item.output)
-                            if let changes = item.report.changes { ChangesPanel(changes: changes) }
+                            Output((block.lines + [block.tail]).map(\.text).joined(separator: "\n"))
                         }
                     }
                 }
@@ -67,8 +66,7 @@ struct TerminalPanel: View {
                     } else if console.busy {
                         console.cancel()
                     } else {
-                        console.run(console.draft, termux: s.shell, seconds: prefs.commandTimeout, root: s.root)
-                        console.draft = ""
+                        console.submit(termux: s.shell, seconds: prefs.commandTimeout)
                     }
                 }
                 .disabled(!console.busy && console.draft.isBlank)

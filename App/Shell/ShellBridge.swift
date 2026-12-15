@@ -5,3 +5,4 @@ import DuskShell
 typealias ShellScript = DuskShell.ShellScript
 typealias Builtins = DuskShell.Builtins
 typealias BuiltinRedirect = DuskShell.BuiltinRedirect
+typealias WorkingFolder = DuskShell.WorkingFolder

@@ -14,9 +14,11 @@
 // back to Duskcode. Any app can open duskcode://, so a callback counts only when it
 // carries the random <token> of the command in flight, which only Shortcuts and a-Shell
 // are given. The script enters the project, runs the command with stdout and stderr
-// in <id>.out and writes the exit status to <id>.status last; Duskcode polls for that file.
+// in <id>.out, writes where it ended to <id>.cwd and the exit status to <id>.status last;
+// Duskcode polls for that file and meanwhile streams <id>.out as it grows.
 // A Shortcut may instead return JSON {"output": String, "status": Int} as its result,
 // which arrives in the x-success callback and is used directly.
+import DuskShell
 import Foundation
 import UIKit
 
@@ -50,7 +52,7 @@ final class AShellShortcut: Shell, @unchecked Sendable {
         }
     }
 
-    func run(_ request: ShellRequest) async throws -> ShellOutput {
+    func run(_ request: ShellRequest, events: @escaping ShellEvents) async throws -> ShellOutput {
         try Task.checkCancellation()
         let start = DispatchTime.now()
         let id = UUID().uuidString.lowercased()
@@ -60,12 +62,15 @@ final class AShellShortcut: Shell, @unchecked Sendable {
         let script = folder.appending(path: "\(id).sh")
         let out = folder.appending(path: "\(id).out")
         let status = folder.appending(path: "\(id).status")
+        let cwd = folder.appending(path: "\(id).cwd")
         defer {
-            for file in [script, out, status, folder.appending(path: "\(id).part")] {
+            for file in [script, out, status, cwd, folder.appending(path: "\(id).part")] {
                 try? FileManager.default.removeItem(at: file)
             }
         }
-        try Self.script(request.command, id: id).write(to: script, atomically: true, encoding: .utf8)
+        let command = request.colors ? "export CLICOLOR=1 CLICOLOR_FORCE=1 TERM=xterm-256color\n" + request.command
+            : request.command
+        try Self.script(command, id: id).write(to: script, atomically: true, encoding: .utf8)
         let token = Self.token()
         let lines = "jump \(Self.bookmark)\nsh .duskcode/\(id).sh\nopen \(Self.callback(token, "done"))"
         guard let url = Self.url(name: name, text: lines, token: token) else {
@@ -75,15 +80,25 @@ final class AShellShortcut: Shell, @unchecked Sendable {
         lock.withLock { stopped = false }
         let pending = try await Pending.start(url, token: token)
         defer { Task { @MainActor in Pending.finish(pending) } }
+        events(.waiting(.shortcut))
+        var streamed = 0
+        var running = false
 
         // Leave time for switching between Shortcuts, a-Shell and back.
         let deadline = Date().addingTimeInterval(TimeInterval(max(1, request.timeout) + 30))
         let elapsed = { IOSSystemShell.milliseconds(since: start) }
         while true {
             if lock.withLock({ stopped }) { throw CancellationError() }
+            if !running, FileManager.default.fileExists(atPath: out.path(percentEncoded: false)) {
+                running = true
+                events(.waiting(.aShell))
+            }
+            streamed = Self.tail(out, from: streamed, limit: request.outputLimit * 4, events: events)
             if let code = Self.status(status) {
-                return Self.output(Self.read(out, limit: request.outputLimit), code: code, limit: request.outputLimit,
-                                   elapsed: elapsed())
+                var output = Self.output(Self.read(out, limit: request.outputLimit), code: code, limit: request.outputLimit,
+                                         elapsed: elapsed())
+                output.folder = Self.folder(cwd)
+                return output
             }
             switch await MainActor.run(body: { pending.callback }) {
             case let .failed(message):
@@ -148,7 +163,8 @@ final class AShellShortcut: Shell, @unchecked Sendable {
     static func script(_ command: String, id: String) -> String {
         """
         D="$PWD/.duskcode"
-        trap 'echo $? > "$D/\(id).part"; mv "$D/\(id).part" "$D/\(id).status"' EXIT
+        W="$PWD"
+        trap 's=$?; case "$PWD" in "$W") : > "$D/\(id).cwd";; "$W"/*) printf %s "${PWD#"$W"/}" > "$D/\(id).cwd";; esac; echo $s > "$D/\(id).part"; mv "$D/\(id).part" "$D/\(id).status"' EXIT
         {
         \(command)
         } > "$D/\(id).out" 2>&1 < /dev/null
@@ -187,6 +203,25 @@ final class AShellShortcut: Shell, @unchecked Sendable {
     private static func status(_ file: URL) -> Int32? {
         guard let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }
         return Int32(text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// Send what `file` gained past `offset` (up to `limit` bytes in all) to `events`;
+    /// returns the new offset.
+    private static func tail(_ file: URL, from offset: Int, limit: Int, events: ShellEvents) -> Int {
+        guard offset < limit, let handle = try? FileHandle(forReadingFrom: file) else { return offset }
+        defer { try? handle.close() }
+        guard (try? handle.seek(toOffset: UInt64(offset))) != nil,
+              let data = try? handle.read(upToCount: limit - offset), !data.isEmpty else { return offset }
+        events(.output(data))
+        return offset + data.count
+    }
+
+    /// Where the script ended, if it is a folder of the workspace reached without symlinks.
+    /// The file lies in the shared workspace, so its text is checked like any other path.
+    private static func folder(_ file: URL) -> String? {
+        guard let data = try? Data(contentsOf: file), data.count <= 4096 else { return nil }
+        let path = String(decoding: data, as: UTF8.self)
+        return WorkingFolder.accepts(path, in: IOSSystemShell.workspace) ? path : nil
     }
 
     private static func read(_ file: URL, limit: Int) -> String {

@@ -530,6 +530,23 @@
         }
       }
     },
+    "interactive_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ waits for keyboard input, which this terminal cannot give. Use Open in a-Shell."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ждёт ввода с клавиатуры, а этот терминал его не передаёт. Используйте «Открыть в a-Shell»."
+          }
+        }
+      }
+    },
     "output_capped" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1004,6 +1021,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Включить автоматический режим можно после завершения запроса."
+          }
+        }
+      }
+    },
+    "waiting_ashell" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running in a-Shell. Stay there until it returns here."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выполняется в a-Shell. Оставайтесь там, пока он не вернёт вас сюда."
+          }
+        }
+      }
+    },
+    "waiting_shortcut" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opening a-Shell through Shortcuts…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открываю a-Shell через Быстрые команды…"
           }
         }
       }
