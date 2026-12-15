@@ -19,6 +19,7 @@
 #   - the ios_system, files, shell, text and awk frameworks are the verified prebuilt
 #     release of ios_system v3.0.6 with a privacy manifest added;
 #   - the curl tool's object files are checked for mutable state that is not thread-local;
+#   - the curl tool reads no default .curlrc, only a file given with -K/--config;
 #   - every framework binary is scanned for required-reason APIs, and the build fails when
 #     its manifest does not declare one it uses or the scan itself fails.
 #
@@ -485,8 +486,11 @@ build_curl() {
     verify_signature "$archive" "$CURL_URL.asc" "$CURL_KEY" "$CURL_FPR"
     src=$BUILD/src/curl
     unpack "$archive" "$src"
-    (cd "$src" && patch -p1 --quiet <"$NATIVE/patches/curl-$CURL_VERSION-tool-threadlocal.patch") ||
-        die "curl patch does not apply"
+    local patch
+    for patch in tool-threadlocal no-default-config; do
+        (cd "$src" && patch -p1 --quiet <"$NATIVE/patches/curl-$CURL_VERSION-$patch.patch") ||
+            die "curl patch does not apply: $patch"
+    done
     for sdk in $PLATFORMS; do
         sdkroot=$(sdk_path "$sdk")
         for arch in $(archs_of "$sdk"); do

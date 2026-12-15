@@ -1,0 +1,34 @@
+Duskcode: the curl tool never reads a default config file (.curlrc in CURL_HOME,
+XDG_CONFIG_HOME or HOME). In the app HOME is the workspace, which every command and the
+Files app can write, so a planted .curlrc ("insecure", "cacert", "proxy", "write-out")
+would change every later curl run. -K/--config still reads a file named on the command
+line, and -q/--disable is still accepted. Applied after curl-8.24.0-tool-threadlocal.patch.
+
+--- a/src/tool_operate.c
++++ b/src/tool_operate.c
+@@ -2525,18 +2525,13 @@
+   setlocale(LC_NUMERIC, "C");
+ #endif
+ 
+-  /* Parse .curlrc if necessary */
+-  if((argc == 1) ||
+-     (first_arg && strncmp(first_arg, "-q", 2) &&
+-      strcmp(first_arg, "--disable"))) {
+-    if(!parseconfig(NULL, CONFIG_MAX_LEVELS, &curlrc_path))
+-      found_curlrc = TRUE;
+-
+-    /* If we had no arguments then make sure a URL was specified in .curlrc */
+-    if((argc < 2) && (!global->first->url_list)) {
+-      helpf(NULL);
+-      result = CURLE_FAILED_INIT;
+-    }
++  /* Duskcode: never read a default .curlrc. It would come from the workspace, which every
++     command can write, so one command could change what all later curl runs trust (for
++     example "insecure", "cacert" or "proxy"). -K/--config still reads a file named on the
++     command line. */
++  if(argc == 1) {
++    helpf(NULL);
++    result = CURLE_FAILED_INIT;
+   }
+ 
+   unicodefree(CURL_UNCONST(first_arg));

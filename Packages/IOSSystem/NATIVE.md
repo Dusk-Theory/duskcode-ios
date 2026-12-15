@@ -83,6 +83,11 @@ effect comes from small, reviewable pieces in `scripts/native/`:
   other tables point at and every run fills with the same values. The patch also counts
   those features into a local: the shared counter grew with every run, and a second
   `curl -V` in the same process read past the feature list and crashed.
+- `patches/curl-8.24.0-no-default-config.patch` removes the curl tool's search for a default
+  `.curlrc` (in `CURL_HOME`, `XDG_CONFIG_HOME` or `HOME`). `HOME` is the workspace, which
+  every command and the Files app can write: a planted `.curlrc` with `insecure`, `cacert`,
+  `proxy` or `write-out` would change every later curl run. `-K`/`--config` still reads a
+  file named on the command line, and `-q` is still accepted.
 - `patches/libarchive-3.8.11-ios-stdio.patch` makes libarchive use `fileno(stdout)` instead of
   the literal descriptors 0 and 1.
 
