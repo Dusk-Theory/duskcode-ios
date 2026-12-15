@@ -376,7 +376,7 @@ final class ChatViewModel {
 
     private static func startsTurn(_ request: Request) -> Bool {
         switch request {
-        case .send, .sendAttached, .resend: true
+        case .send, .sendAttached, .resend, .runSchedule, .runDue, .ask: true
         default: false
         }
     }

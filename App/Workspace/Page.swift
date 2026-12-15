@@ -8,6 +8,8 @@ enum Page: String, Identifiable, CaseIterable {
     case addProject
     /// A new project with a new chat in it (the history drawer).
     case newProject
+    /// Scheduled tasks: the list and the editor.
+    case scheduled
 
     var id: String { rawValue }
 
@@ -15,7 +17,7 @@ enum Page: String, Identifiable, CaseIterable {
     /// from outside would drop that input.
     var holdsInput: Bool {
         switch self {
-        case .settings, .provider, .rename, .projects, .context, .addProject, .newProject: true
+        case .settings, .provider, .rename, .projects, .context, .addProject, .newProject, .scheduled: true
         default: false
         }
     }

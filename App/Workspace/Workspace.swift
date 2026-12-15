@@ -131,6 +131,7 @@ struct Workspace: View {
                     .accessibilityLabel(uiString("terminal", table: .common))
                 }
                 TaskBoardCard(tasks: s.tasks ?? []) { show(.tasks) }
+                AwayCard(s: s, vm: vm)
                 Composer(vm: vm, s: s, show: { show($0) })
             }
             .frame(maxWidth: Dusk.columnWidth)

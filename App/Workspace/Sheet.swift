@@ -77,6 +77,7 @@ struct Sheet: View {
         case .addProject, .newProject: uiString("add_project", table: .projects)
         case .changes: uiString("changes", table: .activity)
         case .artifacts: uiString("artifacts", table: .artifacts)
+        case .scheduled: uiString("scheduled", table: .scheduled)
         case .tasks: uiString("tasks", table: .activity)
         case .navigator: uiString("navigator", table: .chat)
         case .model, .effort: uiString("model_effort", table: .settings)
@@ -130,6 +131,8 @@ struct Sheet: View {
             ChangeHistory(s: s)
         case .artifacts:
             ArtifactsPage(s: s, vm: vm)
+        case .scheduled:
+            ScheduledPage(s: s, vm: vm) { show(nil) }
         case .tasks:
             TasksPage(tasks: s.tasks ?? [])
         case .settings, .provider:

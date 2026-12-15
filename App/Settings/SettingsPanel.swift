@@ -132,6 +132,7 @@ struct SettingsPanel: View {
             case .tools: ToolsPage(s: s, draft: draft)
             case .connectors: ConnectorsPage(s: s, vm: vm, draft: draft)
             case .chat: ChatPage(s: s, vm: vm, draft: draft)
+            case .scheduled: Section { ScheduledPage(s: s, vm: vm) }
             case .approvals: ApprovalsPage(s: s, vm: vm, draft: draft)
             case .limits: LimitsPage(s: s, draft: draft)
             case .secrets: SecretsPage(s: s, vm: vm)

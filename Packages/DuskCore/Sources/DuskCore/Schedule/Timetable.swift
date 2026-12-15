@@ -116,13 +116,18 @@ public enum Timetable {
 
     /// The reminders to plan: the nearest occurrences after `now` of every enabled schedule,
     /// soonest first, at most `limit`. A schedule on days gives several; an interval only its
-    /// next run, since it counts from the run that has not happened yet.
+    /// next run, since it counts from the run that has not happened yet. A schedule on days
+    /// that is due and has not run yet (its reminder came already) goes on from its next day.
     public static func reminders(_ schedules: [Schedule], after now: Date, calendar: Calendar,
                                  limit: Int = reminderLimit) -> [Reminder] {
         var found: [Reminder] = []
         for schedule in schedules where schedule.enabled {
-            guard let first = schedule.next.map(Date.init(milliseconds:)), first > now else { continue }
-            var moment = first
+            guard var moment = schedule.next.map(Date.init(milliseconds:)) else { continue }
+            if moment <= now {
+                guard schedule.repeats.daysAndTime != nil,
+                      let following = next(schedule.repeats, after: now, calendar: calendar) else { continue }
+                moment = following
+            }
             var occurrences = 0
             while occurrences < limit {
                 found.append(Reminder(schedule: schedule.id, title: schedule.title, at: moment))

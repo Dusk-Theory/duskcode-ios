@@ -16,7 +16,7 @@ public enum SettingsGroup: String, CaseIterable, Sendable {
 
 /// A page of the settings, in list order.
 public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
-    case models, tools, connectors, chat
+    case models, tools, connectors, chat, scheduled
     case approvals, limits, secrets
     case appearance, language, notifications, usage, logs, setup
 
@@ -24,7 +24,7 @@ public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
 
     public var group: SettingsGroup {
         switch self {
-        case .models, .tools, .connectors, .chat: .agent
+        case .models, .tools, .connectors, .chat, .scheduled: .agent
         case .approvals, .limits, .secrets: .safety
         case .appearance, .language, .notifications, .usage, .logs, .setup: .app
         }
@@ -52,6 +52,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
     case terminalTool, environment, shortcut
     case searchBackend, webConnectors
     case systemPrompt, modes, snippets, instructions
+    case scheduledTasks
     case accessMode, steps
     case outputLimit, serverTimeout, commandTimeout, window
     case keys
@@ -70,6 +71,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .terminalTool, .environment, .shortcut: .tools
         case .searchBackend, .webConnectors: .connectors
         case .systemPrompt, .modes, .snippets, .instructions: .chat
+        case .scheduledTasks: .scheduled
         case .accessMode, .steps: .approvals
         case .outputLimit, .serverTimeout, .commandTimeout, .window: .limits
         case .keys: .secrets
@@ -98,6 +100,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .modes: "modes plan"
         case .snippets: "snippets prompts mentions @"
         case .instructions: "agents.md claude.md project instructions"
+        case .scheduledTasks: "scheduled schedule tasks timer reminders repeat daily shortcuts siri"
         case .accessMode: "access permissions approve full manual auto bypass"
         case .steps: "steps checkpoint budget commands"
         case .outputLimit: "output tokens limit"

@@ -35,6 +35,12 @@ final class AgentRuns {
     private(set) var result: String?
     /// Show the chat of the run; set by the owner (`ChatViewModel.openRun`).
     @ObservationIgnored var onOpen: (() -> Void)?
+    /// A scheduled task's reminder was tapped (`run` false) or its Run action chosen.
+    /// One that arrives before the owner is set waits for it.
+    @ObservationIgnored var onSchedule: ((_ id: String, _ run: Bool) -> Void)? {
+        didSet { if let waiting = scheduled { scheduled = nil; reminded(waiting.id, run: waiting.run) } }
+    }
+    @ObservationIgnored private var scheduled: (id: String, run: Bool)?
     @ObservationIgnored private var cancel: (() -> Void)?
     @ObservationIgnored private var warn: ((String) -> Void)?
     @ObservationIgnored private var background = UIBackgroundTaskIdentifier.invalid
@@ -125,6 +131,12 @@ final class AgentRuns {
 
     /// A notification was tapped.
     func open() { onOpen?() }
+
+    /// A scheduled task's reminder was answered.
+    func reminded(_ id: String, run: Bool) {
+        guard let onSchedule else { return scheduled = (id, run) }
+        onSchedule(id, run)
+    }
 
     // MARK: Background time
 
@@ -237,7 +249,7 @@ final class AgentRuns {
     private func registerCategory() {
         let stop = UNNotificationAction(identifier: Self.stopAction, title: uiString("stop", table: .common), options: [.destructive])
         let category = UNNotificationCategory(identifier: Self.category, actions: [stop], intentIdentifiers: [])
-        UNUserNotificationCenter.current().setNotificationCategories([category])
+        UNUserNotificationCenter.current().setNotificationCategories([category, ScheduleReminders.notificationCategory()])
     }
 
     /// How a run ended (or why it stopped), only when the app is not on screen.
@@ -273,17 +285,24 @@ final class NotificationRelay: NSObject, UNUserNotificationCenterDelegate, @unch
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        // On screen the chat itself shows the state.
-        completionHandler([])
+        // On screen the chat itself shows the state; a scheduled task's reminder still
+        // shows, as its Run action is the way to start it.
+        let reminder = notification.request.content.userInfo[ScheduleReminders.scheduleKey] is String
+        completionHandler(reminder ? [.banner, .list, .sound] : [])
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let action = response.actionIdentifier
         let run = response.notification.request.content.userInfo["run"] as? String
+        let schedule = response.notification.request.content.userInfo[ScheduleReminders.scheduleKey] as? String
         let complete = UncheckedHandler(completionHandler)
         Task { @MainActor in
-            if action == AgentRuns.stopAction {
+            if let schedule {
+                if action == ScheduleReminders.runAction || action == UNNotificationDefaultActionIdentifier {
+                    self.runs?.reminded(schedule, run: action == ScheduleReminders.runAction)
+                }
+            } else if action == AgentRuns.stopAction {
                 self.runs?.stop(id: run)
             } else if action == UNNotificationDefaultActionIdentifier {
                 self.runs?.open()

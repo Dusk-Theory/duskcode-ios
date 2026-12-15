@@ -3,10 +3,17 @@ import SwiftUI
 
 @main
 struct DuskCodeApp: App {
-    @State private var chat = ChatViewModel()
+    @State private var chat: ChatViewModel
     @State private var setup = SetupGuide.shared
     @State private var watch = CrashWatch.shared
     @Environment(\.scenePhase) private var phase
+
+    init() {
+        let chat = ChatViewModel()
+        _chat = State(initialValue: chat)
+        // Before launch ends: reminder answers, Shortcuts and the background refresh.
+        ScheduleTriggers.install(chat)
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -21,6 +28,7 @@ struct DuskCodeApp: App {
                     if phase != .inactive { watch.phase(active: phase == .active) }
                 }
                 .overlay(alignment: .top) { IntegrityBanner() }
+                .modifier(ScheduleLifecycle(vm: chat))
                 .onChange(of: chat.state == nil, initial: true) { setup.consider(chat.state) }
                 .fullScreenCover(isPresented: $setup.presented) {
                     SetupFlow(vm: chat) { setup.finish() }

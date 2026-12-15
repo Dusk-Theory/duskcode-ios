@@ -61,6 +61,8 @@ struct ChatList: View {
             Dusk.line.frame(height: 1)
             SheetOption(icon: "copy_simple", title: uiString("artifacts", table: .artifacts)) { open(.artifacts) }
                 .duskHover()
+            SheetOption(icon: "clock", title: uiString("scheduled", table: .scheduled)) { open(.scheduled) }
+                .duskHover()
             SheetOption(icon: "terminal_window", title: uiString("terminal", table: .common)) { open(.terminal) }
                 .duskHover()
             SheetOption(icon: "gear_six", title: uiString("settings", table: .common)) { open(.settings) }

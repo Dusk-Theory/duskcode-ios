@@ -18,6 +18,7 @@ extension SettingsPage {
         case .tools: uiString("page_tools", table: .settings)
         case .connectors: uiString("page_connectors", table: .connectors)
         case .chat: uiString("page_chat", table: .settings)
+        case .scheduled: uiString("scheduled", table: .scheduled)
         case .approvals: uiString("page_approvals", table: .settings)
         case .limits: uiString("limits", table: .settings)
         case .secrets: uiString("page_secrets", table: .settings)
@@ -36,6 +37,7 @@ extension SettingsPage {
         case .tools: "terminal_window"
         case .connectors: "cloud"
         case .chat: "pencil"
+        case .scheduled: "clock"
         case .approvals: "check"
         case .limits: "gauge"
         case .secrets: "copy_simple"
@@ -65,6 +67,7 @@ extension SettingRow {
         case .modes: uiString("modes", table: .settings)
         case .snippets: uiString("snippets", table: .settings)
         case .instructions: uiString("instructions_files", table: .settings)
+        case .scheduledTasks: uiString("scheduled_tasks", table: .scheduled)
         case .accessMode: uiString("default_access", table: .settings)
         case .steps: uiString("command_budget", table: .settings)
         case .outputLimit: uiString("output_limit", table: .settings)

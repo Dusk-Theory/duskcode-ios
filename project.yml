@@ -77,9 +77,11 @@ targets:
         # needs no library access; the key covers the system's fallback picker.
         NSCameraUsageDescription: Duskcode uses the camera only when you take a photo to attach to a message.
         NSPhotoLibraryUsageDescription: Duskcode reads only the photos you pick to attach to a message.
-        # A turn keeps running after the app leaves the screen (Background/AgentRuns).
-        UIBackgroundModes: [processing]
-        BGTaskSchedulerPermittedIdentifiers: [dev.duskcode.ios.agent]
+        # A turn keeps running after the app leaves the screen (Background/AgentRuns); a
+        # background refresh only plans the reminders of scheduled tasks again
+        # (Scheduled/ScheduleTriggers), it never runs one.
+        UIBackgroundModes: [processing, fetch]
+        BGTaskSchedulerPermittedIdentifiers: [dev.duskcode.ios.agent, dev.duskcode.ios.reminders]
         UILaunchScreen:
           UIColorName: LaunchBackground
         UIApplicationSceneManifest:

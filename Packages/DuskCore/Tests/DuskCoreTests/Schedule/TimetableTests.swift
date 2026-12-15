@@ -115,6 +115,12 @@ private func clock(_ hour: Int, _ minute: Int = 0) -> Clock { Clock(hour: hour, 
         Schedule(id: "s\($0)", project: 1, prompt: "x", repeats: .daily(at: clock(9)), next: at(utc, 2026, 11, 13, 9).milliseconds)
     }
     #expect(Timetable.reminders(many, after: now, calendar: utc).count == Timetable.reminderLimit)
+    // Due and not run: a daily task goes on from tomorrow, a single run and an interval wait.
+    let later = at(utc, 2026, 11, 13, 10)
+    let once = Schedule(id: "once", project: 1, prompt: "x", repeats: .once(at: now.milliseconds), next: now.milliseconds)
+    let due = Timetable.reminders([daily, hourly, once], after: later, calendar: utc, limit: 5)
+    #expect(due.map(\.schedule) == ["daily", "daily", "daily", "daily", "daily"])
+    #expect(due.first?.at == at(utc, 2026, 11, 14, 9))
 }
 
 @Test func draftsThatCannotRunOrRunTooOftenAreRefused() {
