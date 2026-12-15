@@ -205,6 +205,20 @@
 		<string>1@ABCFGHLOPRSTUWabcdefghiklmnopqrstuvwx</string>
 		<string>file</string>
 	</array>
+	<key>lua</key>
+	<array>
+		<string>lua.framework/lua</string>
+		<string>lua_main</string>
+		<string>e:il:vEW</string>
+		<string>file</string>
+	</array>
+	<key>luac</key>
+	<array>
+		<string>luac.framework/luac</string>
+		<string>luac_main</string>
+		<string>lpsvo:</string>
+		<string>file</string>
+	</array>
 	<key>md5</key>
 	<array>
 		<string>text.framework/text</string>

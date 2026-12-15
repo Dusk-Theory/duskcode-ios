@@ -5,7 +5,7 @@
 #   scripts/build-native.sh --force   build again even when it is up to date
 #   scripts/build-native.sh --only openssh,curl
 #                                     rebuild only these components (prebuilt, openssl,
-#                                     libssh2, curl, tar, openssh) and replace their
+#                                     libssh2, curl, tar, openssh, lua) and replace their
 #                                     frameworks; needs a full build in the same work
 #                                     directory first, and the next plain run builds all
 #
@@ -23,9 +23,11 @@
 #     curl_ios and tar frameworks that ios_system loads by name (commandDictionary.plist);
 #   - the ios_system, files, shell, text and awk frameworks are the verified prebuilt
 #     release of ios_system v3.0.6 with a privacy manifest added;
-#   - the OpenSSH clients (ssh, scp, sftp, ssh-keygen) become one framework each, entered
-#     through scripts/native/ios_program.c: every run starts from fresh data, and nothing
-#     can start a local program (scripts/native/ios_program.h);
+#   - the OpenSSH clients (ssh, scp, sftp, ssh-keygen) and luac become one framework
+#     each, entered through scripts/native/ios_program.c: every run starts from
+#     fresh data, and nothing can start a local program (scripts/native/ios_program.h);
+#   - the Lua interpreter becomes the lua framework (scripts/native/lua): no shell, no
+#     popen, no dynamic C modules;
 #   - the curl tool's object files are checked for mutable state that is not thread-local;
 #   - the curl tool reads no default .curlrc, only a file given with -K/--config;
 #   - every framework binary is scanned for required-reason APIs, and the build fails when
@@ -74,6 +76,12 @@ OPENSSH_SHA256=9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b
 OPENSSH_KEY=openssh-damien-miller.asc
 OPENSSH_FPR=7168B983815A5EEF59A4ADFD2A3F414E736060BA
 
+# Lua does not sign its releases; lua.org publishes the SHA-256 of each archive, and the
+# sources in this one are identical to the v5.4.9 tag of github.com/lua/lua.
+LUA_VERSION=5.4.9
+LUA_URL=https://www.lua.org/ftp/lua-$LUA_VERSION.tar.gz
+LUA_SHA256=2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6
+
 # Prebuilt ios_system v3.0.6 frameworks, repackaged with a privacy manifest. The hashes are
 # the SwiftPM checksums of the release assets.
 IOS_SYSTEM_RELEASE=https://github.com/holzschu/ios_system/releases/download/v3.0.6
@@ -101,11 +109,12 @@ privacy_reasons() {
         curl_ios) echo "FileTimestamp:C617.1" ;;
         tar) echo "FileTimestamp:C617.1" ;;
         ssh | scp | sftp | ssh_keygen) echo "FileTimestamp:C617.1" ;;
+        lua | luac) echo "" ;;
         *) die "no privacy reasons for $1" ;;
     esac
 }
 
-FRAMEWORKS="ios_system files shell text awk openssl libssh2 curl_ios tar ssh scp sftp ssh_keygen"
+FRAMEWORKS="ios_system files shell text awk openssl libssh2 curl_ios tar ssh scp sftp ssh_keygen lua luac"
 PLATFORMS="iphoneos iphonesimulator"
 
 # --- Setup -----------------------------------------------------------------------------------
@@ -129,7 +138,7 @@ case $WORK/ in
     "$ROOT"/*) die "DUSK_NATIVE_WORK must be outside the repository" ;;
 esac
 
-COMPONENTS="prebuilt openssl libssh2 curl tar openssh"
+COMPONENTS="prebuilt openssl libssh2 curl tar openssh lua"
 
 # The frameworks a component builds.
 component_frameworks() {
@@ -140,6 +149,7 @@ component_frameworks() {
         curl) echo curl_ios ;;
         tar) echo tar ;;
         openssh) echo ssh scp sftp ssh_keygen ;;
+        lua) echo lua luac ;;
         *) die "unknown component: $1 (one of: $COMPONENTS)" ;;
     esac
 }
@@ -748,6 +758,59 @@ build_openssh() {
     done
 }
 
+# lua and luac. The interpreter can run several times at once and keeps no state between
+# runs outside its lua_State, so it is entered directly (scripts/native/lua/lua_ios.h);
+# luac keeps its options in static variables and is entered through ios_program.c.
+build_lua() {
+    local archive src sdk arch obj file core
+    archive=$(fetch "$LUA_URL" "$LUA_SHA256")
+    src=$BUILD/src/lua
+    unpack "$archive" "$src"
+    core="lapi lcode lctype ldebug ldo ldump lfunc lgc llex lmem lobject lopcodes lparser lstate
+        lstring ltable ltm lundump lvm lzio lauxlib lbaselib lcorolib ldblib liolib lmathlib
+        loadlib loslib lstrlib ltablib lutf8lib linit"
+    for sdk in $PLATFORMS; do
+        for arch in $(archs_of "$sdk"); do
+            log "Lua $LUA_VERSION ($sdk $arch)"
+            obj=$BUILD/lua-$sdk-$arch
+            mkdir -p "$obj"
+            : >"$obj.core"
+            for file in $core; do
+                local close=()
+                [ "$file" = loslib ] && close=(-DDUSK_LUA_CLOSE)
+                cc "$sdk" "$arch" -c -O2 -fvisibility=hidden "-ffile-prefix-map=$WORK=." \
+                    -DLUA_USE_POSIX ${close[@]+"${close[@]}"} -include "$NATIVE/lua/lua_ios.h" \
+                    -o "$obj/$file.o" "$src/src/$file.c" 2>>"$obj.log" || die "compile failed: $file.c, see $obj.log"
+                echo "$obj/$file.o" >>"$obj.core"
+            done
+            cc "$sdk" "$arch" -c -O2 -fvisibility=hidden "-ffile-prefix-map=$WORK=." \
+                -DLUA_USE_POSIX -DDUSK_LUA_MAIN -DDUSK_LUA_CLOSE -Dmain=dusk_lua_main \
+                -include "$NATIVE/lua/lua_ios.h" \
+                -o "$obj/lua.o" "$src/src/lua.c" 2>>"$obj.log" || die "compile failed: lua.c, see $obj.log"
+            cc "$sdk" "$arch" -c -O2 -fvisibility=hidden "-ffile-prefix-map=$WORK=." \
+                -I"$src/src" -o "$obj/lua_ios.o" "$NATIVE/lua/lua_ios.c" 2>>"$obj.log" ||
+                die "compile failed: lua_ios.c, see $obj.log"
+            cc "$sdk" "$arch" -c -O2 -fvisibility=hidden "-ffile-prefix-map=$WORK=." \
+                -DLUA_USE_POSIX -Dmain=dusk_program_main -include "$NATIVE/ios_program.h" \
+                -o "$obj/luac.o" "$src/src/luac.c" 2>>"$obj.log" || die "compile failed: luac.c, see $obj.log"
+            cc "$sdk" "$arch" -c -O2 -fvisibility=hidden "-ffile-prefix-map=$WORK=." \
+                -DDUSK_ENTRY=luac_main -o "$obj/ios_program-luac.o" "$NATIVE/ios_program.c" ||
+                die "compile failed: ios_program.c"
+        done
+        link_dylib "$sdk" lua "$BUILD/lua-$sdk.dylib" \
+            -compatibility_version 5.4.0 -current_version "$LUA_VERSION" -Wl,-dead_strip \
+            "@objs:$BUILD/lua-$sdk-@ARCH@.core" "$BUILD/lua-$sdk-@ARCH@/lua.o" "$BUILD/lua-$sdk-@ARCH@/lua_ios.o" \
+            -framework ios_system -Wl,-exported_symbol,_lua_main
+        make_framework "$sdk" lua "$LUA_VERSION" "$BUILD/lua-$sdk.dylib"
+        link_dylib "$sdk" luac "$BUILD/luac-$sdk.dylib" \
+            -compatibility_version 5.4.0 -current_version "$LUA_VERSION" -Wl,-dead_strip \
+            "@objs:$BUILD/lua-$sdk-@ARCH@.core" "$BUILD/lua-$sdk-@ARCH@/luac.o" \
+            "$BUILD/lua-$sdk-@ARCH@/ios_program-luac.o" \
+            -framework ios_system -Wl,-exported_symbol,_luac_main
+        make_framework "$sdk" luac "$LUA_VERSION" "$BUILD/luac-$sdk.dylib"
+    done
+}
+
 # --- Checks ----------------------------------------------------------------------------------
 
 # Required-reason API categories a binary uses, from Apple's list ("Describing use of
@@ -860,6 +923,13 @@ check_component() {
                     otool -L '$dir/scp.framework/scp' | grep -q '@rpath/ssh.framework/ssh' &&
                     otool -L '$dir/sftp.framework/sftp' | grep -q '@rpath/ssh.framework/ssh'"
                 ;;
+            lua)
+                expect "Lua $LUA_VERSION ($sdk)" grep -aq "Lua $LUA_VERSION" "$dir/lua.framework/lua"
+                expect "lua exports lua_main only ($sdk)" exports "$dir/lua.framework/lua" lua_main
+                expect "luac exports luac_main only ($sdk)" exports "$dir/luac.framework/luac" luac_main
+                expect "lua loads no C modules ($sdk)" sh -c "! nm -u '$dir/lua.framework/lua' | grep -q '_dlopen\$'"
+                check_program "$dir/luac.framework/luac"
+                ;;
         esac
     done
     for name in $(component_frameworks "$1"); do
@@ -913,6 +983,7 @@ selected libssh2 && build_libssh2
 selected curl && build_curl
 selected tar && build_tar
 selected openssh && build_openssh
+selected lua && build_lua
 
 BUILT=""
 for component in $COMPONENTS; do

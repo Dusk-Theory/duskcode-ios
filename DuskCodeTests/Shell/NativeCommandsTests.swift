@@ -69,6 +69,65 @@ struct NativeCommandsTests {
         }
     }
 
+    // MARK: Lua
+
+    @Test func luaRunsAgainAndAgain() async throws {
+        try await withFolder { folder in
+            for _ in 0..<2 {
+                let output = try await run("lua -e 'print(1+1)'", in: folder)
+                #expect(output.code == 0)
+                #expect(output.stdout == "2\n")
+            }
+            let exit = try await run("lua -e 'os.exit(3)'", in: folder)
+            #expect(exit.code == 3)
+        }
+    }
+
+    @Test func luacCompilesForLua() async throws {
+        try await withFolder { folder in
+            try "print(('ok'):rep(2, ' '), ...)\n".write(
+                to: folder.appending(path: "hello.lua"), atomically: true, encoding: .utf8)
+            for _ in 0..<2 {
+                let compile = try await run("luac -s -o hello.luac hello.lua", in: folder)
+                #expect(compile.code == 0, "\(compile.text)")
+                let output = try await run("lua hello.luac there", in: folder)
+                #expect(output.stdout == "ok ok\tthere\n")
+            }
+        }
+    }
+
+    @Test func luaNeverStartsAProgram() async throws {
+        try await withFolder { folder in
+            let script = """
+                print(os.execute())
+                print(pcall(io.popen, "true"))
+                print(package.loadlib("x", "y"))
+                """
+            try script.write(to: folder.appending(path: "run.lua"), atomically: true, encoding: .utf8)
+            let output = try await run("lua run.lua", in: folder)
+            #expect(output.code == 0, "\(output.text)")
+            let lines = output.stdout.split(separator: "\n")
+            #expect(lines.count == 3)
+            #expect(lines.first == "false")
+            #expect(lines.dropFirst().first?.hasPrefix("false\t") == true)
+            #expect(output.stdout.contains("'popen' not supported"))
+            #expect(output.stdout.contains("dynamic libraries not enabled"))
+        }
+    }
+
+    // IOSSystemShell calls ios_kill() on a timer thread, where ios_system's session (a
+    // thread-local) is not the command's: ios_kill() finds no command and nothing stops.
+    @Test(.disabled("IOSSystemShell's timeout does not reach ios_system's session"))
+    func luaStopsAtTheTimeout() async throws {
+        try await withFolder { folder in
+            let looping = try await shell.run(
+                ShellRequest(command: "lua -e 'while true do end'", cwd: folder, timeout: 1))
+            #expect(looping.code != 0)
+            let next = try await run("lua -e 'print(2)'", in: folder)
+            #expect(next.stdout == "2\n")
+        }
+    }
+
     // MARK: Helpers
 
     private func run(_ command: String, in folder: URL) async throws -> ShellOutput {
