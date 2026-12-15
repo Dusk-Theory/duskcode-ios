@@ -72,7 +72,7 @@ final class ChatViewModel {
         guard let chat = state?.active else { return }
         drafts[chat] = text
         recount?.cancel()
-        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if text.isBlank {
             estimate = nil
             return
         }

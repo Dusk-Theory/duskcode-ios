@@ -191,11 +191,6 @@ private struct RenamePage: View {
     }
 }
 
-extension String {
-    /// Empty or only whitespace.
-    var isBlank: Bool { trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-}
-
 /// 128000 as "128 000", in every language.
 private func pretty(_ number: Int) -> String {
     let digits = String(abs(number))

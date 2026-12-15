@@ -249,7 +249,7 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
     /// as `char::is_control` (general category Cc).
     static func validProject(_ project: Project) -> Bool {
         let path = project.path
-        return !project.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return !project.name.isBlank
             && project.name.utf8.count <= 320
             && project.note.utf8.count <= 64000
             && path.utf8.count <= 512

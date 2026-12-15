@@ -110,7 +110,7 @@ extension Settings {
                   url.query == nil, url.fragment == nil else {
                 throw DuskError.invalidURL
             }
-            guard !remote || !remoteModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            guard !remote || !remoteModel.isBlank else {
                 throw DuskError.modelRequired
             }
         }

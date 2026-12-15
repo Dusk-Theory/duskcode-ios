@@ -9,7 +9,7 @@ func quotePath(_ path: String) -> String {
 
 /// A relative path of plain components: no empty, "." or ".." parts, no control characters.
 func validPath(_ path: String) -> Bool {
-    !path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && path.count <= 300
+    !path.isBlank && path.count <= 300
         && !path.unicodeScalars.contains { $0.properties.generalCategory == .control }
         && !path.split(separator: "/", omittingEmptySubsequences: false).contains { $0.isEmpty || $0 == "." || $0 == ".." }
 }

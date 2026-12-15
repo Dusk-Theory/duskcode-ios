@@ -43,7 +43,7 @@ final class Terminal: Sendable {
             let start = DispatchTime.now()
             let result: ShellResult
             do {
-                guard !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, command.count <= 8192 else {
+                guard !command.isBlank, command.count <= 8192 else {
                     throw ShellFailure(message: uiString("command_size", table: .terminal))
                 }
                 result = try await self.shell(command, termux: termux, timeout: timeout, root: root)

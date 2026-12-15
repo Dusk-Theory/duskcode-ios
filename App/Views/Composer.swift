@@ -15,7 +15,7 @@ struct Composer: View {
 
     var body: some View {
         let busy = s.generating != nil
-        let enabled = busy || !vm.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let enabled = busy || !vm.draft.isBlank
         let shape = RoundedRectangle(cornerRadius: 22)
         ZStack(alignment: .bottomTrailing) {
             VStack(spacing: 0) {

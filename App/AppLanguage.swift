@@ -88,7 +88,7 @@ extension Snapshot {
     /// Title of the active chat, or "New chat".
     var title: String {
         let title = chats.first { $0.id == active }?.title ?? ""
-        return title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? uiString("new_chat", table: .chat) : title
+        return title.isBlank ? uiString("new_chat", table: .chat) : title
     }
 
     /// The connected model, or "Connect".

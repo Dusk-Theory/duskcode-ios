@@ -387,7 +387,7 @@ private struct ChatList: View {
                             .padding(12)
                     }
                     ForEach(chats) { chat in
-                        SheetOption(title: chat.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        SheetOption(title: chat.title.isBlank
                                         ? uiString("new_chat", table: .chat) : chat.title,
                                     selected: chat.id == s.active,
                                     hint: s.generating == chat.id ? uiString("generating", table: .chat) : s.project(for: chat.id)?.name) {

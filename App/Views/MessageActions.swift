@@ -22,7 +22,7 @@ struct MessageActions: View {
             if user {
                 ActionButton("pencil", label: uiString("reuse", table: .chat), tint: Dusk.muted) {
                     vm.edit([vm.draft, message.content]
-                        .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                        .filter { !$0.isBlank }
                         .joined(separator: "\n"))
                 }
             } else {

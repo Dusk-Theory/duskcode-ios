@@ -15,9 +15,9 @@ public struct DefaultContextPlanner: ContextPlanner {
     /// its answer, so an assistant message is never left orphaned.
     public func plan(settings: Settings, remote: Bool, history: [Message], project: Project?,
                      policy: Policy, draft: Int) -> ContextPlan {
-        let projectNote = project.flatMap { $0.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        let projectNote = project.flatMap { $0.note.isBlank ? nil : $0 }
             .map { "\n\nProject instructions:\n\($0.note)" } ?? ""
-        let note = policy.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let note = policy.note.isBlank
             ? "" : "\n\nChat notes:\n\(policy.note)"
         var usage = Usage(
             system: tokens.count(settings.prompt),
