@@ -18,6 +18,7 @@ struct ChangesPanel: View {
 
 private struct FilePatch: View {
     let file: FileDiff
+    @Environment(\.zoom) private var zoom
     @State private var expanded = false
     @State private var full = false
 
@@ -30,16 +31,16 @@ private struct FilePatch: View {
                 Glyph(expanded ? "caret_down" : "caret_right", size: 14, color: Dusk.secondary)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(file.path)
-                        .font(Dusk.mono(13))
+                        .font(Dusk.mono(13 * zoom))
                         .foregroundStyle(Dusk.ink)
                         .lineLimit(expanded ? 6 : 1)
                         .truncationMode(.middle)
                         .multilineTextAlignment(.leading)
-                    Text(uiString(kind, table: .activity)).font(Dusk.text(12)).foregroundStyle(Dusk.muted)
+                    Text(uiString(kind, table: .activity)).font(Dusk.text(12 * zoom)).foregroundStyle(Dusk.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text("+\(file.added)").font(Dusk.text(13)).foregroundStyle(Dusk.mint)
-                Text("−\(file.removed)").font(Dusk.text(13)).foregroundStyle(Dusk.red)
+                Text("+\(file.added)").font(Dusk.text(13 * zoom)).foregroundStyle(Dusk.mint)
+                Text("−\(file.removed)").font(Dusk.text(13 * zoom)).foregroundStyle(Dusk.red)
             }
             .padding(.vertical, 10)
             .contentShape(Rectangle())
@@ -60,7 +61,7 @@ private struct FilePatch: View {
                             ForEach(Array((full ? lines : Array(lines.prefix(14))).enumerated()), id: \.offset) { _, line in
                                 let color = Self.color(line)
                                 Text(line.isEmpty ? " " : line)
-                                    .font(Dusk.mono(13))
+                                    .font(Dusk.mono(13 * zoom))
                                     .foregroundStyle(color)
                                     .lineSpacing(3)
                                     .fixedSize()
