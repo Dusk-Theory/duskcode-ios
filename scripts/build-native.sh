@@ -5,13 +5,14 @@
 #   scripts/build-native.sh --force   build again even when it is up to date
 #   scripts/build-native.sh --only openssh,curl
 #                                     rebuild only these components (prebuilt, openssl,
-#                                     libssh2, curl, tar, openssh, lua) and replace their
+#                                     libssh2, curl, tar, openssh, lua, vim) and replace their
 #                                     frameworks; needs a full build in the same work
 #                                     directory first, and the next plain run builds all
 #
 # Output: Packages/IOSSystem/Frameworks/*.xcframework (git-ignored), each with an iOS device
 # slice (arm64) and a simulator slice (arm64, x86_64), and a PrivacyInfo.xcprivacy in every
-# framework. Packages/IOSSystem/NATIVE.md lists the components, their sources and their
+# framework; Packages/IOSSystem/Frameworks/share, the vim runtime and the terminfo database
+# that the app bundles. Packages/IOSSystem/NATIVE.md lists the components, their sources and their
 # known vulnerabilities.
 #
 # What happens:
@@ -23,11 +24,13 @@
 #     curl_ios and tar frameworks that ios_system loads by name (commandDictionary.plist);
 #   - the ios_system, files, shell, text and awk frameworks are the verified prebuilt
 #     release of ios_system v3.0.6 with a privacy manifest added;
-#   - the OpenSSH clients (ssh, scp, sftp, ssh-keygen) and luac become one framework
-#     each, entered through scripts/native/ios_program.c: every run starts from
+#   - the OpenSSH clients (ssh, scp, sftp, ssh-keygen), luac, vim and xxd become one
+#     framework each, entered through scripts/native/ios_program.c: every run starts from
 #     fresh data, and nothing can start a local program (scripts/native/ios_program.h);
 #   - the Lua interpreter becomes the lua framework (scripts/native/lua): no shell, no
 #     popen, no dynamic C modules;
+#   - vim reaches its terminal through the command's streams (scripts/native/vim) and comes
+#     with a trimmed runtime and the terminfo entries of common terminals;
 #   - the curl tool's object files are checked for mutable state that is not thread-local;
 #   - the curl tool reads no default .curlrc, only a file given with -K/--config;
 #   - every framework binary is scanned for required-reason APIs, and the build fails when
@@ -82,6 +85,22 @@ LUA_VERSION=5.4.9
 LUA_URL=https://www.lua.org/ftp/lua-$LUA_VERSION.tar.gz
 LUA_SHA256=2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6
 
+# vim and xxd from the signed upstream tag (GitHub reports the signature of tag object
+# 08e0c193d1c9 as verified); GitHub's archive of the tag is pinned by hash. The tag's commit
+# time is the build date that vim reports, so the build is reproducible.
+VIM_VERSION=9.2.1523
+VIM_URL=https://github.com/vim/vim/archive/refs/tags/v$VIM_VERSION.tar.gz
+VIM_SHA256=2a207975b99147ef7f0d40bf149cea582d10359b8caf9551dde3889760e048cf
+VIM_SOURCE_DATE_EPOCH=1797283871 # 2026-12-14T21:31:11Z, commit 70af076f9522
+
+# The terminal descriptions that vim reads (TERMINFO), compiled from ncurses' terminfo.src.
+NCURSES_VERSION=6.6
+NCURSES_URL=https://ftp.gnu.org/gnu/ncurses/ncurses-$NCURSES_VERSION.tar.gz
+NCURSES_SHA256=355b4cbbed880b0381a04c46617b7656e362585d52e9cf84a67e2009b749ff11
+NCURSES_KEY=ncurses-thomas-dickey.asc
+NCURSES_FPR=19882D92DDA4C400C22C0D56CC2AF4472167BE03
+TERMINALS="xterm-256color xterm xterm-color screen-256color screen tmux-256color tmux vt100 vt220 ansi linux dumb"
+
 # Prebuilt ios_system v3.0.6 frameworks, repackaged with a privacy manifest. The hashes are
 # the SwiftPM checksums of the release assets.
 IOS_SYSTEM_RELEASE=https://github.com/holzschu/ios_system/releases/download/v3.0.6
@@ -110,11 +129,13 @@ privacy_reasons() {
         tar) echo "FileTimestamp:C617.1" ;;
         ssh | scp | sftp | ssh_keygen) echo "FileTimestamp:C617.1" ;;
         lua | luac) echo "" ;;
+        vim) echo "FileTimestamp:C617.1" ;;
+        xxd) echo "" ;;
         *) die "no privacy reasons for $1" ;;
     esac
 }
 
-FRAMEWORKS="ios_system files shell text awk openssl libssh2 curl_ios tar ssh scp sftp ssh_keygen lua luac"
+FRAMEWORKS="ios_system files shell text awk openssl libssh2 curl_ios tar ssh scp sftp ssh_keygen lua luac vim xxd"
 PLATFORMS="iphoneos iphonesimulator"
 
 # --- Setup -----------------------------------------------------------------------------------
@@ -138,7 +159,7 @@ case $WORK/ in
     "$ROOT"/*) die "DUSK_NATIVE_WORK must be outside the repository" ;;
 esac
 
-COMPONENTS="prebuilt openssl libssh2 curl tar openssh lua"
+COMPONENTS="prebuilt openssl libssh2 curl tar openssh lua vim"
 
 # The frameworks a component builds.
 component_frameworks() {
@@ -150,6 +171,7 @@ component_frameworks() {
         tar) echo tar ;;
         openssh) echo ssh scp sftp ssh_keygen ;;
         lua) echo lua luac ;;
+        vim) echo vim xxd ;;
         *) die "unknown component: $1 (one of: $COMPONENTS)" ;;
     esac
 }
@@ -172,7 +194,7 @@ for component in $ONLY; do
     component_frameworks "$component" >/dev/null
 done
 
-for tool in xcrun xcodebuild cmake perl gpg shasum curl make lipo plutil; do
+for tool in xcrun xcodebuild cmake perl gpg shasum curl make lipo plutil tic; do
     command -v "$tool" >/dev/null || die "$tool not found"
 done
 
@@ -200,6 +222,7 @@ up_to_date() {
     for name in $FRAMEWORKS; do
         [ -d "$OUT/$name.xcframework" ] || return 1
     done
+    [ -d "$OUT/share/vim" ] && [ -d "$OUT/share/terminfo" ]
 }
 
 STAMP=$(inputs_hash) || die "cannot read the toolchain versions"
@@ -811,6 +834,116 @@ build_lua() {
     done
 }
 
+# vim and xxd, one framework each, entered through ios_program.c like the OpenSSH clients;
+# scripts/native/vim/vim_ios.h and the patch give vim the command's terminal instead of the
+# app's descriptors 0-2. vim has no interpreters (Lua, Python, ...), no GUI, no channels or
+# terminal window, no NLS and no dynamic loading (libcall()).
+build_vim() {
+    local archive sdk arch src sdkroot compiler host wrap
+    archive=$(fetch "$VIM_URL" "$VIM_SHA256")
+    for sdk in $PLATFORMS; do
+        sdkroot=$(sdk_path "$sdk")
+        for arch in $(archs_of "$sdk"); do
+            log "vim $VIM_VERSION ($sdk $arch)"
+            src=$BUILD/vim-$sdk-$arch
+            unpack "$archive" "$src"
+            (cd "$src" && patch -p1 --quiet <"$NATIVE/patches/vim-$VIM_VERSION-ios.patch") ||
+                die "vim patch does not apply"
+            compiler="$(xcrun --sdk "$sdk" -f clang) -target $(triple "$sdk" "$arch") -isysroot $sdkroot"
+            host=$arch-apple-darwin
+            [ "$arch" = arm64 ] && host=aarch64-apple-darwin
+            # :version shows the compiler command; behind a wrapper named clang-ios it shows
+            # no paths of this machine.
+            wrap=$src/bin
+            mkdir -p "$wrap"
+            printf '#!/bin/sh\nexec %s -ffile-prefix-map=%s=. -I%s -include %s -DDUSK_IOS -Dmain=dusk_program_main "$@"\n' \
+                "$compiler" "$WORK" "$NATIVE/vim/include" "$NATIVE/vim/vim_ios.h" >"$wrap/clang-ios"
+            chmod +x "$wrap/clang-ios"
+            # Cross-compiling: answers for the checks configure cannot run. No dlopen():
+            # nothing loads code at run time. pkg-config is off so that no library of this
+            # Mac is found.
+            (cd "$src/src" && vim_cv_toupper_broken=no vim_cv_terminfo=yes vim_cv_tgetent=zero \
+                vim_cv_memmove_handles_overlap=yes vim_cv_tty_group=world vim_cv_tty_mode=0620 \
+                vim_cv_stat_ignores_slash=yes vim_cv_getcwd_broken=no vim_cv_uname_output=Darwin \
+                vim_cv_uname_r_output=25.0.0 vim_cv_uname_m_output="$arch" ac_cv_small_wchar_t=no \
+                ac_cv_func_dlopen=no ac_cv_lib_dl_dlopen=no ac_cv_header_dlfcn_h=no \
+                PKG_CONFIG=/usr/bin/false SOURCE_DATE_EPOCH=$VIM_SOURCE_DATE_EPOCH \
+                CC="$compiler" CFLAGS="-O2" \
+                ./configure --host="$host" --build="$(uname -m)-apple-darwin" \
+                --with-features=huge --with-tlib=ncurses --enable-multibyte \
+                --with-modified-by="Duskcode (iOS port)" --with-compiledby=Duskcode \
+                --disable-gui --without-x --without-wayland --disable-darwin --disable-smack \
+                --disable-selinux --disable-xattr --disable-xsmp --disable-xsmp-interact \
+                --disable-netbeans --disable-channel --disable-terminal --disable-canberra \
+                --disable-libsodium --disable-gpm --disable-sysmouse --disable-nls \
+                --disable-pixman --disable-hardcopy-pango --disable-autoservername --disable-cscope \
+                --disable-luainterp --disable-perlinterp --disable-pythoninterp \
+                --disable-python3interp --disable-tclinterp --disable-rubyinterp \
+                --disable-mzschemeinterp --without-local-dir \
+                >"$src.configure.log" 2>&1) || die "configure failed, see $src.configure.log"
+            (cd "$src/src" && PATH="$wrap:$PATH" make -j"$JOBS" -f Makefile -f "$NATIVE/vim/objects.mk" \
+                CC=clang-ios dusk-objects >"$src.build.log" 2>&1) || die "build failed, see $src.build.log"
+            (cd "$src/src" && PATH="$wrap:$PATH" clang-ios -c -O2 -o xxd.o xxd/xxd.c) ||
+                die "compile failed: xxd.c"
+            # xxd's state is thread-local (the patch): its runs need no snapshot.
+            cc "$sdk" "$arch" -c -O2 -fvisibility=hidden "-ffile-prefix-map=$WORK=." \
+                -DDUSK_ENTRY=vim_main -o "$src/ios_program-vim.o" "$NATIVE/ios_program.c" ||
+                die "compile failed: ios_program.c"
+            cc "$sdk" "$arch" -c -O2 -fvisibility=hidden "-ffile-prefix-map=$WORK=." \
+                -DDUSK_ENTRY=xxd_main -DDUSK_THREAD_DATA -o "$src/ios_program-xxd.o" "$NATIVE/ios_program.c" ||
+                die "compile failed: ios_program.c"
+        done
+        link_dylib "$sdk" vim "$BUILD/vim-$sdk.dylib" \
+            -compatibility_version 9.2.0 -current_version 9.2.0 -Wl,-dead_strip \
+            "@objs:$BUILD/vim-$sdk-@ARCH@/src/objects.list" "$BUILD/vim-$sdk-@ARCH@/ios_program-vim.o" \
+            -framework ios_system -lncurses -liconv -lm -Wl,-exported_symbol,_vim_main
+        make_framework "$sdk" vim "$VIM_VERSION" "$BUILD/vim-$sdk.dylib"
+        link_dylib "$sdk" xxd "$BUILD/xxd-$sdk.dylib" \
+            -compatibility_version 9.2.0 -current_version 9.2.0 -Wl,-dead_strip \
+            "$BUILD/vim-$sdk-@ARCH@/src/xxd.o" "$BUILD/vim-$sdk-@ARCH@/ios_program-xxd.o" \
+            -framework ios_system -Wl,-exported_symbol,_xxd_main
+        make_framework "$sdk" xxd "$VIM_VERSION" "$BUILD/xxd-$sdk.dylib"
+    done
+    vim_runtime "$BUILD/vim-iphoneos-arm64/runtime" "$BUILD/share/vim"
+    build_terminfo "$BUILD/share/terminfo"
+}
+
+# The vim runtime files the app bundles (VIMRUNTIME): syntax, filetype and indent plugins,
+# color schemes, the autoload and import scripts they use and the standard plugins. Left
+# out: the help files, spell files, tutor, menus and translations (no GUI, no NLS), compiler
+# plugins (:make needs a shell), the tests of the syntax files and every executable file.
+VIM_RUNTIME_DIRS="autoload colors ftplugin import indent pack plugin syntax"
+VIM_RUNTIME_FILES="defaults.vim filetype.vim ftoff.vim ftplugin.vim ftplugof.vim indent.vim
+    indoff.vim optwin.vim scripts.vim vimrc_example.vim"
+vim_runtime() { # vim_runtime RUNTIME DEST
+    local runtime=$1 dest=$2 item
+    rm -rf "$dest"
+    mkdir -p "$dest"
+    for item in $VIM_RUNTIME_DIRS $VIM_RUNTIME_FILES; do
+        cp -R "$runtime/$item" "$dest/" || die "vim runtime: $item missing"
+    done
+    rm -rf "$dest/syntax/testdir" "$dest/syntax/generator"
+    find "$dest" \( -type f \( -perm -u+x -o -name '*.info' \) \) -delete
+    [ -z "$(find "$dest" ! -type f ! -type d)" ] || die "vim runtime: not only files and folders"
+}
+
+# The terminal descriptions for TERMINFO. The system's tic writes the format that the iOS
+# libncurses reads; the capabilities it does not know are left out.
+build_terminfo() { # build_terminfo DEST
+    local dest=$1 archive src terminal
+    archive=$(fetch "$NCURSES_URL" "$NCURSES_SHA256")
+    verify_signature "$archive" "$NCURSES_URL.sig" "$NCURSES_KEY" "$NCURSES_FPR"
+    src=$BUILD/src/ncurses
+    unpack "$archive" "$src"
+    rm -rf "$dest"
+    mkdir -p "$dest"
+    /usr/bin/tic -o "$dest" -e "$(echo "$TERMINALS" | tr ' ' ',')" "$src/misc/terminfo.src" \
+        >"$BUILD/terminfo.log" 2>&1 || die "tic failed, see $BUILD/terminfo.log"
+    for terminal in $TERMINALS; do
+        /usr/bin/infocmp -A "$dest" "$terminal" >/dev/null 2>&1 || die "terminfo: no $terminal"
+    done
+}
+
 # --- Checks ----------------------------------------------------------------------------------
 
 # Required-reason API categories a binary uses, from Apple's list ("Describing use of
@@ -930,6 +1063,18 @@ check_component() {
                 expect "lua loads no C modules ($sdk)" sh -c "! nm -u '$dir/lua.framework/lua' | grep -q '_dlopen\$'"
                 check_program "$dir/luac.framework/luac"
                 ;;
+            vim)
+                expect "vim $VIM_VERSION ($sdk)" grep -aq "VIM - Vi IMproved 9.2" "$dir/vim.framework/vim"
+                expect "vim says it is modified ($sdk)" grep -aq "Duskcode (iOS port)" "$dir/vim.framework/vim"
+                for name in vim xxd; do
+                    expect "$name links ios_system ($sdk)" links "$dir/$name.framework/$name" ios_system
+                    expect "$name exports ${name}_main only ($sdk)" exports "$dir/$name.framework/$name" "${name}_main"
+                    expect "$name shows no paths of this Mac ($sdk)" sh -c "! grep -aq -e '$WORK' -e '$ROOT' -e '$HOME' '$dir/$name.framework/$name'"
+                done
+                check_program "$dir/vim.framework/vim"
+                expect "xxd keeps its state per thread ($sdk)" sh -c "otool -l '$dir/xxd.framework/xxd' | grep -q 'sectname __thread_vars'"
+                expect "vim loads no code ($sdk)" sh -c "! nm -u '$dir/vim.framework/vim' | grep -q '_dlopen\$'"
+                ;;
         esac
     done
     for name in $(component_frameworks "$1"); do
@@ -984,6 +1129,7 @@ selected curl && build_curl
 selected tar && build_tar
 selected openssh && build_openssh
 selected lua && build_lua
+selected vim && build_vim
 
 BUILT=""
 for component in $COMPONENTS; do
@@ -999,6 +1145,10 @@ check_no_progname "$BUILT"
 STAGING=$BUILD/xcframeworks
 rm -rf "$STAGING"
 mkdir -p "$STAGING"
+# Resources of the app (Frameworks/share): the vim runtime and the terminal descriptions.
+if selected vim; then
+    cp -R "$BUILD/share" "$STAGING/share"
+fi
 for name in $BUILT; do
     xcodebuild -create-xcframework \
         -framework "$(framework_dir iphoneos "$name")" \
@@ -1024,5 +1174,9 @@ else
         rm -rf "${OUT:?}/$name.xcframework"
         mv "$STAGING/$name.xcframework" "$OUT/"
     done
+    if [ -d "$STAGING/share" ]; then
+        rm -rf "${OUT:?}/share"
+        mv "$STAGING/share" "$OUT/share"
+    fi
 fi
 log "Frameworks are in $OUT"

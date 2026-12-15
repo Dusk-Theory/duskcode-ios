@@ -38,6 +38,11 @@ targets:
     platform: iOS
     sources:
       - path: App
+      # vim's runtime and the terminfo database, built by scripts/build-native.sh: copied
+      # as one folder, App.app/share (IOSSystemShell sets VIMRUNTIME and TERMINFO to it).
+      - path: Packages/IOSSystem/Frameworks/share
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: DuskCore
       - package: DuskCore

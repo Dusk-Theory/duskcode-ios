@@ -1,0 +1,174 @@
+Duskcode: vim as a thread of the app (ios_program.c, vim/vim_ios.h). Vim license,
+section II.2.c: this patch, vim/vim_ios.h and vim/include/curses.h are all the changes,
+and the app ships them with vim (App/Resources/Licenses).
+
+- main.c, ui.c, fileio.c: vim reads its keys from the command's stdin, or its stderr after
+  `vim -`, instead of descriptor 0, and never closes or replaces 0: descriptors 0-2 are the
+  app's.
+- os_unix.c: the scheduling policy of the process is the system's, not vim's.
+- version.c: :version and the intro screen say that this vim is modified (section II.3).
+- xxd/xxd.c (MIT or GPL-2.0, at the user's choice; used under MIT): the state of a run is
+  thread-local, so that several xxd commands run at once (`xxd f | xxd -r`).
+
+--- a/src/fileio.c
++++ b/src/fileio.c
+@@ -2479,7 +2479,11 @@
+ #endif
+     vim_free(buffer);
+ 
+-#ifdef HAVE_DUP
++#ifdef DUSK_IOS
++    // Descriptor 0 is the app's: read keys from the command's stderr.
++    if (read_stdin)
++	read_cmd_fd = STDERR_FILENO;
++#elif defined(HAVE_DUP)
+     if (read_stdin)
+     {
+ 	// Use stderr for stdin, makes shell commands work.
+--- a/src/main.c
++++ b/src/main.c
+@@ -106,6 +106,9 @@
+      * NameBuff.  Thus emsg2() cannot be called!
+      */
+     mch_early_init();
++#  ifdef DUSK_IOS
++    read_cmd_fd = STDIN_FILENO;	// the command's stdin, not the app's
++#  endif
+ 
+ #  ifdef MSWIN
+     /*
+@@ -2251,7 +2254,11 @@
+ 		    if (parmp->edit_type != EDIT_NONE)
+ 			mainerr(ME_TOO_MANY_ARGS, (char_u *)argv[0]);
+ 		    parmp->edit_type = EDIT_STDIN;
++#  ifdef DUSK_IOS
++		    read_cmd_fd = STDERR_FILENO;
++#  else
+ 		    read_cmd_fd = 2;	// read from stderr instead of stdin
++#  endif
+ 		}
+ 		argv_idx = -1;		// skip to next argument
+ 		break;
+--- a/src/os_unix.c
++++ b/src/os_unix.c
+@@ -3559,7 +3559,7 @@
+      * Inform the macOS scheduler that Vim renders UI, and so shouldn’t have its
+      * threads’ quality of service classes clamped.
+      */
+-#ifdef MACOS_X
++#if defined(MACOS_X) && !defined(DUSK_IOS)  // the app's policy is the system's
+ # ifdef MAC_OS_X_VERSION_10_7
+     integer_t policy = TASK_DEFAULT_APPLICATION;
+     task_policy_set(mach_task_self(), TASK_CATEGORY_POLICY, &policy, 1);
+--- a/src/ui.c
++++ b/src/ui.c
+@@ -1038,7 +1038,12 @@
+ 	 * If reading stdin results in an error, continue reading stderr.
+ 	 * This helps when using "foo | xargs vim".
+ 	 */
++#  ifdef DUSK_IOS
++	if (!did_read_something && !isatty(read_cmd_fd)
++					       && read_cmd_fd == STDIN_FILENO)
++#  else
+ 	if (!did_read_something && !isatty(read_cmd_fd) && read_cmd_fd == 0)
++#  endif
+ 	{
+ 	    int m = cur_tmode;
+ 
+@@ -1046,7 +1051,10 @@
+ 	    // back to cooked mode, use another descriptor and set the mode to
+ 	    // what it was.
+ 	    settmode(TMODE_COOK);
+-#  ifdef HAVE_DUP
++#  ifdef DUSK_IOS
++	    // Descriptor 0 is the app's: read from the command's stderr.
++	    read_cmd_fd = STDERR_FILENO;
++#  elif defined(HAVE_DUP)
+ 	    // Use stderr for stdin, also works for shell commands.
+ 	    close(0);
+ 	    vim_ignored = dup(2);
+--- a/src/version.c
++++ b/src/version.c
+@@ -3799,6 +3799,9 @@
+ static char *(extra_patches[]) =
+ {   /* Add your patch description below this line */
+ /**/
++#ifdef DUSK_IOS
++    "Duskcode iOS port (open-source licenses in the app)",
++#endif
+     NULL
+ };
+ 
+@@ -4030,7 +4033,9 @@
+ #  endif
+ # endif
+ #endif
+-#if defined(MACOS_X)
++#if defined(DUSK_IOS)
++    msg_puts(_("\niOS version, an ios_system command in Duskcode"));
++#elif defined(MACOS_X)
+ # if defined(MACOS_X_DARWIN)
+     msg_puts(_("\nmacOS version"));
+ # else
+--- a/src/xxd/xxd.c
++++ b/src/xxd/xxd.c
+@@ -242,8 +242,16 @@
+     + COLS         /* ASCII dump */ \
+     + 2)           /* "\n\0" */
+ 
+-char hexxa[] = "0123456789abcdef0123456789ABCDEF", *hexx = hexxa;
++#ifdef DUSK_IOS
++/* Several runs at a time on threads of one process (`xxd f | xxd -r`): each has its own. */
++# define XXD_STATE __thread
++#else
++# define XXD_STATE
++#endif
+ 
++char hexxa[] = "0123456789abcdef0123456789ABCDEF";
++XXD_STATE char *hexx = hexxa;
++
+ /* the different hextypes known by this program: */
+ #define HEX_NORMAL         0x00 /* no flags set */
+ #define HEX_POSTSCRIPT     0x01
+@@ -273,7 +281,7 @@
+ #define COLOR_BLUE '4'
+ #define COLOR_WHITE '7'
+ 
+-static char *pname;
++static XXD_STATE char *pname;
+ 
+   static void
+ exit_with_usage(void)
+@@ -547,7 +555,7 @@
+   static void
+ print_colored_line(FILE *fp, char *l, char *colors)
+ {
+-  static char l_colored[LLEN+1];
++  static XXD_STATE char l_colored[LLEN+1];
+ 
+   if (colors)
+     {
+@@ -601,9 +609,9 @@
+   static void
+ xxdline(FILE *fp, char *l, char *colors, int nz)
+ {
+-  static char z[LLEN_NO_COLOR+1];
+-  static char z_colors[LLEN_NO_COLOR+1];
+-  static signed char zero_seen = 0;
++  static XXD_STATE char z[LLEN_NO_COLOR+1];
++  static XXD_STATE char z_colors[LLEN_NO_COLOR+1];
++  static XXD_STATE signed char zero_seen = 0;
+ 
+   if (!nz && zero_seen == 1)
+     {
+@@ -754,8 +762,8 @@
+   int grplen;		/* total chars per octet group excluding colors */
+   long length = -1, n = 0, seekoff = 0;
+   unsigned long displayoff = 0;
+-  static char l[LLEN_NO_COLOR+1];  /* static because it may be too big for stack */
+-  static char colors[LLEN_NO_COLOR+1]; /* color array */
++  static XXD_STATE char l[LLEN_NO_COLOR+1];  /* static because it may be too big for stack */
++  static XXD_STATE char colors[LLEN_NO_COLOR+1]; /* color array */
+   char *pp;
+   char *varname = NULL;
+   int addrlen = 9;

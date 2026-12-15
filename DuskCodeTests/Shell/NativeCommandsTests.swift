@@ -128,6 +128,70 @@ struct NativeCommandsTests {
         }
     }
 
+    // MARK: vim and xxd
+
+    @Test func vimSaysItIsModified() async throws {
+        try await withFolder { folder in
+            let output = try await run("vim --version", in: folder)
+            #expect(output.code == 0)
+            let lines = output.stdout.split(separator: "\n").prefix(6).map(String.init)
+            #expect(lines.first?.hasPrefix("VIM - Vi IMproved 9.2") == true)
+            #expect(lines.contains("Included patches: 1-1523"))
+            #expect(lines.contains("Modified by Duskcode (iOS port)"))
+        }
+    }
+
+    @Test func vimEditsAFileAgainAndAgain() async throws {
+        try await withFolder { folder in
+            let file = folder.appending(path: "notes.txt")
+            try "hello world\n".write(to: file, atomically: true, encoding: .utf8)
+            for word in ["vim", "again"] {
+                let output = try await run("vim -Nes -c '%s/\\w\\+$/\(word)/' -c wq notes.txt", in: folder)
+                #expect(output.code == 0, "\(output.text)")
+                #expect(try String(contentsOf: file, encoding: .utf8) == "hello \(word)\n")
+            }
+        }
+    }
+
+    @Test func vimFindsItsRuntimeAndTerminfo() async throws {
+        try await withFolder { folder in
+            let probe = """
+                redir! > probe.txt
+                filetype on
+                syntax on
+                echo exists('g:syntax_on') exists('did_load_filetypes') &t_Co &term
+                redir END
+                qa!
+                """
+            try probe.write(to: folder.appending(path: "probe.vim"), atomically: true, encoding: .utf8)
+            let output = try await run("vim -N -u NONE -T xterm-256color -S probe.vim", in: folder)
+            #expect(output.code == 0, "\(output.text)")
+            let result = try String(contentsOf: folder.appending(path: "probe.txt"), encoding: .utf8)
+            #expect(result.trimmingCharacters(in: .whitespacesAndNewlines) == "1 1 256 xterm-256color")
+        }
+    }
+
+    @Test func vimNeverStartsAProgram() async throws {
+        try await withFolder { folder in
+            let marker = folder.appending(path: "marker").path(percentEncoded: false)
+            let output = try await run(
+                "vim -Nes -c 'call system(\"touch \(marker)\")' -c '!touch \(marker)' -c 'qa!'", in: folder)
+            #expect(output.code != 0)
+            #expect(!FileManager.default.fileExists(atPath: marker), "vim ran a local program")
+        }
+    }
+
+    @Test func xxdRoundTripsThroughAPipe() async throws {
+        try await withFolder { folder in
+            try "hello\n".write(to: folder.appending(path: "a"), atomically: true, encoding: .utf8)
+            let dump = try await run("xxd -p a", in: folder)
+            #expect(dump.stdout == "68656c6c6f0a\n")
+            let back = try await run("xxd a | xxd -r", in: folder)
+            #expect(back.code == 0, "\(back.text)")
+            #expect(back.stdout == "hello\n")
+        }
+    }
+
     // MARK: Helpers
 
     private func run(_ command: String, in folder: URL) async throws -> ShellOutput {

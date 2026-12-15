@@ -15,6 +15,8 @@
  *     children (dusk_spawn), never the app;
  *   - interval timers are not available (a SIGALRM without a handler ends the app);
  *   - closefrom() does nothing: the descriptors above stderr belong to the app;
+ *   - fclose() on the command's stdin, stdout or stderr only flushes it: ios_system closes
+ *     them after the command (xxd closes its output, for one);
  *   - getpwuid() reports HOME as the home directory of the current user, so `~` and the
  *     default paths (~/.ssh, ~/.vimrc) are under the workspace.
  *
@@ -61,6 +63,7 @@ extern unsigned int dusk_alarm(unsigned int seconds);
 /* Standard streams of the run, descriptors and the user database. */
 extern int dusk_stdfd_devnull(int do_stdin, int do_stdout, int do_stderr);
 extern void dusk_closefrom(int lowfd);
+extern int dusk_fclose(FILE *stream);
 extern struct passwd *dusk_getpwuid(uid_t uid);
 
 #ifdef __cplusplus
@@ -110,6 +113,7 @@ extern struct passwd *dusk_getpwuid(uid_t uid);
 #define alarm dusk_alarm
 
 #define closefrom(fd) dusk_closefrom(fd)
+#define fclose(stream) dusk_fclose(stream)
 #define getpwuid dusk_getpwuid
 
 #endif /* DUSK_IOS_PROGRAM_H */

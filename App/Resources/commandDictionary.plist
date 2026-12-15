@@ -464,6 +464,27 @@
 		<string></string>
 		<string>no</string>
 	</array>
+	<key>vi</key>
+	<array>
+		<string>vim.framework/vim</string>
+		<string>vim_main</string>
+		<string></string>
+		<string>file</string>
+	</array>
+	<key>view</key>
+	<array>
+		<string>vim.framework/vim</string>
+		<string>vim_main</string>
+		<string></string>
+		<string>file</string>
+	</array>
+	<key>vim</key>
+	<array>
+		<string>vim.framework/vim</string>
+		<string>vim_main</string>
+		<string></string>
+		<string>file</string>
+	</array>
 	<key>wc</key>
 	<array>
 		<string>text.framework/text</string>
@@ -484,6 +505,13 @@
 		<string>xargs_main</string>
 		<string>0E:I:J:L:n:oP:pR:s:tx</string>
 		<string>no</string>
+	</array>
+	<key>xxd</key>
+	<array>
+		<string>xxd.framework/xxd</string>
+		<string>xxd_main</string>
+		<string>abeupiCrEvcgosl</string>
+		<string>file</string>
 	</array>
 </dict>
 </plist>

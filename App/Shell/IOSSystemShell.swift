@@ -176,6 +176,13 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         setenv("LC_CTYPE", "UTF-8", 1)
         for name in Self.documentsOverrides { unsetenv(name) }
         PythonCommands.prepareEnvironment()
+        // vim's runtime and the terminal descriptions curses reads come from the app bundle
+        // (scripts/build-native.sh, Frameworks/share), which no command can write to.
+        let share = Bundle.main.bundleURL.appending(path: "share", directoryHint: .isDirectory)
+        let runtime = share.appending(path: "vim", directoryHint: .isDirectory).path(percentEncoded: false)
+        setenv("VIM", runtime, 1)
+        setenv("VIMRUNTIME", runtime, 1)
+        setenv("TERMINFO", share.appending(path: "terminfo", directoryHint: .isDirectory).path(percentEncoded: false), 1)
         // initializeEnvironment() puts Documents/bin and Library/bin first in PATH, and
         // ios_system runs a file it finds in PATH in place of the listed command of that name
         // (a "#! awk -f" script named `ls`). With any existing folder in PATH it also runs a
@@ -196,6 +203,7 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
             setenv("CLICOLOR", "1", 1)
             setenv("CLICOLOR_FORCE", "1", 1)
             setenv("TERM", "xterm-256color", 1)
+            setenv("COLORTERM", "truecolor", 1)
         }
         if request.input != nil {
             setenv("TERM", "xterm-256color", 1)

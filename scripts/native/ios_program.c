@@ -19,7 +19,12 @@
  * One run at a time. Two runs of the same framework would share its data, so a second
  * command started while one is running fails at once with a message (waiting could
  * deadlock a pipeline). The lock is released when the run returns, calls exit(), or is
- * cancelled by ios_kill() (pthread_cancel).
+ * cancelled by ios_kill() (pthread_cancel). A program whose state the build has made
+ * thread-local (xxd) is compiled with DUSK_THREAD_DATA: no snapshot and no lock, any number
+ * of runs at a time.
+ *
+ * The standard streams of a run belong to ios_system, which closes them after the command:
+ * fclose() on one of them only flushes it.
  *
  * In-process children. scp and sftp start ssh to carry their protocol: dusk_spawn() runs
  * an entry point on a new thread with the given descriptors as its stdin and stdout, and
@@ -65,8 +70,11 @@ int DUSK_ENTRY(int argc, char **argv) __attribute__((visibility("default")));
 #define CHILD_STACK (4 * 1024 * 1024)
 #define FIRST_CHILD_PID 0x40000000
 
+static KEEP atomic_int next_child_pid = FIRST_CHILD_PID;
+
 /* --- Fresh data for every run -------------------------------------------------------- */
 
+#ifndef DUSK_THREAD_DATA
 struct region {
     void *address;
     unsigned long size;
@@ -76,7 +84,6 @@ struct region {
 static KEEP struct region regions[16];
 static KEEP int region_count = -1; /* -1 until the snapshot is taken */
 static KEEP atomic_flag busy = ATOMIC_FLAG_INIT;
-static KEEP atomic_int next_child_pid = FIRST_CHILD_PID;
 
 /* The writable data of this framework: __data, __bss and __common of every __DATA*
  * segment except __DATA_CONST (read-only after dyld's fixups). */
@@ -132,6 +139,34 @@ static int snapshot_or_restore(void) {
     return 0;
 }
 
+/* The framework's data for a new run: fails while another run holds it. */
+static bool take_data(const char *name) {
+    if (atomic_flag_test_and_set(&busy)) {
+        fprintf(thread_stderr, "%s: another %s command is still running (they run one at a time)\n",
+                name, name);
+        return false;
+    }
+    if (snapshot_or_restore() != 0) {
+        fprintf(thread_stderr, "%s: cannot prepare a fresh run\n", name);
+        atomic_flag_clear(&busy);
+        return false;
+    }
+    return true;
+}
+
+static void release_data(void) {
+    atomic_flag_clear(&busy);
+}
+#else
+/* DUSK_THREAD_DATA: every run has its own data already. */
+static bool take_data(const char *name) {
+    (void)name;
+    return true;
+}
+
+static void release_data(void) {}
+#endif
+
 /* --- Runs ------------------------------------------------------------------------------- */
 
 struct child {
@@ -174,21 +209,13 @@ static void finish(void *argument) {
         if (run->devnull[i] != NULL)
             fclose(run->devnull[i]);
     current = NULL;
-    atomic_flag_clear(&busy);
+    release_data();
 }
 
 int DUSK_ENTRY(int argc, char **argv) {
     const char *name = argc > 0 && argv[0] != NULL ? argv[0] : "command";
-    if (atomic_flag_test_and_set(&busy)) {
-        fprintf(thread_stderr, "%s: another %s command is still running (they run one at a time)\n",
-                name, name);
+    if (!take_data(name))
         return 1;
-    }
-    if (snapshot_or_restore() != 0) {
-        fprintf(thread_stderr, "%s: cannot prepare a fresh run\n", name);
-        atomic_flag_clear(&busy);
-        return 1;
-    }
     struct run run = {.in = thread_stdin, .out = thread_stdout, .err = thread_stderr};
     volatile int status = 0;
     current = &run;
@@ -528,6 +555,25 @@ int dusk_stdfd_devnull(int do_stdin, int do_stdout, int do_stderr) {
         }
     }
     return 0;
+}
+
+/* fclose() of the program: the run's standard streams, and the /dev/null ones that
+ * dusk_stdfd_devnull() put in their place, stay open for ios_system and finish(). */
+int dusk_fclose(FILE *stream) {
+    struct run *run = current;
+    if (stream == NULL) {
+        errno = EBADF;
+        return EOF;
+    }
+    bool standard = stream == thread_stdin || stream == thread_stdout || stream == thread_stderr;
+    if (run != NULL) {
+        standard = standard || stream == run->in || stream == run->out || stream == run->err;
+        for (int i = 0; i < 3; i++)
+            standard = standard || stream == run->devnull[i];
+    }
+    if (!standard)
+        return fclose(stream);
+    return stream == thread_stdin || (run != NULL && stream == run->in) ? 0 : fflush(stream);
 }
 
 void dusk_closefrom(int lowfd) {
