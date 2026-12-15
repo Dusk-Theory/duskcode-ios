@@ -91,6 +91,7 @@ App/                                       1
   Settings/                               10
   Setup/                                   5
   Shell/                                   8
+    Python/                                1
   Tasks/                                   1
   Terminal/                                6
     Screen/                                5
@@ -191,6 +192,8 @@ App/                                       1
   не уходят в другие приложения и не принимают результаты по URL. Не здесь: разбор командной
   строки и встроенные команды (DuskShell, `Script/`), пути проекта и опись папки
   (DuskShell, `Project/`), решение, выполнять ли команду (`Terminal/`), экраны.
+  `Shell/Python/` — окружение и остановка команды `python3`; сам интерпретатор — фреймворк
+  `python3_ios` (`scripts/python/`, `Packages/IOSSystem/NATIVE.md`).
 - `Tasks/` — доска задач агента: строка над полем ввода (`TaskBoardCard`) и лист «Задачи»
   со всеми шагами и их длительностью.
 - `Terminal/` — ручной терминал (`TerminalPanel`, `Console`), состояние вокруг команд модели,

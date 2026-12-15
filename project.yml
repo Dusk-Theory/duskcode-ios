@@ -36,6 +36,12 @@ targets:
       - package: IOSSystem
     scheme:
       testTargets: [DuskCodeTests]
+    # Python for the built-in shell (scripts/build-python.sh): the standard library and one
+    # framework per extension module, which SwiftPM cannot embed. Runs before the app is signed.
+    postBuildScripts:
+      - name: Install Python
+        script: '"$SRCROOT/scripts/python/install-python.sh"'
+        basedOnDependencyAnalysis: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.duskcode.ios

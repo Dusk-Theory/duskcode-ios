@@ -16,3 +16,6 @@ xcuserdata/
 
 # Native frameworks built by scripts/build-native.sh
 Packages/IOSSystem/Frameworks
+
+# Python built by scripts/build-python.sh
+Packages/IOSSystem/Python

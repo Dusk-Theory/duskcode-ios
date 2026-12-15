@@ -106,6 +106,7 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         setenv("TMPDIR", FileManager.default.temporaryDirectory.path(percentEncoded: false), 1)
         setenv("LC_CTYPE", "UTF-8", 1)
         for name in Self.documentsOverrides { unsetenv(name) }
+        PythonCommands.prepareEnvironment()
         // initializeEnvironment() puts Documents/bin and Library/bin first in PATH, and
         // ios_system runs a file it finds in PATH in place of the listed command of that name
         // (a "#! awk -f" script named `ls`). With any existing folder in PATH it also runs a
@@ -313,7 +314,10 @@ final class ShellRun: @unchecked Sendable {
         guard killer == nil else { return }
         let timer = DispatchSource.makeTimerSource(queue: .global())
         timer.schedule(deadline: .now(), repeating: .milliseconds(500))
-        timer.setEventHandler { _ = ios_kill() }
+        timer.setEventHandler {
+            _ = ios_kill()
+            PythonCommands.interrupt()
+        }
         timer.resume()
         killer = timer
     }

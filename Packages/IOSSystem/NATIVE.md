@@ -227,3 +227,160 @@ framework.
    fingerprint against a second source.
 3. Refresh the patches if they no longer apply, run `scripts/build-native.sh --force`, then
    update the tables above.
+
+## Python
+
+`scripts/build-python.sh` puts Python 3 into `Packages/IOSSystem/Python/<sdk>/` (git-ignored),
+and the `Install Python` build phase of the app (`scripts/python/install-python.sh`, declared in
+`project.yml`) copies it into the app: the standard library as `python/lib/python3.14/` and
+every framework into `Frameworks/`, signed with the app's identity. SwiftPM is not involved: it
+cannot embed one framework per extension module. The script needs `build-native.sh` to have run
+(the shim links ios_system) and a Python 3.14 on the Mac to precompile the standard library.
+
+| Component | Source archive | SHA-256 | Signature |
+|---|---|---|---|
+| Python 3.14.11, BeeWare Python-Apple-support `3.14-b15` | `https://github.com/beeware/Python-Apple-support/releases/download/3.14-b15/Python-3.14-iOS-support.b15.tar.gz` | `543c275cf92687e6a89d11e30ffe864ce2cddfd66329103d692dc7aec2fb1a47` | none upstream; the hash matches the digest GitHub lists for the release asset |
+
+The package is CPython's official iOS build (PEP 730) with bzip2 1.0.8, mpdecimal 4.0.0,
+XZ 5.6.4, Zstandard 1.5.7 and OpenSSL 3.5.10 linked into the extension modules. a-Shell's
+Python is not used: it patches CPython itself and its builds exist only as expiring CI
+artifacts, which cannot be pinned.
+
+| Framework | Contents |
+|---|---|
+| `Python` | libpython 3.14.11 |
+| `python3_ios` | the shim `scripts/python/python3_ios.c`: `python3_main` (the command) and `python3_ios_interrupt` |
+| `pythonA` … `pythonE` | empty libraries that re-export `python3_ios`: ios_system runs the second Python command that is running at the same time from `pythonA.framework`, the third from `pythonB`, and so on (a-Shell's layout, `numPythonInterpreters`) |
+| one per extension module (`_ssl`, `_json`, `zlib`, …, 50 in all) | the module's binary, as App Store review requires; its `.fwork` file in `lib-dynload` points at it, as CPython's `AppleFrameworkLoader` expects |
+
+Not shipped: the standard library's tests (37 MB), `idlelib`, `tkinter`, `turtle`,
+`ensurepip` (see pip below), the test extension modules, and three modules that would reach
+past a command: `_ctypes` with the `ctypes` package (calls any C function of the app process,
+the Keychain API included), `resource` (`setrlimit` would leave the app without file
+descriptors) and `_remote_debugging` (reads the memory of a process). The standard library is
+compiled to unchecked-hash `.pyc` files at build time: the bundle is read-only and signed, so
+nothing is cached at run time (`sys.dont_write_bytecode` is true) and no writable bytecode
+cache can change what a later import runs.
+
+`python3` and `python` are listed in `commandDictionary.plist`.
+
+### How a command runs
+
+ios_system runs commands as threads of the app, and CPython can be initialised once per
+process. The shim therefore:
+
+- initialises the main interpreter on first use with a configuration that ignores the
+  environment (`PYTHONHOME`, `PYTHONPATH`, …): the standard library always comes from the
+  bundle. It installs no signal handlers: ios_kill() calls a process-wide SIGINT handler from
+  another thread. The main interpreter never runs user code;
+- runs every command in a new sub-interpreter with its own GIL (PEP 684; no fork, no exec, no
+  daemon threads, only extension modules that support sub-interpreters) and ends it with the
+  command: modules, `sys.path`, `sys.argv`, `__main__` and monkey-patches of one command never
+  reach the next, and the two ends of `python3 … | python3 …` run side by side;
+- gives Python the command's streams: `thread_stdin`, `thread_stdout` and `thread_stderr` are
+  duplicated, and `_duskcode_runner.py` (installed into the standard library) makes
+  `sys.stdin`, `sys.stdout` and `sys.stderr` from the copies. CPython itself would use the
+  process descriptors 0, 1 and 2;
+- gives Python the command's environment: ios_system keeps `VAR=x cmd`, `env` and `export`
+  per command, apart from the process environment, so `os.environ` is filled from
+  `environmentVariables(ios_currentPid())` without calling `putenv`;
+- parses CPython's command line in the runner (`-c`, `-m`, a file, `-` or stdin, `-E`, `-I`,
+  `-P`, `-s`, `-u`, `-W`, `-X`, `-x`, `-i`, `-V`, `-h`; interpreter-wide flags such as `-O` and
+  `-B` are accepted without effect) and applies `PYTHONPATH`, `PYTHONSAFEPATH`,
+  `PYTHONUNBUFFERED`, `PYTHONWARNINGS`, `PYTHONIOENCODING`, `PYTHONNOUSERSITE` and
+  `PYTHONUSERBASE` unless `-E` or `-I` is given. `sys.path[0]` is the script's folder, or the
+  working directory for `-c` and `-m`, as in CPython; `-P`, `-I` and `PYTHONSAFEPATH` leave it
+  out. Isolated mode is not the default: scripts that import their sibling modules would break;
+- turns `SystemExit` into the command's status (`None` 0, an int its low byte, anything else
+  printed and 1), prints an uncaught exception through `sys.excepthook` without the runner's
+  frames and returns 1, and returns 130 for KeyboardInterrupt. `os._exit()` and `os.abort()`
+  raise `SystemExit` instead of ending the app;
+- runs Python on its own thread (16 MB stack) with cancellation disabled. ios_kill() stops a
+  command with `pthread_cancel()`, which would unwind C frames that hold the interpreter's
+  locks; Python commands ignore it, and `IOSSystemShell` calls `python3_ios_interrupt()` with
+  every ios_kill(), which raises KeyboardInterrupt in each running command. A command that
+  does not end within 3 seconds of the first interrupt (blocked in a system call such as a long
+  `time.sleep`, or in C code that keeps its GIL) is abandoned: its descriptors are pointed at
+  `/dev/null`, so the pipes it holds close, the command returns 130, and its thread and
+  sub-interpreter finish in the background, or never;
+- closes the command's stdin when it is a pipe or a redirected file. ios_system leaves that to
+  commands named `python*`, and an open pipe would block the command writing into it.
+
+The first command in a process takes about 0.3 s (initialisation), later ones about 20 ms on
+the simulator.
+
+### What Python can reach
+
+Python runs with the app's rights inside its sandbox, like every command, but unlike the fixed
+BSD commands it runs any code the model writes. It can read and write every file of the app
+container, the app's database and settings included, as `cat` and `cp` already can. Its
+network access goes through its own sockets and `ssl`, not through the app's pinned web client:
+the same accepted boundary as `curl` and `ssh`. `ssl` is Python's copy of OpenSSL 3.5.10 and
+does not use the iOS trust store: it verifies certificates against OpenSSL's default file
+`/etc/ssl/cert.pem`, a system file the app cannot write (`SSL_CERT_FILE` and `SSL_CERT_DIR` are
+removed from the environment, above). HTTPS from Python works on the simulator, which has that
+file; whether a device has it is not yet checked. Where it is missing, verification fails
+(`CERTIFICATE_VERIFY_FAILED`) rather than connecting unverified. Without
+`ctypes` it has no way to call the Keychain API or other native code of the app.
+
+Shared between commands and not undone:
+
+| State | Why |
+|---|---|
+| Process environment written by `os.environ[...] = …`, working directory set by `os.chdir()`, umask | process-wide; restored at the end of the request with the rest of the environment, and the working directory before every command |
+| Files, including `PYTHONUSERBASE` (`Library/Python`): packages placed there are imported by later commands and their `.pth` files run at every start | by design, as on any Python installation |
+| Threads and sub-interpreters of abandoned commands | they may still run until they end |
+| Descriptors: `os.close()` or `os.dup2()` on a descriptor the app itself uses (its database) | Python can name any descriptor of the process; nothing short of a separate process would prevent it |
+
+What cannot be contained in-process: a crash in C code (ios_system's SIGSEGV/SIGBUS handler
+ends the thread; the shim then refuses further Python commands until the app restarts, since
+the interpreter may hold locks), `os.kill(os.getpid(), …)` or `signal.raise_signal()` with a
+fatal signal, exhausting memory (iOS ends the app), and a memory-safety bug in CPython or an
+extension module exploited from Python code.
+
+### pip and App Review 2.5.2
+
+pip is not shipped (`ensurepip` and its wheels are left out), and nothing downloads code on
+its own. Code runs only when the user or the model runs it, as with any script. Native code
+cannot be added: extension modules load only through `.fwork` files that point into the signed
+bundle (the runner removes CPython's loader for a bare `.so`), iOS refuses to load a library
+that is not signed with the app, and there is no `ctypes`. A pure-Python package copied into
+`PYTHONUSERBASE` or `PYTHONPATH` works. If pip is offered later: bundle a pinned pip wheel,
+run it with `--only-binary=:all:` (no source builds, which need subprocesses anyway), keep only
+`py3-none-any` tags, turn off its version check, and install with `--user` into
+`PYTHONUSERBASE`.
+
+### Privacy manifests
+
+The manifest of each Python framework declares exactly the categories the scan finds in its
+binary (the scan of `build-native.sh`; `build-python.sh` fails on a category it has no reason
+for):
+
+| Framework | Category: reason |
+|---|---|
+| `Python` | FileTimestamp: C617.1; DiskSpace: 85F4.1 (`os.statvfs`, `shutil.disk_usage`); SystemBootTime: 35F9.1 (`time.monotonic`, `time.perf_counter`) |
+| `_ssl`, `_hashlib` | FileTimestamp: C617.1 |
+| the shim, the stubs, other extension modules | none |
+
+Python can print disk space and the monotonic clock, which counts from boot, and command
+output goes to the model endpoint; the reasons for DiskSpace and SystemBootTime forbid sending
+that data off-device. This is the mismatch described above for `df` and `uptime`, here inside
+a general-purpose interpreter that cannot drop those calls. App Review may ask about it.
+
+### Known vulnerabilities and size
+
+As of 2026-12-15, NVD (`cpeName` `python:python:3.14.11`) lists 4 matches, all for other
+products whose configurations name Python (CVE-2009-2940, CVE-2009-3720, CVE-2020-29396,
+CVE-2021-32052); none is in CPython 3.14.11. The OpenSSL copies inside `_ssl` and `_hashlib`
+are 3.5.10, the version of the `openssl` framework (see above): the app carries OpenSSL three
+times. Linking `_ssl` and `_hashlib` against the `openssl` framework would need CPython built
+from source.
+
+Python adds about 48 MB to the device app (24 MB standard library with its `.pyc` files, 24 MB
+frameworks, of which `_ssl` and `_hashlib` with their OpenSSL copies are 8 MB) and about 15 MB
+compressed.
+
+To update Python: change the version, URL and SHA-256 at the top of `scripts/build-python.sh`
+(take the hash from the release's asset digest), run `scripts/build-python.sh --force`, check
+that the shim still builds against the new headers and that the tests in
+`DuskCodeTests/Shell/PythonCommandTests.swift` pass, then update this section.
