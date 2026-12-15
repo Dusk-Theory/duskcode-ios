@@ -122,6 +122,34 @@ private func words(_ text: String) -> [ScriptWord] {
         #expect(total < .seconds(10))
     }
 
+    /// 3 seeds × 2000 lines that start with a builtin, run as IOSSystemShell runs them
+    /// (umask aside: it changes the process). No crash, a status sh could return.
+    @Test func randomBuiltinCallsRunInBoundedTime() throws {
+        let folder = try TemporaryFolder()
+        try folder.write("file", "x")
+        let builtins = Builtins.names.subtracting(["umask"]).sorted()
+        let clock = ContinuousClock()
+        var slowest = Duration.zero
+        for seed in Property.seeds {
+            var rng = SplitMix64(seed: seed)
+            for index in 0..<2000 {
+                let line = rng.pick(builtins) + " " + Self.line(&rng)
+                let elapsed = try clock.measure {
+                    for step in ShellScript.steps(line) {
+                        let parsed = words(step.text)
+                        guard let first = parsed.first, first.bare, builtins.contains(first.text),
+                              !ShellScript.hasPipe(step.text), let call = Builtins.redirections(parsed) else { continue }
+                        let result = Builtins.run(call.args, cwd: folder.url, home: folder.url, last: 0)
+                        #expect((0...255).contains(result.status), "seed \(seed) case \(index): \(line.debugDescription)")
+                        _ = try #require(result.stdout.utf8.count <= 1 << 20)
+                    }
+                }
+                slowest = max(slowest, elapsed)
+            }
+        }
+        #expect(slowest < .milliseconds(50))
+    }
+
     /// Long input: the parser is linear, so 200 000 scalars of operators and quotes take
     /// well under a second.
     @Test func longLinesStayLinear() {

@@ -211,6 +211,17 @@ private func run(_ args: String..., cwd: URL = root, home: URL = root, last: Int
         #expect(printf("[%+d]", "7") == "[+7]")
     }
 
+    /// Regression: the output is built in memory, so a huge width crashed the app.
+    @Test func refusesHugeFieldsWithoutBuildingThem() {
+        let limit = Builtins.fieldLimit
+        #expect(printf("%\(limit)s", "x").count == limit)
+        for format in ["%\(limit + 1)s", "%.\(limit + 1)s", "%999999999999999999999d", "%1.99999999b", "ok %9999999x"] {
+            #expect(run("printf", format, "1") == BuiltinResult(status: 1, stderr: "printf: field width or precision over \(limit)\n"),
+                    "\(format)")
+        }
+        #expect(printf("%%%99999999999") == "%%99999999999")
+    }
+
     @Test func reusesTheFormatAndFillsMissingArguments() {
         #expect(printf("%s\\n", "a", "b", "c") == "a\nb\nc\n")
         #expect(printf("%s=%s;", "a") == "a=;")

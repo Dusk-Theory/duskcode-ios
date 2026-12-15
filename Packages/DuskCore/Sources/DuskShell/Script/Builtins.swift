@@ -95,7 +95,10 @@ public enum Builtins {
             }
         case "printf":
             guard let format = rest.first else { return BuiltinResult(status: 2, stderr: "usage: printf format [arguments]\n") }
-            return BuiltinResult(status: 0, stdout: printf(format, Array(rest.dropFirst())))
+            guard let output = printf(format, Array(rest.dropFirst())) else {
+                return BuiltinResult(status: 1, stderr: "printf: field width or precision over \(fieldLimit)\n")
+            }
+            return BuiltinResult(status: 0, stdout: output)
         default:
             return BuiltinResult(status: 127, stderr: "\(name): command not found\n")
         }
@@ -181,9 +184,14 @@ public enum Builtins {
         }
     }
 
+    /// The largest field width or precision `printf` accepts. Its output is built in memory,
+    /// and the model chooses the format: `%999999999999s` would exhaust it.
+    static let fieldLimit = 65536
+
     /// `printf` with backslash escapes and `%s %b %c %d %i %u %o %x %X %%`, flags and width.
-    /// The format is reused while arguments remain, as in POSIX.
-    static func printf(_ format: String, _ arguments: [String]) -> String {
+    /// The format is reused while arguments remain, as in POSIX. nil when a width or
+    /// precision is over `fieldLimit`.
+    static func printf(_ format: String, _ arguments: [String]) -> String? {
         var output = ""
         var remaining = arguments[...]
         let chars = Array(format)
@@ -209,6 +217,7 @@ public enum Builtins {
                 let conversion = chars[j]
                 i = j + 1
                 if conversion == "%" { output.append("%"); continue }
+                guard fieldsFit(spec) else { return nil }
                 let argument = remaining.popFirst() ?? ""
                 switch conversion {
                 case "s": output += pad(argument, spec)
@@ -227,6 +236,11 @@ public enum Builtins {
             if remaining.isEmpty || remaining.count == consumedBefore { break }
         } while true
         return output
+    }
+
+    /// Every number in `spec` (width, precision) is at most `fieldLimit`.
+    private static func fieldsFit(_ spec: String) -> Bool {
+        spec.split(whereSeparator: { !$0.isASCII || !$0.isNumber }).allSatisfy { Int($0).map { $0 <= fieldLimit } ?? false }
     }
 
     private static func pad(_ text: String, _ spec: String) -> String {
