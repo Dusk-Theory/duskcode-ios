@@ -4,8 +4,11 @@ import Foundation
 
 /// Where a builtin writes and what it returns.
 public struct BuiltinResult: Equatable, Sendable {
+    /// Exit status, 0...255.
     public internal(set) var status: Int32
+    /// Text for standard output.
     public internal(set) var stdout = ""
+    /// Text for standard error.
     public internal(set) var stderr = ""
     /// The builtin was `exit`: stop the list with `status`.
     public internal(set) var exit = false
@@ -15,12 +18,18 @@ public struct BuiltinResult: Equatable, Sendable {
 
 /// Where the output of a builtin goes, parsed from its redirections.
 public struct BuiltinRedirect: Equatable, Sendable {
+    /// A stream, or a file path as written (relative to the working directory) that is
+    /// truncated or appended to.
     public enum Target: Equatable, Sendable { case stdout, stderr, file(String, append: Bool) }
+    /// Where standard output goes.
     public internal(set) var out = Target.stdout
+    /// Where standard error goes.
     public internal(set) var err = Target.stderr
 }
 
+/// The shell builtins the built-in environment runs itself.
 public enum Builtins {
+    /// Command names run here instead of by ios_system, when the step has no pipe.
     public static let names: Set<String> = ["cd", "exit", "true", "false", ":", "test", "[", "printf", "umask"]
 
     /// Separate redirections (`>f`, `> f`, `>>f`, `2>f`, `2>&1`, `>&2`, `1>&2`, `&>f`)

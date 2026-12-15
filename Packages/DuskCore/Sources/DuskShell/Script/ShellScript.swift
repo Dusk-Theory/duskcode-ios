@@ -11,18 +11,25 @@ import Foundation
 
 /// One simple command of a list and the operator that joins it to the previous one.
 public struct ScriptStep: Equatable, Sendable {
+    /// `;` or a newline (`always`), `&&` (`and`: only after success) or `||` (`or`: only
+    /// after failure).
     public enum Join: Equatable, Sendable { case always, and, or }
+    /// How the step follows the previous one; the first step is `always`.
     public internal(set) var join: Join
+    /// The step as written, quotes kept, surrounding blanks trimmed; never empty.
     public internal(set) var text: String
 }
 
 /// A word after quote removal. `bare` is false when any part of it was quoted, so `'>'`
 /// stays an argument while `>` is a redirection.
 public struct ScriptWord: Equatable, Sendable {
+    /// The word with quotes removed and variables expanded.
     public internal(set) var text: String
+    /// No part of the word was quoted or escaped.
     public internal(set) var bare: Bool
 }
 
+/// The list and word rules of the built-in environment's command line.
 public enum ShellScript {
     /// Split at unquoted `;`, newlines, `&&` and `||`. Comments (`#` at the start of a
     /// word) are dropped. Empty steps are skipped.
