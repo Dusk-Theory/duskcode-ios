@@ -14,7 +14,7 @@ let package = Package(
         .target(
             name: "DuskCore",
             dependencies: [.product(name: "Markdown", package: "swift-markdown")],
-            resources: [.copy("Context/o200k_base.tiktoken")],
+            resources: [.copy("Context/Tokenizer/o200k_base.tiktoken")],
             swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
         .testTarget(name: "DuskCoreTests", dependencies: ["DuskCore"]),
