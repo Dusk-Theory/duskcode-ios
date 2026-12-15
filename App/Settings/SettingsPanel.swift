@@ -101,7 +101,7 @@ struct SettingsPanel: View {
         switch page {
         case .models: s.remote ? s.settings.remoteModel : uiString("disconnected", table: .settings)
         case .approvals: uiString(vm.commands.mode.title, table: .terminal)
-        case .chat: s.settings.prompt.isBlank ? uiString("disabled", table: .settings)
+        case .prompt: s.settings.prompt.isBlank ? uiString("disabled", table: .settings)
             : uiPlural("characters", count: s.settings.prompt.count, table: .settings)
         default: nil
         }
@@ -140,6 +140,7 @@ struct SettingsPanel: View {
             case .models: ModelsPage(s: s, vm: vm, draft: draft, connect: start == .models && s.settings.profiles.isEmpty)
             case .tools: ToolsPage(draft: draft)
             case .connectors: ConnectorsPage(s: s, vm: vm, draft: draft)
+            case .prompt: SystemPromptPage(draft: draft)
             case .chat: ChatPage(s: s, vm: vm, draft: draft)
             case .scheduled: Section { ScheduledPage(s: s, vm: vm) }
             case .approvals: ApprovalsPage(s: s, vm: vm, draft: draft)

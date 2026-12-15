@@ -6,7 +6,8 @@ import Foundation
 public struct Settings: Codable, Sendable, Equatable {
     /// One of `Settings.efforts`. Sent as `reasoning_effort` only when `sendEffort` is on.
     public var effort: String
-    /// System prompt.
+    /// The master system prompt (Settings › Agent › System prompt), at most
+    /// `SystemPrompt.maxCharacters`. A turn appends the app's notes after it (`SystemPrompt`).
     public var prompt: String
     public var sendEffort: Bool
     /// Keep the API key in the Keychain (Android: Keystore) and reconnect on launch.
@@ -181,6 +182,7 @@ extension Settings {
     /// Throws `DuskError` with the same codes as `Settings::validate`.
     public func validate(remote: Bool) throws {
         guard Settings.efforts.contains(effort) else { throw DuskError.invalidEffort }
+        try SystemPrompt.validate(prompt)
         guard (65...200).contains(zoom) else { throw DuskError.invalidZoom }
         guard (5...600).contains(timeout), (1...300).contains(commandTimeout) else { throw DuskError.invalidTimeout }
         guard autoLimit == 0 || outputLimit <= autoLimit, outputLimit >= 0, (0...999_999).contains(steps) else {

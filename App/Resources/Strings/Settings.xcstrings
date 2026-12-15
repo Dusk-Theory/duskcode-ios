@@ -1720,6 +1720,57 @@
         }
       }
     },
+    "prompt_appended" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After your text the app adds, in this order: the chat's mode and the snippets you mention, the colour-label guide, the project's instructions and the chat's notes, then its own notes: the chat's folder, today's date, the task board and, for scheduled and Shortcuts runs, that nobody can approve anything. The tool descriptions go with the request. Your text cannot remove or come after these notes."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "После вашего текста приложение добавляет по порядку: режим чата и упомянутые сниппеты, памятку о цветных метках, инструкции проекта и заметки чата, а затем свои заметки: папку чата, сегодняшнюю дату, доску задач и, для запусков по расписанию и из Быстрых команд, что одобрить ничего нельзя. Описания инструментов уходят вместе с запросом. Ваш текст не может убрать эти заметки или встать после них."
+          }
+        }
+      }
+    },
+    "prompt_appended_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Always added by the app"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всегда добавляет приложение"
+          }
+        }
+      }
+    },
+    "prompt_count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@ characters"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@ символов"
+          }
+        }
+      }
+    },
     "prompt_name" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1733,6 +1784,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Имя (a-z, 0-9, - и _)"
+          }
+        }
+      }
+    },
+    "prompt_reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset to default"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сбросить к стандартному"
           }
         }
       }

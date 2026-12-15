@@ -106,16 +106,18 @@ extension Engine {
         // Made before the message is stored, so a failure leaves nothing half done.
         let folder = try sessionFolder(chat, store)
         let saved = chat > 0 ? folder : nil
-        var prompt = [plan.prompt]
-        if let saved { prompt.append(Self.folderNote(saved, inProject: project != nil)) }
-        prompt.append(Connectors.timeNote(dependencies.now()))
-        if unattended { prompt.append(Self.unattendedNote) }
+        // The user's text (master prompt, mode, snippets, project and chat notes) comes
+        // first; the app's notes always follow it (`SystemPrompt`).
+        var notes: [String] = []
+        if let saved { notes.append(Self.folderNote(saved, inProject: project != nil)) }
+        notes.append(Connectors.timeNote(dependencies.now()))
+        if unattended { notes.append(Self.unattendedNote) }
         // The board outlives summaries and relaunches: a turn starts by seeing it.
         let board = TaskBoard(try store.tasks(chat: chat))
         if board.hasOpen, dependencies.tools.offered(settings).contains(where: { $0.name == TasksTool.name }) {
-            prompt.append("Your task board for this chat (the tasks tool):\n" + board.text)
+            notes.append("Your task board for this chat (the tasks tool):\n" + board.text)
         }
-        settings.prompt = prompt.filter { !$0.isEmpty }.joined(separator: "\n\n")
+        settings.prompt = SystemPrompt.compose(user: plan.prompt, notes: notes)
         return Prepared(history: history, settings: settings, key: key, project: project, folder: folder, trimAt: trimAt)
     }
 

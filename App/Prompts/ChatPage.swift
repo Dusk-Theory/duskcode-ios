@@ -1,5 +1,5 @@
-// Agent › Chat: the system prompt, the modes a chat can run in, saved snippets, and
-// whether a project's AGENTS.md / CLAUDE.md is read.
+// Agent › Chat: the modes a chat can run in, saved snippets, and whether a project's
+// AGENTS.md / CLAUDE.md is read. The master prompt has its own page (`SystemPromptPage`).
 import DuskCore
 import SwiftUI
 
@@ -12,19 +12,11 @@ struct ChatPage: View {
     @State private var editing: Prompt?
 
     var body: some View {
-        Section {
-            TextField(uiString("system_instruction", table: .settings), text: $draft.settings.prompt, axis: .vertical)
-                .lineLimit(4...14)
-        } header: {
-            Text(SettingRow.systemPrompt.title)
-        } footer: {
-            Text(uiString("prompt_scope", table: .settings))
-        }
-        .sheet(item: $editing, onDismiss: reload) { prompt in
-            PromptEditor(vm: vm, prompt: prompt)
-        }
-        .task { reload() }
         list(SettingRow.modes.title, catalog.modes, kind: .mode, footer: "modes_hint")
+            .sheet(item: $editing, onDismiss: reload) { prompt in
+                PromptEditor(vm: vm, prompt: prompt)
+            }
+            .task { reload() }
         list(SettingRow.snippets.title, catalog.snippets, kind: .snippet, footer: "snippets_hint")
         if !s.projects.isEmpty {
             Section {

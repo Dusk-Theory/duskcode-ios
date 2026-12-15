@@ -66,6 +66,8 @@ extension DuskError {
     public static let invalidProvider = DuskError("dusk.invalid_provider")
     public static let keyRequired = DuskError("dusk.key_required")
     public static let invalidPrompt = DuskError("dusk.invalid_prompt")
+    /// A master system prompt past `SystemPrompt.maxCharacters`.
+    public static let promptTooLong = DuskError("dusk.prompt_too_long")
     public static let invalidPolicy = DuskError("dusk.invalid_policy")
     // attachments and artifacts (iOS)
     /// A picture whose file or canvas is past `ImagePreparer`'s limits.

@@ -17,7 +17,7 @@ private let core: Set<String> = [
     "generation", "stream_failed", "server_timeout", "connection", "window", "http", "status", "catalog",
     "empty_catalog", "empty_response", "unknown_tool", "missing_command", "invalid_command", "result_too_large",
     "chat_folder", "invalid_provider", "key_required", "invalid_prompt", "invalid_policy", "invalid_connector",
-    "invalid_mcp",
+    "invalid_mcp", "prompt_too_long",
     "image_too_large", "unreadable_image", "file_too_large", "missing_source", "unsupported_pictures", "missing_artifact",
     "invalid_schedule", "schedule_past", "schedule_interval", "too_many_schedules", "project_required",
 ]

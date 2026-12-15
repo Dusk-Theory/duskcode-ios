@@ -16,7 +16,7 @@ public enum SettingsGroup: String, CaseIterable, Sendable {
 
 /// A page of the settings, in list order.
 public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
-    case models, tools, connectors, chat, scheduled
+    case models, tools, connectors, prompt, chat, scheduled
     case approvals, limits, secrets
     case appearance, language, notifications, usage, logs, setup
 
@@ -24,7 +24,7 @@ public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
 
     public var group: SettingsGroup {
         switch self {
-        case .models, .tools, .connectors, .chat, .scheduled: .agent
+        case .models, .tools, .connectors, .prompt, .chat, .scheduled: .agent
         case .approvals, .limits, .secrets: .safety
         case .appearance, .language, .notifications, .usage, .logs, .setup: .app
         }
@@ -40,6 +40,7 @@ public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
         case DuskError.invalidTimeout.code, DuskError.invalidLimits.code: .limits
         case DuskError.invalidZoom.code: .appearance
         case DuskError.invalidPrompt.code: .chat
+        case DuskError.promptTooLong.code: .prompt
         case DuskError.invalidConnector.code, DuskError.invalidMCP.code: .connectors
         default: nil
         }
@@ -70,7 +71,8 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .providers, .defaultModel, .effort, .stream: .models
         case .terminalTool: .tools
         case .searchBackend, .webConnectors: .connectors
-        case .systemPrompt, .modes, .snippets, .instructions: .chat
+        case .systemPrompt: .prompt
+        case .modes, .snippets, .instructions: .chat
         case .scheduledTasks: .scheduled
         case .accessMode, .steps: .approvals
         case .outputLimit, .serverTimeout, .commandTimeout, .window: .limits
@@ -94,7 +96,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .terminalTool: "terminal tool tools commands shell files read edit write search tasks"
         case .searchBackend: "search web duckduckgo searxng brave key"
         case .webConnectors: "connectors web fetch internet images wikimedia open url links"
-        case .systemPrompt: "system prompt instructions"
+        case .systemPrompt: "system prompt master base default instructions reset"
         case .modes: "modes plan"
         case .snippets: "snippets prompts mentions @"
         case .instructions: "agents.md claude.md project instructions"

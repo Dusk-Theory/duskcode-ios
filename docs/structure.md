@@ -83,7 +83,7 @@ App/                                       1
   Logs/                                    5
   Markdown/                                7
   Projects/                                1
-  Prompts/                                 3
+  Prompts/                                 4
   Providers/                               4
   Scheduled/                               7
   Search/                                  3
@@ -150,9 +150,11 @@ App/                                       1
   кода, подсветка, цветные метки, ссылки только http(s) после подтверждения, кэш. Не
   здесь: разбор Markdown и подсветка по токенам (ядро, `Text/`).
 - `Projects/` — список проектов и форма проекта.
-- `Prompts/` — сохранённые промпты на экране: страница Agent › Chat (системный промпт,
-  режимы, сниппеты, файл инструкций проекта), лист промптов композера, файлы в
-  Application Support. Не здесь: формат и проверка промптов (ядро, `Prompts/`).
+- `Prompts/` — сохранённые промпты на экране: страница Agent › System prompt (главный
+  промпт с пределом в 20 000 символов, «Сбросить к стандартному» и что приложение всегда
+  добавляет после него), страница Agent › Chat (режимы, сниппеты, файл инструкций
+  проекта), лист промптов композера, файлы в Application Support. Не здесь: формат и
+  проверка промптов и порядок системного текста (ядро, `Prompts/`).
 - `Providers/` — профили провайдеров и модели: форма провайдера с проверкой, лист
   «Модель и рассуждение» для чата, ползунок рассуждения, недавние модели. Не здесь:
   запросы к серверу (ядро, `Provider/`), ключи (`Credentials/`).
@@ -232,7 +234,7 @@ Packages/DuskCore/Sources/DuskCore/        1
   Images/                                  6
   Logs/                                    4
   Project/                                 1
-  Prompts/                                 2
+  Prompts/                                 3
   Provider/                               12
   Request/                                 1
   Schedule/                                2
@@ -310,8 +312,10 @@ Packages/DuskCore/Sources/DuskCore/        1
   идут во встроенную оболочку. Не здесь: файлы в папке (DuskShell, `Project/`) и SQL
   (`Store/`).
 - `Prompts/` — сохранённые промпты: сниппеты `@name` и режимы чата (`Prompt`,
-  `PromptCatalog`) и их файлы (`PromptLibrary`). Не здесь: что из них читает модель
-  (`Config/TurnSettings.swift`).
+  `PromptCatalog`) и их файлы (`PromptLibrary`); главный системный промпт
+  (`SystemPrompt`: предел, умолчание и порядок — текст пользователя первым, заметки
+  приложения о папке, дате, запуске без присмотра и доске задач всегда после него). Не
+  здесь: что из них читает модель (`Config/TurnSettings.swift`).
 - `Provider/` — профили провайдеров, Chat Completions: `ChatProvider`, `OpenAIProvider`, транспорт, чтение JSON и
   SSE, окно вызовов инструмента, каталог `ModelInfo`. Не здесь: ключ (Keychain в
   приложении) и выполнение команд.
@@ -412,7 +416,7 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
   Engine/                                  9
   Images/                                  2
   Logs/                                    2
-  Prompts/                                 1
+  Prompts/                                 2
   Provider/                                2
   Request/                                 1
   Schedule/                                3

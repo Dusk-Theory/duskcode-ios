@@ -17,6 +17,7 @@ extension SettingsPage {
         case .models: uiString("page_models", table: .settings)
         case .tools: uiString("page_tools", table: .settings)
         case .connectors: uiString("page_connectors", table: .connectors)
+        case .prompt: uiString("system_prompt", table: .settings)
         case .chat: uiString("page_chat", table: .settings)
         case .scheduled: uiString("scheduled", table: .scheduled)
         case .approvals: uiString("page_approvals", table: .settings)
@@ -36,6 +37,7 @@ extension SettingsPage {
         case .models: "cpu"
         case .tools: "terminal_window"
         case .connectors: "cloud"
+        case .prompt: "note_pencil"
         case .chat: "pencil"
         case .scheduled: "clock"
         case .approvals: "check"

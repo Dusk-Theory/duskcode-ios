@@ -664,6 +664,23 @@
         }
       }
     },
+    "core_prompt_too_long" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The system prompt is longer than 20,000 characters."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Системный промпт длиннее 20 000 символов."
+          }
+        }
+      }
+    },
     "core_result_too_large" : {
       "extractionState" : "manual",
       "localizations" : {
