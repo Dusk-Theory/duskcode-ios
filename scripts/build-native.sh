@@ -127,16 +127,20 @@ done
 
 # The output is up to date when it was built by this script and these helper files, with
 # the same Xcode, SDKs and signing identity, and every framework is still there.
+# Each input is read into a variable first: inside a pipeline a failing xcodebuild or xcrun
+# would not change the status, and a stamp of missing versions would match the next one.
 inputs_hash() {
-    {
-        (cd "$ROOT" && find scripts/build-native.sh scripts/native -type f | LC_ALL=C sort |
-            xargs shasum -a 256)
-        xcodebuild -version
-        for sdk in $PLATFORMS; do
-            echo "$sdk $(xcrun --sdk "$sdk" --show-sdk-version) $(xcrun --sdk "$sdk" --show-sdk-build-version)"
-        done
-        echo "sign: ${DUSK_NATIVE_SIGN:-}"
-    } | shasum -a 256 | cut -d' ' -f1
+    local files xcode sdks="" sdk version build
+    files=$(cd "$ROOT" && find scripts/build-native.sh scripts/native -type f | LC_ALL=C sort |
+        xargs shasum -a 256) || return 1
+    xcode=$(xcodebuild -version) && [ -n "$xcode" ] || return 1
+    for sdk in $PLATFORMS; do
+        version=$(xcrun --sdk "$sdk" --show-sdk-version) && [ -n "$version" ] || return 1
+        build=$(xcrun --sdk "$sdk" --show-sdk-build-version) && [ -n "$build" ] || return 1
+        sdks+="$sdk $version $build"$'\n'
+    done
+    printf '%s\n%s\n%ssign: %s\n' "$files" "$xcode" "$sdks" "${DUSK_NATIVE_SIGN:-}" |
+        shasum -a 256 | cut -d' ' -f1
 }
 
 up_to_date() {
