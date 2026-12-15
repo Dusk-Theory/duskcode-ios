@@ -41,3 +41,10 @@ extension View {
         modifier(KeyboardWatch())
     }
 }
+
+/// Put away the software keyboard.
+@MainActor func hideKeyboard() {
+    #if canImport(UIKit)
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    #endif
+}
