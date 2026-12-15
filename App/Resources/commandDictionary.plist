@@ -254,34 +254,6 @@
 		<string>finv</string>
 		<string>file</string>
 	</array>
-	<key>open</key>
-	<array>
-		<string>SELF</string>
-		<string>open_main</string>
-		<string></string>
-		<string>no</string>
-	</array>
-	<key>openurl</key>
-	<array>
-		<string>SELF</string>
-		<string>openurl_main</string>
-		<string></string>
-		<string>no</string>
-	</array>
-	<key>pbcopy</key>
-	<array>
-		<string>SELF</string>
-		<string>pbcopy</string>
-		<string></string>
-		<string>no</string>
-	</array>
-	<key>pbpaste</key>
-	<array>
-		<string>SELF</string>
-		<string>pbpaste</string>
-		<string></string>
-		<string>no</string>
-	</array>
 	<key>printenv</key>
 	<array>
 		<string>shell.framework/shell</string>
