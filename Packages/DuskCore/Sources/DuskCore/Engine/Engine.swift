@@ -60,6 +60,8 @@ public actor Engine {
         public var incidents: (any IncidentSink)?
         /// The tools a turn may offer (`ToolCatalog.standard`; tests pass fakes).
         public var tools: ToolCatalog
+        /// What the app lends the tools (Keychain, the open_url prompt).
+        public var services: ToolServices
 
         public init(openStore: @escaping @Sendable (_ path: String) throws -> any ChatStore,
                     provider: any ChatProvider, tokens: any TokenCounter, planner: any ContextPlanner,
@@ -68,7 +70,8 @@ public actor Engine {
                     now: @escaping @Sendable () -> Date = { Date() }, folders: ChatFolders? = nil,
                     prompts: PromptLibrary? = nil,
                     instructions: @escaping @Sendable (_ project: Project) -> (file: String, text: String)? = { _ in nil },
-                    incidents: (any IncidentSink)? = nil, tools: ToolCatalog = .standard) {
+                    incidents: (any IncidentSink)? = nil, tools: ToolCatalog = .standard,
+                    services: ToolServices = .none) {
             self.openStore = openStore
             self.provider = provider
             self.tokens = tokens
@@ -82,6 +85,7 @@ public actor Engine {
             self.instructions = instructions
             self.incidents = incidents
             self.tools = tools
+            self.services = services
         }
 
         /// The real subsystems. `sealer` is asked for the database key each time the store
@@ -89,7 +93,7 @@ public actor Engine {
         public static func live(sealer: @escaping @Sendable () throws -> Sealer, prompts: PromptLibrary? = nil,
                                 instructions: @escaping @Sendable (_ project: Project) -> (file: String, text: String)? = { _ in nil },
                                 folders: ChatFolders? = nil, incidents: (any IncidentSink)? = nil,
-                                tools: ToolCatalog = .standard) -> Dependencies {
+                                tools: ToolCatalog = .standard, services: ToolServices = .none) -> Dependencies {
             let tokens = O200kTokenCounter()
             let provider = RoutingProvider(fallback: OpenAIProvider(tokens: tokens, planner: DefaultContextPlanner(tokens: tokens)),
                                            wire: { settings in
@@ -108,7 +112,8 @@ public actor Engine {
                 prompts: prompts,
                 instructions: instructions,
                 incidents: incidents,
-                tools: tools
+                tools: tools,
+                services: services
             )
         }
     }

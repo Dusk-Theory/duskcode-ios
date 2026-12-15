@@ -5,7 +5,8 @@ import Foundation
 ///
 /// A turn offers the enabled ones: none while the "Allow tools" switch
 /// (`Settings.terminalTool`, the name Android kept) is off or the chat's mode has no tools,
-/// else every tool not named in `Settings.toolsOff`.
+/// else every tool not named in `Settings.toolsOff` that its own settings allow
+/// (`AgentTool.isOffered`).
 public struct ToolCatalog: Sendable {
     public let tools: [any AgentTool]
 
@@ -25,6 +26,11 @@ public struct ToolCatalog: Sendable {
         EditFileTool(),
         WriteFileTool(),
         TasksTool(),
+        WebTool.fetch,
+        WebTool.search,
+        WebTool.imageSearch,
+        WebTool.displayImage,
+        WebTool.openURL,
     ])
 
     public var names: [String] { tools.map(\.name) }
@@ -36,7 +42,7 @@ public struct ToolCatalog: Sendable {
     /// The tools a turn with `settings` offers.
     public func offered(_ settings: Settings) -> [any AgentTool] {
         guard settings.terminalTool else { return [] }
-        return tools.filter { !settings.toolsOff.contains($0.name) }
+        return tools.filter { !settings.toolsOff.contains($0.name) && $0.isOffered(settings) }
     }
 
     public func specs(_ settings: Settings) -> [ToolSpec] {

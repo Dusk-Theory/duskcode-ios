@@ -41,6 +41,9 @@ public protocol AgentTool: Sendable {
     var access: ToolAccess { get }
     /// The description for the turn's settings; most tools return `description`.
     func description(for settings: Settings) -> String
+    /// Whether a turn with `settings` offers the tool besides the switches on Agent › Tools
+    /// (the web tools follow Settings › Connectors). Most tools return true.
+    func isOffered(_ settings: Settings) -> Bool
     /// One line for the step row and the approval dialog, e.g. "Edit src/app.swift".
     func summary(_ arguments: ToolArguments) -> String
     /// Do the call. Throws `ToolFailure` for anything the model should read and correct.
@@ -49,17 +52,20 @@ public protocol AgentTool: Sendable {
 
 extension AgentTool {
     public func description(for settings: Settings) -> String { description }
+    public func isOffered(_ settings: Settings) -> Bool { true }
 }
 
-/// What one run gave: the text the model reads and, for a tool that changed files, the
-/// diff the step shows.
+/// What one run gave: the text the model reads, for a tool that changed files the diff
+/// the step shows, and for `display_image` the id of the card it stored.
 public struct ToolOutput: Sendable, Equatable {
     public var text: String
     public var changes: Changes?
+    public var image: String?
 
-    public init(text: String, changes: Changes? = nil) {
+    public init(text: String, changes: Changes? = nil, image: String? = nil) {
         self.text = text
         self.changes = changes
+        self.image = image
     }
 }
 

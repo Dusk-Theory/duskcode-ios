@@ -8,6 +8,8 @@ import SwiftUI
 struct StepRow: View {
     let index: Int
     let step: ActivityStep
+    /// Tools whose output is web content (`Untrusted.wrap`).
+    static let untrusted: Set<String> = ["web_fetch", "web_search", "image_search"]
     @Environment(\.zoom) private var zoom
     @State private var open = false
 
@@ -32,6 +34,8 @@ struct StepRow: View {
                         Text(place + " · " + status + " · " + duration(report.elapsed))
                             .font(Dusk.text(12 * zoom))
                             .foregroundStyle(report.code == 0 && !step.stopped ? Dusk.mint : Dusk.warning)
+                        // What the model read here came from the internet.
+                        if let tool = step.tool, Self.untrusted.contains(tool) { UntrustedLabel().padding(.top, 3) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }

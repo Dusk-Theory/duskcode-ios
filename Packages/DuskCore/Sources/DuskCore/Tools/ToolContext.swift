@@ -1,5 +1,6 @@
 // What a native tool may use while it runs: the chat's folders, what was read in the chat,
-// the differ and the chat's task board. Built by the engine for each call.
+// the differ, the chat's task board, the connector settings and the app's services.
+// Built by the engine for each call.
 import Foundation
 
 public struct ToolContext: Sendable {
@@ -12,15 +13,21 @@ public struct ToolContext: Sendable {
     public let reads: ReadLedger
     public let differ: any Differ
     public let board: TaskBoardAccess
+    /// Settings › Connectors as the turn started (search backend, SearXNG server).
+    public let connectors: ConnectorSettings
+    public let services: ToolServices
     public let now: @Sendable () -> Date
 
     public init(chat: Int64, scope: FileScope? = nil, reads: ReadLedger = ReadLedger(), differ: any Differ,
-                board: TaskBoardAccess = .none, now: @escaping @Sendable () -> Date = { Date() }) {
+                board: TaskBoardAccess = .none, connectors: ConnectorSettings = .default, services: ToolServices = .none,
+                now: @escaping @Sendable () -> Date = { Date() }) {
         self.chat = chat
         self.scope = scope
         self.reads = reads
         self.differ = differ
         self.board = board
+        self.connectors = connectors
+        self.services = services
         self.now = now
     }
 
@@ -34,6 +41,22 @@ public struct ToolContext: Sendable {
 
     /// Unix milliseconds.
     public var stamp: Int64 { Int64((now().timeIntervalSince1970 * 1000).rounded()) }
+}
+
+/// What the app lends the tools: the Keychain (the Brave key of web_search) and the user's
+/// answer to a link the model offers (open_url).
+public struct ToolServices: Sendable {
+    public var secrets: any SecretStore
+    public var openURL: @Sendable (_ url: URL, _ reason: String?) async -> OpenURLChoice
+
+    public init(secrets: any SecretStore,
+                openURL: @escaping @Sendable (_ url: URL, _ reason: String?) async -> OpenURLChoice) {
+        self.secrets = secrets
+        self.openURL = openURL
+    }
+
+    /// No secrets, every link declined (tests, previews).
+    public static let none = ToolServices(secrets: MemorySecretStore(), openURL: { _, _ in .declined })
 }
 
 /// The chat's task board as the engine keeps it: read it, write it back whole.

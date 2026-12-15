@@ -43,9 +43,13 @@ public struct FileScope: Sendable, Equatable {
     public static let maxComponents = 64
 
     public let roots: [Root]
+    /// The chat's session folder (its real path), where `display_image` keeps cards; nil
+    /// when the chat has none.
+    public let chatFolder: URL?
 
-    init(roots: [Root]) {
+    init(roots: [Root], chatFolder: URL? = nil) {
         self.roots = roots
+        self.chatFolder = chatFolder
     }
 
     /// The scope of a chat: `project` is the project path relative to `workspace`, `folder`
@@ -54,17 +58,21 @@ public struct FileScope: Sendable, Equatable {
     /// link is left out; nil when nothing is left.
     public init?(workspace: URL, project: String?, folder: String?) {
         var roots: [Root] = []
+        var chatFolder: URL?
         if let project, !project.isEmpty, let url = Self.folder(project, in: workspace) {
             roots.append(Self.root(url, prefix: ""))
         }
         if let folder, !folder.isEmpty {
             let url = folder.hasPrefix("/") ? URL(filePath: folder, directoryHint: .isDirectory) : Self.folder(folder, in: workspace)
             if let url, Self.kind(url) == .directory {
-                roots.append(Self.root(url, prefix: roots.isEmpty ? "" : (folder.hasPrefix("/") ? "" : folder)))
+                let root = Self.root(url, prefix: roots.isEmpty ? "" : (folder.hasPrefix("/") ? "" : folder))
+                roots.append(root)
+                if !root.path.isEmpty { chatFolder = URL(filePath: root.path, directoryHint: .isDirectory) }
             }
         }
         guard !roots.isEmpty, roots.allSatisfy({ !$0.path.isEmpty }) else { return nil }
         self.roots = roots
+        self.chatFolder = chatFolder
     }
 
     private static func root(_ url: URL, prefix: String) -> Root {

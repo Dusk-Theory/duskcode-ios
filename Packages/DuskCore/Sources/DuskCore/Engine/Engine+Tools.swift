@@ -75,10 +75,12 @@ extension Engine {
         let started = ContinuousClock.now
         var report = Report(code: 0)
         let text: String
+        var image: String?
         do {
             let output = try await tool.run(call.arguments, context: context)
             text = output.text
             report.changes = output.changes
+            image = output.image
         } catch let failure as ToolFailure {
             text = Self.failed(failure)
             report.code = 1
@@ -92,17 +94,18 @@ extension Engine {
         let passed = (ContinuousClock.now - started).components
         report.elapsed = passed.seconds * 1000 + passed.attoseconds / 1_000_000_000_000_000
         try Task.checkCancellation()
-        return try record(command, output: text, report: report, turn: serial)
+        return try record(command, output: text, report: report, image: image, turn: serial)
     }
 
     /// Store the step of a native call with the turn's message and show it; the turn goes
     /// on with `output`.
-    private func record(_ command: Command, output: String, report: Report, turn serial: UInt64) throws -> String {
+    private func record(_ command: Command, output: String, report: Report, image: String? = nil,
+                        turn serial: UInt64) throws -> String {
         guard var turn, turn.serial == serial, let store else { throw DuskError.stopped }
         var command = command
         command.root = turn.root
         command.message = turn.message
-        try store.record(message: turn.message, activity: ActivityStep(command, output: output, report: report))
+        try store.record(message: turn.message, activity: ActivityStep(command, output: output, report: report, image: image))
         turn.live += dependencies.tokens.count(command.text) + dependencies.tokens.count(output)
         self.turn = turn
         // The step (and whatever the tool changed, such as the board) reaches the screen now.
@@ -117,7 +120,7 @@ extension Engine {
             save: { [weak self] tasks in try await self?.saveBoard(chat, tasks) }
         )
         return ToolContext(chat: chat, scope: turn.scope, reads: reads, differ: dependencies.differ, board: board,
-                           now: dependencies.now)
+                           connectors: turn.connectors, services: dependencies.services, now: dependencies.now)
     }
 
     private func board(_ chat: Int64) throws -> [AgentTask] {

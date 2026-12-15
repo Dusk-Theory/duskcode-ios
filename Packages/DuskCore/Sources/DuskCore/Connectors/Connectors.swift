@@ -1,5 +1,5 @@
-// The connectors the user switched on, ready for the tool registry, and the prompt line
-// with the current date and time.
+// The connectors the user switched on (as `ConnectorTool`s, for tests and callers outside
+// the registry; turns use `WebTool`) and the prompt line with the current date.
 import Foundation
 
 public enum Connectors {
@@ -21,16 +21,17 @@ public enum Connectors {
         return tools
     }
 
-    /// "Current date and time: Tuesday, 15 December 2026, 14:05 (Europe/Moscow, UTC+03:00)."
-    /// Minutes, not seconds: the line changes the prompt (and its cache) at most once a minute.
+    /// "Current date: Tuesday, 15 December 2026 (Europe/Moscow, UTC+03:00)."
+    /// The date only: the system prompt stays the same all day, so the provider's prompt
+    /// cache holds; the model has the zone to reason about times.
     public static func timeNote(_ date: Date, zone: TimeZone = .current) -> String {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
         format.timeZone = zone
-        format.dateFormat = "EEEE, d MMMM yyyy, HH:mm"
+        format.dateFormat = "EEEE, d MMMM yyyy"
         let offset = zone.secondsFromGMT(for: date)
         let sign = offset < 0 ? "-" : "+"
         let utc = String(format: "UTC%@%02d:%02d", sign, abs(offset) / 3600, abs(offset) % 3600 / 60)
-        return "Current date and time: \(format.string(from: date)) (\(zone.identifier), \(utc))."
+        return "Current date: \(format.string(from: date)) (\(zone.identifier), \(utc))."
     }
 }

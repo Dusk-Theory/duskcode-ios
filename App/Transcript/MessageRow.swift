@@ -15,10 +15,14 @@ struct MessageRow: View {
                 Bubble(item: item, url: vm.sourceURL)
                     .messageMenu(message, s: s, vm: vm)
                     .swipeToQuote { vm.quote(message.content) }
-                if !item.steps.isEmpty { TurnActivity(steps: item.steps) }
+                if !item.steps.isEmpty {
+                    TurnActivity(steps: item.steps)
+                    StepImages(steps: item.steps, s: s)
+                }
             } else {
                 TurnActivity(steps: item.steps, elapsed: message.elapsed, detail: message.detail)
                     .swipeToQuote { vm.quote(message.content) }
+                StepImages(steps: item.steps, s: s)
                 ResponseText(raw: message.content, s: s, vm: vm)
                     .padding(.top, 2)
                     .messageMenu(message, s: s, vm: vm)

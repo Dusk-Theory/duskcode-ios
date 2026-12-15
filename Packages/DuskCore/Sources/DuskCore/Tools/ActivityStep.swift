@@ -28,9 +28,12 @@ public struct ActivityStep: Codable, Sendable, Equatable {
     /// The native tool; nil for a terminal command.
     public var tool: String?
     public var arguments: String?
+    /// The image card the step showed (`display_image`): its id in the chat's session
+    /// folder (`ImageStore`). iOS-only key.
+    public var image: String?
 
     public init(command: String, termux: Bool, path: String, output: String, stopped: Bool, report: Report = Report(),
-                tool: String? = nil, arguments: String? = nil) {
+                tool: String? = nil, arguments: String? = nil, image: String? = nil) {
         self.command = command
         self.termux = termux
         self.path = path
@@ -39,14 +42,16 @@ public struct ActivityStep: Codable, Sendable, Equatable {
         self.report = report
         self.tool = tool
         self.arguments = arguments
+        self.image = image
     }
 
     /// The step of `command` with what came of it. Output and arguments are capped at
     /// `maxText` characters: the transcript is not an archive of file contents.
-    public init(_ command: Command, output: String, stopped: Bool = false, report: Report = Report()) {
+    public init(_ command: Command, output: String, stopped: Bool = false, report: Report = Report(), image: String? = nil) {
         self.init(command: command.text, termux: command.isTerminal && command.termux, path: command.root,
                   output: Self.capped(output), stopped: stopped, report: report,
-                  tool: command.isTerminal ? nil : command.tool, arguments: command.arguments.map(Self.capped))
+                  tool: command.isTerminal ? nil : command.tool, arguments: command.arguments.map(Self.capped),
+                  image: image)
     }
 
     public static let maxText = 4096

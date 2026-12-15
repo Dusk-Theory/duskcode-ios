@@ -110,5 +110,36 @@ import Testing
 @Test func theTimeLineNamesTheZone() {
     let date = Date(timeIntervalSince1970: 1_797_336_000) // 2026-12-15 12:00 UTC
     let line = Connectors.timeNote(date, zone: TimeZone(identifier: "Europe/Moscow")!)
-    #expect(line == "Current date and time: Tuesday, 15 December 2026, 15:00 (Europe/Moscow, UTC+03:00).")
+    #expect(line == "Current date: Tuesday, 15 December 2026 (Europe/Moscow, UTC+03:00).")
+}
+
+@Test func theWebToolsFollowTheConnectorSwitches() {
+    var settings = Settings()
+    settings.terminalTool = true
+    let web = ["web_fetch", "web_search", "image_search", "display_image", "open_url"]
+    #expect(web.allSatisfy(ToolCatalog.standard.specs(settings).map(\.name).contains))
+    settings.connectors = ConnectorSettings(webFetch: false, webSearch: true, images: false, openURL: false)
+    let offered = Set(ToolCatalog.standard.specs(settings).map(\.name))
+    #expect(offered.contains("web_search") && offered.isDisjoint(with: ["web_fetch", "image_search", "display_image", "open_url"]))
+    #expect(WebTool.fetch.access == .network && WebTool.displayImage.access == .write && WebTool.openURL.access == .read)
+}
+
+@Test func theWebToolsCheckArgumentsAndAskThroughTheApp() async throws {
+    #expect(throws: ToolFailure.self) { try ToolCall.parse(#"{"url":"https://a.example","depth":2}"#, for: WebTool.fetch) }
+    #expect(throws: ToolFailure.self) { try ToolCall.parse(#"{"query":"x","count":11}"#, for: WebTool.search) }
+    let call = try ToolCall.parse(#"{"url":"https://a.example/p?token=1","reason":"docs"}"#, for: WebTool.openURL)
+    #expect(WebTool.openURL.summary(call.arguments) == "Offer link a.example/p")
+    let asked = Locked<[String]>([])
+    let services = ToolServices(secrets: MemorySecretStore(), openURL: { url, reason in
+        asked.with { $0.append("\(url.absoluteString) \(reason ?? "")") }
+        return .opened
+    })
+    let context = ToolContext(chat: 1, differ: LineDiffer(), services: services)
+    #expect(try await WebTool.openURL.run(call.arguments, context: context).text == "The user opened the link.")
+    #expect(asked.get == ["https://a.example/p?token=1 docs"])
+    // A declined link and a chat without a folder are answers for the model, not crashes.
+    let declined = ToolContext(chat: 1, differ: LineDiffer())
+    await #expect(throws: ToolFailure("The user declined.")) { try await WebTool.openURL.run(call.arguments, context: declined) }
+    let image = try ToolCall.parse(#"{"url":"https://a.example/x.png"}"#, for: WebTool.displayImage)
+    await #expect(throws: ToolFailure.self) { try await WebTool.displayImage.run(image.arguments, context: declined) }
 }

@@ -50,7 +50,7 @@ final class ChatViewModel {
     /// `preferences` nil keeps the command mode in memory only (tests).
     init(engine: Engine = Engine(dependencies: .live(sealer: { try DatabaseKey().sealer() }, prompts: PromptFiles.library,
                                                      instructions: { PromptFiles.instructions($0) }, folders: .app,
-                                                     incidents: AppLog.store)),
+                                                     incidents: AppLog.store, services: .app)),
          secrets: any SecretStore = KeychainSecretStore(), preferences: ProtectedPreferences? = ProtectedPreferences(),
          database: String? = nil, runs: AgentRuns = AgentRuns()) {
         self.engine = engine

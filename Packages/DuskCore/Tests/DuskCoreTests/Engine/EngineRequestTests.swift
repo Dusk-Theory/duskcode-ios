@@ -55,7 +55,7 @@ import Testing
     let request = try #require(f.provider.requests.last)
     #expect(request.history.map(\.content) == ["first", "third", "re: third", "fourth"])
     #expect(request.trimAt == 60)
-    #expect(request.settings.prompt.hasPrefix("system\n\nuse make\n\nbe brief\n\nCurrent date and time: "))
+    #expect(request.settings.prompt.hasPrefix("system\n\nuse make\n\nbe brief\n\nCurrent date: "))
     #expect(request.settings.termux)
     // The stored settings are untouched by what one request needed.
     #expect(done.settings.prompt == "system" && done.settings.termux == false)

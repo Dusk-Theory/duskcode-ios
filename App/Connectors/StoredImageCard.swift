@@ -76,3 +76,33 @@ struct UntrustedLabel: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+/// The cards `display_image` stored during a turn, under its "Worked for" row. A card whose
+/// record is gone (the folder was cleaned) is left out.
+struct StepImages: View {
+    let steps: [ActivityStep]
+    let s: Snapshot
+
+    @State private var cards: [StoredImage] = []
+
+    var body: some View {
+        let ids = steps.compactMap(\.image)
+        if !ids.isEmpty, let folder {
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(cards) { StoredImageCard(folder: folder, card: $0) }
+            }
+            .padding(.vertical, 6)
+            .task(id: ids) {
+                let store = ImageStore(sessionFolder: folder)
+                cards = await Task.detached { ids.compactMap(store.card) }.value
+            }
+        }
+    }
+
+    /// The active chat's session folder: absolute for a temporary chat, else in the workspace.
+    private var folder: URL? {
+        guard let path = s.chats.first(where: { $0.id == s.active })?.folder, !path.isEmpty else { return nil }
+        return path.hasPrefix("/") ? URL(filePath: path, directoryHint: .isDirectory)
+            : IOSSystemShell.workspace.appending(path: path, directoryHint: .isDirectory)
+    }
+}

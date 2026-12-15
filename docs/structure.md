@@ -200,7 +200,7 @@ Packages/DuskCore/Sources/DuskCore/        1
   Changes/                                 3
   Composer/                                4
   Config/                                  5
-  Connectors/                              8
+  Connectors/                              9
     Search/                                4
   Context/                                 5
     Tokenizer/                             4
@@ -214,7 +214,7 @@ Packages/DuskCore/Sources/DuskCore/        1
   Search/                                  2
   Secrets/                                 1
   Setup/                                   3
-  Store/                                   9
+  Store/                                  10
   Tasks/                                   2
   Text/                                    6
     Syntax/                                2
@@ -249,9 +249,12 @@ Packages/DuskCore/Sources/DuskCore/        1
   `run(arguments)`» (`ConnectorTool`): `web_fetch` с листанием страниц, `web_search`,
   `image_search` (Wikimedia Commons с лицензией), `display_image` (в папку чата),
   `open_url` (с подтверждением); настройки `ConnectorSettings`, сборка включённых
-  инструментов и строка с датой и временем для системного промпта (`Connectors`), пометка
-  `Untrusted`. `Connectors/Search/` — `SearchBackend`: DuckDuckGo HTML (экспериментально,
-  с ошибкой на капчу), SearXNG, Brave (D21). Не здесь: HTTP (`Web/`), реестр инструментов.
+  инструментов и строка с датой (без времени, чтобы кэш промпта жил весь день) для
+  системного промпта (`Connectors`), пометка `Untrusted`. `WebTool` регистрирует их в
+  `ToolCatalog` как `AgentTool`: схема с пределами, класс доступа (`network`, у
+  `display_image` — `write`, `open_url` спрашивает сам через `ToolServices.openURL`) и
+  переключатели `ConnectorSettings`. `Connectors/Search/` — `SearchBackend`: DuckDuckGo
+  HTML (экспериментально, с ошибкой на капчу), SearXNG, Brave (D21). Не здесь: HTTP (`Web/`).
 - `Context/` — оценка следующего запроса: токенизатор o200k_base (`Tokenizer/`),
   `ContextPlanner`, `Usage`, окна известных моделей. Не здесь: каталог моделей сервера
   (`Provider/`).
@@ -382,7 +385,7 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
 
 - `Composer/` — черновик, `/команды`, `@`-слова, очередь и шкала контекста.
 - `Connectors/` — аргументы инструментов, пометка непроверенного, разбор DuckDuckGo (и его
-  капчи) и Wikimedia, настройки коннекторов, строка времени.
+  капчи) и Wikimedia, настройки коннекторов, строка даты, `WebTool` в реестре.
 - `Images/` — формат по байтам (SVG под видом PNG), бомба декомпрессии, кэш без сети, карточки
   в папке чата и ссылка вместо папки `images`.
 - `Logs/` — маскирование ключей (порт тестов оригинала и фаззинг), файл журнала: ключ из

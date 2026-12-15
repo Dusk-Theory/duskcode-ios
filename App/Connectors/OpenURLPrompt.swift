@@ -84,3 +84,10 @@ private struct OpenURLPrompts: ViewModifier {
         }
     }
 }
+
+extension ToolServices {
+    /// The Keychain and the open_url sheet.
+    static let app = ToolServices(secrets: KeychainSecretStore(), openURL: { url, reason in
+        await OpenURLBroker.shared.ask(url, reason: reason)
+    })
+}
