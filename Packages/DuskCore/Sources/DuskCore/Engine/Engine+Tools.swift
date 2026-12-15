@@ -111,7 +111,23 @@ extension Engine {
     }
 
     func toolContext(_ turn: Turn) -> ToolContext {
-        ToolContext(chat: turn.chat, scope: turn.scope, reads: reads, differ: dependencies.differ, now: dependencies.now)
+        let chat = turn.chat
+        let board = TaskBoardAccess(
+            load: { [weak self] in try await self?.board(chat) ?? [] },
+            save: { [weak self] tasks in try await self?.saveBoard(chat, tasks) }
+        )
+        return ToolContext(chat: chat, scope: turn.scope, reads: reads, differ: dependencies.differ, board: board,
+                           now: dependencies.now)
+    }
+
+    private func board(_ chat: Int64) throws -> [AgentTask] {
+        guard let store else { throw DuskError.notOpen }
+        return try store.tasks(chat: chat)
+    }
+
+    private func saveBoard(_ chat: Int64, _ tasks: [AgentTask]) throws {
+        guard let store else { throw DuskError.notOpen }
+        try store.setTasks(chat: chat, tasks: tasks)
     }
 
     static func failed(_ failure: ToolFailure) -> String { "Error: " + failure.message }

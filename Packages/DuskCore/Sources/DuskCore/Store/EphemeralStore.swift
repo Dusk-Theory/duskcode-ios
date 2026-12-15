@@ -12,6 +12,7 @@ final class EphemeralStore {
         var messages: [Message] = []
         var policy = Policy.default
         var folder = SessionFolder.pending
+        var tasks: [AgentTask] = []
     }
 
     /// Newest first.
@@ -88,6 +89,7 @@ final class EphemeralStore {
         let id = newChat(project: source.chat.project, created: created)
         entries[0].chat.title = title
         entries[0].policy = source.policy
+        entries[0].tasks = source.tasks
         entries[0].messages = source.messages[...last].map {
             var message = $0
             message.id = nextMessage
@@ -141,4 +143,8 @@ final class EphemeralStore {
     func folder(chat: Int64) throws -> SessionFolder { entries[try index(chat)].folder }
 
     func setFolder(chat: Int64, folder: String) throws { entries[try index(chat)].folder = .ready(folder) }
+
+    func tasks(chat: Int64) throws -> [AgentTask] { entries[try index(chat)].tasks }
+
+    func setTasks(chat: Int64, tasks: [AgentTask]) throws { entries[try index(chat)].tasks = tasks }
 }

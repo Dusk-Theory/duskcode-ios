@@ -104,6 +104,14 @@ public protocol ChatStore: AnyObject, Sendable {
     /// Messages of the user and the model that hold `query` (`TextFold`), newest first, at
     /// most `limit`. A store without search finds nothing.
     func search(_ query: String, limit: Int) throws -> [SearchHit]
+
+    // MARK: Task board
+
+    /// The chat's task board in order; empty when it has none. Rows that do not decode are
+    /// skipped. Forks copy the board; deleting the chat deletes it.
+    func tasks(chat: Int64) throws -> [AgentTask]
+    /// Replace the chat's board. `dusk.missing_chat` when the chat does not exist.
+    func setTasks(chat: Int64, tasks: [AgentTask]) throws
 }
 
 extension ChatStore {

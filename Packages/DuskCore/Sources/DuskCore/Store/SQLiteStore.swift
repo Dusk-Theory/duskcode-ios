@@ -56,17 +56,17 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
         }
     }
 
-    private func locked<T>(_ body: () throws -> T) rethrows -> T {
+    func locked<T>(_ body: () throws -> T) rethrows -> T {
         lock.lock()
         defer { lock.unlock() }
         return try body()
     }
 
-    private static func json(_ value: some Encodable) throws -> String {
+    static func json(_ value: some Encodable) throws -> String {
         String(decoding: try encoder.encode(value), as: UTF8.self)
     }
 
-    private static func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
+    static func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
         try JSONDecoder().decode(type, from: Data(json.utf8))
     }
 
@@ -339,6 +339,7 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
                     INSERT INTO attachments(id,message,payload) SELECT lower(hex(randomblob(16))),copied.id,a.payload
                     FROM original JOIN copied USING(n) JOIN attachments a ON a.message=original.id ORDER BY a.rowid
                     """, [.int(chat), .int(through), .int(fork)])
+                try copyTasksLocked(from: chat, to: fork)
                 try db.execute("UPDATE preferences SET active=?", [.int(fork)])
                 return fork
             }

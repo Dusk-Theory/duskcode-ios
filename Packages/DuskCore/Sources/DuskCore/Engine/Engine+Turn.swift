@@ -104,6 +104,11 @@ extension Engine {
         var prompt = [plan.prompt]
         if let saved { prompt.append(Self.folderNote(saved, inProject: project != nil)) }
         prompt.append(Connectors.timeNote(dependencies.now()))
+        // The board outlives summaries and relaunches: a turn starts by seeing it.
+        let board = TaskBoard(try store.tasks(chat: chat))
+        if board.hasOpen, dependencies.tools.offered(settings).contains(where: { $0.name == TasksTool.name }) {
+            prompt.append("Your task board for this chat (the tasks tool):\n" + board.text)
+        }
         settings.prompt = prompt.filter { !$0.isEmpty }.joined(separator: "\n\n")
         if let project { settings.termux = project.termux }
         return Prepared(history: history, settings: settings, key: key, project: project, folder: folder, trimAt: trimAt)

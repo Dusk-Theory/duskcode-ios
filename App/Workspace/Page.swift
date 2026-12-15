@@ -1,7 +1,7 @@
 /// The sheets of the app. `Workspace` presents one at a time and `Sheet` draws its content.
 enum Page: String, Identifiable, CaseIterable {
     case model, effort, context, settings, provider, chat, rename, delete, prompts, terminal
-    case permissions, navigator, projects, changes
+    case permissions, navigator, projects, changes, tasks
     /// The files of the chat's folder and project.
     case artifacts
     /// A new project for the active chat (the ⋯ menu).

@@ -34,11 +34,13 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var command: Command?
     /// A diagnostic from the turn that just ended ("dusk.…" or provider text).
     public var error: String?
+    /// The active chat's task board; nil when it is empty (iOS-only key).
+    public var tasks: [AgentTask]?
 
     public init(active: Int64, projects: [Project] = [], policy: Policy = .default, chats: [Chat] = [],
                 messages: [Message] = [], settings: Settings = .default, usage: Usage = Usage(),
                 remote: Bool = false, hasKey: Bool = false, generating: Int64? = nil, partial: String = "",
-                elapsed: Int64 = 0, command: Command? = nil, error: String? = nil) {
+                elapsed: Int64 = 0, command: Command? = nil, error: String? = nil, tasks: [AgentTask]? = nil) {
         self.active = active
         self.projects = projects
         self.policy = policy
@@ -53,6 +55,7 @@ public struct Snapshot: Codable, Sendable, Equatable {
         self.elapsed = elapsed
         self.command = command
         self.error = error
+        self.tasks = tasks
     }
 }
 

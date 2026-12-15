@@ -24,6 +24,7 @@ public struct ToolCatalog: Sendable {
         SearchFilesTool(),
         EditFileTool(),
         WriteFileTool(),
+        TasksTool(),
     ])
 
     public var names: [String] { tools.map(\.name) }

@@ -129,6 +129,7 @@ struct Workspace: View {
                     .duskHover()
                     .accessibilityLabel(uiString("terminal", table: .common))
                 }
+                TaskBoardCard(tasks: s.tasks ?? []) { show(.tasks) }
                 AccessBanner(mode: vm.commands.mode(for: s)) { show(.permissions) }
                 Composer(vm: vm, s: s, show: { show($0) })
             }

@@ -194,4 +194,15 @@ final class ChatRouter: ChatStore, @unchecked Sendable {
     func search(_ query: String, limit: Int) throws -> [SearchHit] {
         try saved.search(query, limit: limit)
     }
+
+    // MARK: Task board
+
+    func tasks(chat: Int64) throws -> [AgentTask] {
+        chat < 0 ? try memory { try $0.tasks(chat: chat) } : try saved.tasks(chat: chat)
+    }
+
+    func setTasks(chat: Int64, tasks: [AgentTask]) throws {
+        guard chat < 0 else { return try saved.setTasks(chat: chat, tasks: tasks) }
+        try memory { try $0.setTasks(chat: chat, tasks: tasks) }
+    }
 }

@@ -1,5 +1,5 @@
-// What a native tool may use while it runs: the chat's folders, what was read in the chat
-// and the differ. Built by the engine for each call.
+// What a native tool may use while it runs: the chat's folders, what was read in the chat,
+// the differ and the chat's task board. Built by the engine for each call.
 import Foundation
 
 public struct ToolContext: Sendable {
@@ -11,14 +11,16 @@ public struct ToolContext: Sendable {
     /// Files read in this chat: an edit or a write of an existing file needs one.
     public let reads: ReadLedger
     public let differ: any Differ
+    public let board: TaskBoardAccess
     public let now: @Sendable () -> Date
 
     public init(chat: Int64, scope: FileScope? = nil, reads: ReadLedger = ReadLedger(), differ: any Differ,
-                now: @escaping @Sendable () -> Date = { Date() }) {
+                board: TaskBoardAccess = .none, now: @escaping @Sendable () -> Date = { Date() }) {
         self.chat = chat
         self.scope = scope
         self.reads = reads
         self.differ = differ
+        self.board = board
         self.now = now
     }
 
@@ -32,4 +34,19 @@ public struct ToolContext: Sendable {
 
     /// Unix milliseconds.
     public var stamp: Int64 { Int64((now().timeIntervalSince1970 * 1000).rounded()) }
+}
+
+/// The chat's task board as the engine keeps it: read it, write it back whole.
+public struct TaskBoardAccess: Sendable {
+    public var load: @Sendable () async throws -> [AgentTask]
+    public var save: @Sendable (_ tasks: [AgentTask]) async throws -> Void
+
+    public init(load: @escaping @Sendable () async throws -> [AgentTask],
+                save: @escaping @Sendable (_ tasks: [AgentTask]) async throws -> Void) {
+        self.load = load
+        self.save = save
+    }
+
+    /// No board (tests of other tools).
+    public static let none = TaskBoardAccess(load: { [] }, save: { _ in throw ToolFailure("this chat has no task board") })
 }

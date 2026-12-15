@@ -126,6 +126,7 @@ final class MemoryStore: ChatStore, @unchecked Sendable {
                 return message
             }
             policies[copy.id] = policies[chat]
+            boards[copy.id] = boards[chat]
             current = copy.id
             return copy.id
         }
@@ -198,6 +199,10 @@ final class MemoryStore: ChatStore, @unchecked Sendable {
 
     func policy(chat: Int64) throws -> Policy { lock.withLock { policies[chat] ?? .default } }
     func setPolicy(chat: Int64, policy: Policy) throws { lock.withLock { policies[chat] = policy } }
+
+    private var boards: [Int64: [AgentTask]] = [:]
+    func tasks(chat: Int64) throws -> [AgentTask] { lock.withLock { boards[chat] ?? [] } }
+    func setTasks(chat: Int64, tasks: [AgentTask]) throws { lock.withLock { boards[chat] = tasks } }
 }
 
 /// One token per word.
