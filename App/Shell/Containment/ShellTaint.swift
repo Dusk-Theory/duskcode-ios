@@ -16,6 +16,9 @@ final class ShellTaint: @unchecked Sendable {
         /// The command's output pipes stayed open after Stop: something in the process still
         /// holds them (a descriptor it copied, a thread that kept running).
         case outputAbandoned
+        /// A command's thread still had not returned 5 s after Stop (`ShellRun`): it ignores
+        /// the kill, and the shell's queue waits behind it.
+        case commandAbandoned
     }
 
     /// The app's shell: a taint goes to the log and raises the chat notice. Tests give their

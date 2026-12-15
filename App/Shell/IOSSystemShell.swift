@@ -15,7 +15,9 @@
 // whole process. What stays shared between requests (the ios_system session, signal
 // handlers, open descriptors, files) is listed in Packages/IOSSystem/NATIVE.md. A command
 // that cannot be stopped would undo all of that from the background: after one, the shell
-// refuses every command until the app restarts (`ShellTaint`).
+// refuses every command until the app restarts (`ShellTaint`). A stopped command whose
+// thread has not returned 5 s later is one (`ShellRun`'s watchdog): its request is answered
+// then, so the queue never hangs unseen.
 import Foundation
 import IOSSystem
 
@@ -81,9 +83,14 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
     private var currentInput: ShellInput?
     /// Set once a command could not be stopped; from then on every request is refused.
     let taint: ShellTaint
+    /// How long a stopped command may keep its thread before the shell gives it up.
+    private let stuckAfter: DispatchTimeInterval
+    /// Requests waiting for the queue. All instances share the queue, so all share this.
+    private static let waiting = WaitingReplies()
 
-    init(taint: ShellTaint = .shared) {
+    init(taint: ShellTaint = .shared, stuckAfter: DispatchTimeInterval = .seconds(5)) {
         self.taint = taint
+        self.stuckAfter = stuckAfter
     }
 
     /// The terminal was resized. A typed line that runs now gets SIGWINCH and the new
@@ -106,6 +113,7 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         if taint.cause != nil { return Self.refused(events) }
         // A typed line's output goes to the screen only: no copy kept, no output limit, so an
         // editor or a long session is not stopped by what it draws.
+        let reply = ShellReply(taint: taint, events: events)
         let run = ShellRun(limit: request.outputLimit, keeps: request.input == nil, events: events,
                            kill: {
                                Self.sessionThread.async {
@@ -113,16 +121,22 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
                                    // Python commands ignore the thread cancel; they stop on this.
                                    PythonCommands.interrupt()
                                }
-                           })
+                           },
+                           stuckAfter: stuckAfter,
+                           onStuck: { [taint] run in Self.abandon(run, reply, taint) })
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<ShellOutput, Error>) in
+                reply.attach(continuation)
+                Self.waiting.add(reply)
                 Self.queue.async { [self] in
+                    // Answered while it waited: the queue was stuck behind a command.
+                    guard Self.waiting.remove(reply) else { return }
                     if run.reason == .cancelled {
-                        continuation.resume(throwing: CancellationError())
+                        reply.resume(.failure(CancellationError()))
                         return
                     }
                     if taint.cause != nil {
-                        continuation.resume(returning: Self.refused(events))
+                        reply.resume(.success(Self.refused(events)))
                         return
                     }
                     lock.withLock {
@@ -134,15 +148,24 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
                         current = nil
                         currentInput = nil
                     }
-                    if run.reason == .cancelled {
-                        continuation.resume(throwing: CancellationError())
-                    } else {
-                        continuation.resume(returning: output)
-                    }
+                    reply.resume(run.reason == .cancelled ? .failure(CancellationError()) : .success(output))
                 }
             }
         } onCancel: {
             run.stop(.cancelled)
+        }
+    }
+
+    /// A stopped command kept its thread (`ShellRun`'s watchdog): it may never return, and
+    /// the queue would wait behind it for good. The shell is tainted, the request is answered
+    /// with what it printed so far, and so is every request of the same shell waiting for
+    /// the queue. Whatever the queue does once the command returns, if ever, reaches no one.
+    private static func abandon(_ run: ShellRun, _ reply: ShellReply, _ taint: ShellTaint) {
+        run.note(ShellTaint.refusal)
+        taint.taint(.commandAbandoned)
+        reply.resume(run.reason == .cancelled ? .failure(CancellationError()) : .success(run.output(status: 0, elapsed: 0)))
+        for queued in waiting.removeAll(sharing: taint) {
+            queued.resume(.success(refused(queued.events)))
         }
     }
 

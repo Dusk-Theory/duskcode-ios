@@ -1,4 +1,5 @@
-// The taint of the built-in shell: set once, by the first cause, and never cleared.
+// The taint of the built-in shell: set once, by the first cause, and never cleared; and the
+// watchdog of a run that ignores its stop.
 import Foundation
 import Testing
 @testable import DuskCode
@@ -12,6 +13,38 @@ import Testing
         taint.taint(.pythonAbandoned)
         #expect(taint.cause == .outputAbandoned)
         #expect(reports.all == [.outputAbandoned])
+    }
+
+    /// ShellRun's watchdog: only a run that is still going `stuckAfter` its stop is stuck,
+    /// and it is reported once. One that ends in time, or that nobody stopped, is not.
+    @Test func onlyARunStillGoingAfterItsStopIsStuck() async throws {
+        let stuck = Counter(), ended = Counter(), unstopped = Counter()
+        let first = ShellRun(limit: 100, stuckAfter: .milliseconds(50), onStuck: { _ in stuck.add() })
+        first.begin()
+        first.stop(.timeout)
+        first.stop(.cancelled)
+        let second = ShellRun(limit: 100, stuckAfter: .milliseconds(50), onStuck: { _ in ended.add() })
+        second.begin()
+        second.stop(.cancelled)
+        second.end()
+        let third = ShellRun(limit: 100, stuckAfter: .milliseconds(50), onStuck: { _ in unstopped.add() })
+        third.begin()
+        third.interrupt()
+        // Wait for the report rather than for a fixed time: a loaded machine fires late.
+        for _ in 0..<100 where stuck.value == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(stuck.value == 1)
+        #expect(ended.value == 0)
+        #expect(unstopped.value == 0, "Ctrl-C may leave a REPL running")
+        first.end()
+        third.end()
+    }
+
+    private final class Counter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+        func add() { lock.withLock { count += 1 } }
+        var value: Int { lock.withLock { count } }
     }
 
     private final class Reports: @unchecked Sendable {

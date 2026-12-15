@@ -228,6 +228,26 @@ struct PythonCommandTests {
         }
     }
 
+    /// A stopped command whose thread has not returned `stuckAfter` later taints the shell,
+    /// and its request is answered then instead of the queue waiting behind it for good. The
+    /// stubborn command is Python catching every interrupt for 2.5 s: it ends on its own
+    /// before the shim's 3 s abandon, well after this shell's 0.3 s watchdog.
+    @Test func aCommandThatKeepsItsThreadAfterStopTaintsTheShell() async throws {
+        let taint = ShellTaint()
+        let shell = IOSSystemShell(taint: taint, stuckAfter: .milliseconds(300))
+        try await withFolder { folder in
+            let program = #"import time\nend = time.monotonic() + 2.5\nwhile time.monotonic() < end:\n"#
+                + #"    try: time.sleep(0.01)\n    except KeyboardInterrupt: pass"#
+            let stuck = try await shell.run(ShellRequest(command: "python3 -c 'exec(\"\(program)\")'", cwd: folder, timeout: 1))
+            #expect(taint.cause == .commandAbandoned)
+            #expect(stuck.code == nil)
+            #expect(stuck.text.contains(Self.refusal), "the run that taints says so")
+            let next = try await shell.run(ShellRequest(command: "echo next", cwd: folder, timeout: 5))
+            #expect(next.stdout.isEmpty, "a command ran after the taint")
+            #expect(next.text.contains(Self.refusal))
+        }
+    }
+
     /// A copy of stdout kept open keeps the shell's pipe open: the readers give up 2 s after
     /// the stop instead of blocking the shell's queue for good.
     @Test func leakedOutputDescriptorDoesNotHangTheShell() async throws {

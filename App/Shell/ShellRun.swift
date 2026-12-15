@@ -3,6 +3,8 @@
 // until it is over; `interrupt` is Ctrl-C at the terminal: one SIGINT for the program
 // running now (a REPL with its own handler keeps running) and no further commands of the
 // line, as an interactive shell does. The kill itself (ios_kill) comes from IOSSystemShell.
+// A run still going `stuckAfter` a stop is stuck (`onStuck`): its thread ignores the kill, and
+// the shell's queue would wait for it for good.
 import Foundation
 
 final class ShellRun: @unchecked Sendable {
@@ -16,6 +18,9 @@ final class ShellRun: @unchecked Sendable {
     private let keeps: Bool
     private let events: ShellEvents
     private let kill: @Sendable () -> Void
+    private let stuckAfter: DispatchTimeInterval
+    private let onStuck: @Sendable (ShellRun) -> Void
+    private var watchdog: DispatchWorkItem?
     private var stdout = Data()
     private var stderr = Data()
     private var merged = Data()
@@ -29,11 +34,14 @@ final class ShellRun: @unchecked Sendable {
     private var notes = ""
 
     init(limit: Int, keeps: Bool = true, events: @escaping ShellEvents = { _ in },
-         kill: @escaping @Sendable () -> Void = {}) {
+         kill: @escaping @Sendable () -> Void = {},
+         stuckAfter: DispatchTimeInterval = .seconds(5), onStuck: @escaping @Sendable (ShellRun) -> Void = { _ in }) {
         self.limit = limit
         self.keeps = keeps
         self.events = events
         self.kill = kill
+        self.stuckAfter = stuckAfter
+        self.onStuck = onStuck
     }
 
     var reason: Reason? { lock.withLock { _reason } }
@@ -65,6 +73,8 @@ final class ShellRun: @unchecked Sendable {
             active = false
             killer?.cancel()
             killer = nil
+            watchdog?.cancel()
+            watchdog = nil
         }
     }
 
@@ -87,6 +97,19 @@ final class ShellRun: @unchecked Sendable {
         timer.setEventHandler { [kill] in kill() }
         timer.resume()
         killer = timer
+        let check = DispatchWorkItem { [weak self] in self?.checkStuck() }
+        DispatchQueue.global().asyncAfter(deadline: .now() + stuckAfter, execute: check)
+        watchdog = check
+    }
+
+    /// The watchdog: still running after the stop and its kills. Reported once.
+    private func checkStuck() {
+        let stuck = lock.withLock {
+            guard active, watchdog != nil else { return false }
+            watchdog = nil
+            return true
+        }
+        if stuck { onStuck(self) }
     }
 
     func append(_ data: Data, to stream: Stream) {
