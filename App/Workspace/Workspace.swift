@@ -56,7 +56,9 @@ struct Workspace: View {
             if sheet, page.holdsInput { return }
             show(nil)
         }
-        .sheet(isPresented: $sheet) {
+        // `[page]` reads the page in `body`: otherwise the content, built later, sees the page
+        // of the last render, and Connect opened the settings menu instead of Models.
+        .sheet(isPresented: $sheet) { [page] in
             if let s = vm.state {
                 Sheet(page: page, s: s, vm: vm, jump: { jump = $0 }, show: show)
                     .id(page)
