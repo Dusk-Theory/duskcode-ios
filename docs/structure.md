@@ -217,6 +217,7 @@ Packages/DuskCore/Sources/DuskCore/        1
   Theme/                                   2
   Thread/                                  5
   Tools/                                   8
+    Files/                                 5
   Web/                                     9
 ```
 
@@ -307,6 +308,11 @@ Packages/DuskCore/Sources/DuskCore/        1
   `Command`, которого ждёт ход, и `ActivityStep` с `Report`. Не здесь: отправка `tools`
   провайдеру (`Provider/`), ожидание и запуск в ходе (`Engine/Engine+Tools.swift`),
   выполнение команд терминала (приложение, `Shell/`).
+  `Tools/Files/` — файловые инструменты (`read_file`, `list_dir`, `search_files`,
+  `edit_file`, `write_file`) в папке проекта и папке чата и единственный разрешатель путей
+  `FileScope`: lstat по компонентам без перехода по ссылкам, realpath и проверка префикса,
+  запрет записи в `.env*`, `.ssh`, `.git`; `ReadLedger` — правка только после чтения в
+  этом чате.
 
 ### DuskShell
 
@@ -362,7 +368,7 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
   Text/                                    4
   Theme/                                   1
   Thread/                                  2
-  Tools/                                   1
+  Tools/                                   2
   Web/                                     3
 ```
 

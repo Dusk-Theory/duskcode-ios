@@ -11,6 +11,8 @@ extension Engine {
         let message: Int64
         /// Project path, "" without a project.
         let root: String
+        /// What the file tools may touch: the project and the chat's folder.
+        let scope: FileScope?
         let endpoint: String
         let model: String
         /// Detail of the answer to come.
@@ -145,7 +147,10 @@ extension Engine {
         }
         let now = ContinuousClock.now
         let saved = chat > 0 ? prepared.folder : nil
-        turn = Turn(serial: serial, chat: chat, message: message, root: prepared.project?.path ?? saved ?? "",
+        let scope = dependencies.folders.flatMap {
+            FileScope(workspace: $0.workspace, project: prepared.project?.path, folder: prepared.folder)
+        }
+        turn = Turn(serial: serial, chat: chat, message: message, root: prepared.project?.path ?? saved ?? "", scope: scope,
                     endpoint: prepared.settings.endpoint, model: prepared.settings.remoteModel, detail: detail,
                     started: now, task: task, announced: now)
     }

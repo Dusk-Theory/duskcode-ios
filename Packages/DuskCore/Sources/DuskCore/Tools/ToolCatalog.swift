@@ -19,6 +19,11 @@ public struct ToolCatalog: Sendable {
     /// The app's tools. A new tool is one line here (see `AgentTool`).
     public static let standard = ToolCatalog([
         TerminalTool(),
+        ReadFileTool(),
+        ListDirTool(),
+        SearchFilesTool(),
+        EditFileTool(),
+        WriteFileTool(),
     ])
 
     public var names: [String] { tools.map(\.name) }

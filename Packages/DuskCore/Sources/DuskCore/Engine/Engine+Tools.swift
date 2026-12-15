@@ -111,7 +111,7 @@ extension Engine {
     }
 
     func toolContext(_ turn: Turn) -> ToolContext {
-        ToolContext(chat: turn.chat, differ: dependencies.differ, now: dependencies.now)
+        ToolContext(chat: turn.chat, scope: turn.scope, reads: reads, differ: dependencies.differ, now: dependencies.now)
     }
 
     static func failed(_ failure: ToolFailure) -> String { "Error: " + failure.message }

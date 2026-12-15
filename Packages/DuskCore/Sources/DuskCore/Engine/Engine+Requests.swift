@@ -113,6 +113,7 @@ extension Engine {
         if let turn, turn.chat == chat { abandon(turn) }
         let folder = try store.folder(chat: chat)
         try store.delete(chat)
+        reads.forget(chat: chat)
         guard let folders = dependencies.folders, case let .ready(path) = folder else { return }
         if chat < 0 { folders.removeTemporary(path) } else { try? folders.remove(path) }
     }

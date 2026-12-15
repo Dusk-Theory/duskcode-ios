@@ -125,6 +125,8 @@ public actor Engine {
     /// Diagnostic of a turn that ended while nobody listened to `updates()`; the next
     /// snapshot carries it.
     var unreported: String?
+    /// Files each chat read through `read_file` (edits need one).
+    let reads = ReadLedger()
     /// Native tool calls the user allowed, waiting for their run (`approve`).
     var approved: [Int64: Allowed] = [:]
 
