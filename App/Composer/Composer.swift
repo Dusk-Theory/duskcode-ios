@@ -42,7 +42,7 @@ struct Composer: View {
                         HStack(spacing: 0) {
                             ProjectChip(s: s, show: show)
                             Spacer(minLength: 8)
-                            ModelChipSlot(s: s, show: show)
+                            ModelChip(s: s, show: show)
                         }
                         .padding(.horizontal, 2)
                     }
@@ -75,7 +75,7 @@ struct Composer: View {
             field
             HStack(spacing: 2) {
                 ComposerPlus(attach: { _ in attachNotice = true }, paste: pasteClipboard, examples: { show(.prompts) })
-                AccessChipSlot(s: s, vm: vm, show: show)
+                AccessChip(s: s, vm: vm, show: show)
                 Spacer(minLength: 4)
                 if !side {
                     historyButton
@@ -279,17 +279,17 @@ struct Composer: View {
         case .new: vm.execute(.new)
         case let .model(name):
             if let name, s.remote {
-                var settings = s.settings
-                settings.remoteModel = name
-                vm.execute(.configure(settings: settings, remote: true, key: nil))
+                var policy = s.policy
+                policy.model = name
+                vm.execute(.context(chat: s.active, policy: policy))
             } else {
                 show(s.remote ? .model : .provider)
             }
         case let .effort(level):
             if let level, Settings.efforts.contains(level) {
-                var settings = s.settings
-                settings.effort = level
-                vm.execute(.configure(settings: settings, remote: s.remote, key: nil))
+                var policy = s.policy
+                policy.effort = level
+                vm.execute(.context(chat: s.active, policy: policy))
             } else {
                 show(.effort)
             }

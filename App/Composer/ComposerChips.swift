@@ -1,18 +1,18 @@
-// The controls the composer leaves room for. The access chip and the model chip belong to
-// the settings lane (the access modes, the model and effort sheet): these are the current
-// controls standing in their slots, to be replaced there without touching the layout.
+// The chips around the composer card: the chat's access mode, its model and effort, and
+// its project. Each shows this chat's own choice (or the default it follows) and opens
+// the sheet that changes it.
 import DuskCore
 import DuskShell
 import SwiftUI
 
-/// Slot: the access mode of the chat's commands, in the card's bottom row.
-struct AccessChipSlot: View {
+/// The access mode of the chat's commands, in the card's bottom row.
+struct AccessChip: View {
     let s: Snapshot
     let vm: ChatViewModel
     let show: (Page) -> Void
 
     var body: some View {
-        let mode = vm.commands.mode
+        let mode = vm.commands.mode(for: s)
         let tone: Color = switch mode {
         case .ask: Dusk.secondary
         case .run: Dusk.warning
@@ -23,8 +23,8 @@ struct AccessChipSlot: View {
     }
 }
 
-/// Slot: the model and the reasoning effort, under the card on the right.
-struct ModelChipSlot: View {
+/// The chat's model and reasoning effort, under the card on the right.
+struct ModelChip: View {
     let s: Snapshot
     let show: (Page) -> Void
 
@@ -32,7 +32,7 @@ struct ModelChipSlot: View {
         HStack(spacing: 2) {
             Chip(icon: "cpu", label: s.model, tint: Dusk.secondary) { show(s.remote ? .model : .provider) }
             if s.remote {
-                Chip(icon: "gauge", label: effortTitle(s.settings.effort), tint: Dusk.secondary) { show(.effort) }
+                Chip(icon: "gauge", label: effortTitle(s.effort), tint: Dusk.secondary) { show(.effort) }
             }
         }
         .accessibilityIdentifier("modelChip")
@@ -82,6 +82,9 @@ struct Chip: View {
 /// The name of a reasoning effort from `Settings.efforts`; an unknown value as it is.
 func effortTitle(_ effort: String) -> String {
     switch effort {
+    case "default": uiString("effort_default", table: .settings)
+    case "off": uiString("effort_off", table: .settings)
+    case "minimal": uiString("effort_minimal", table: .settings)
     case "low": uiString("effort_low", table: .composer)
     case "medium": uiString("effort_medium", table: .composer)
     case "high": uiString("effort_high", table: .composer)
