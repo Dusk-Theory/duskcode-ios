@@ -1,7 +1,7 @@
 import DuskCore
 import Foundation
 
-/// One non-interactive command line, run in a fresh shell.
+/// One command line, run in a fresh shell.
 struct ShellRequest: Sendable, Equatable {
     /// The command line, run like `sh -c`.
     var command: String
@@ -14,6 +14,9 @@ struct ShellRequest: Sendable, Equatable {
     /// Ask programs for colour (`CLICOLOR`, `TERM`): only for the user's own runs, whose
     /// output the terminal draws. The model always gets plain text.
     var colors = false
+    /// The terminal's keyboard, only for a line the user typed at the prompt; nil gives the
+    /// command /dev/null as stdin and tty, so it can never wait for input.
+    var input: ShellInput?
 }
 
 /// Something a running command reports before it ends.
@@ -48,9 +51,20 @@ protocol Shell: Sendable {
     func run(_ request: ShellRequest, events: @escaping ShellEvents) async throws -> ShellOutput
     /// Kill the running command from outside its task (the Stop button). No-op when idle.
     func cancel() async
+    /// Ctrl-C at the terminal: SIGINT for the program running now, and no further commands
+    /// of its line. No-op when idle.
+    func interrupt()
+    /// The terminal's size in cells changed.
+    func resize(columns: Int, rows: Int)
+    /// The running program reads the tty rather than stdin (`ShellInput.send(_:toTTY:)`).
+    var pagerActive: Bool { get }
 }
 
 extension Shell {
+    func interrupt() {}
+    func resize(columns: Int, rows: Int) {}
+    var pagerActive: Bool { false }
+
     /// Run and wait without live events.
     func run(_ request: ShellRequest) async throws -> ShellOutput {
         try await run(request, events: { _ in })

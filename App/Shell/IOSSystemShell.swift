@@ -1,7 +1,9 @@
 // The built-in environment: ios_system in-process (`import IOSSystem`).
-// One serial queue, cwd set before every command (it is process-global), stdin /dev/null,
-// stdout/stderr through pipes drained on other threads, exit code from ios_system() or
-// ios_getCommandStatus(), timeout and stop through ios_kill(), `sideLoading = false`.
+// One serial queue, cwd set before every command (it is process-global), stdout/stderr
+// through pipes drained on other threads, exit code from ios_system() or
+// ios_getCommandStatus(), timeout and stop through ios_kill(), `sideLoading = false`. stdin
+// and the tty are /dev/null, except for a line the user typed at the terminal prompt: that
+// one reads the terminal's keyboard (`ShellInput`) and sees the terminal's size.
 // ios_system has no shell, so the list operators and a few builtins come from
 // `ShellScript`; see there.
 //
@@ -60,13 +62,48 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
     /// The process state every request starts from; nil until the first request. Only
     /// touched on `queue`.
     private nonisolated(unsafe) static var baseline: ProcessBaseline?
+    /// Where ios_kill() and ios_activePager() run (see `SessionThread`). Created by the
+    /// first request, on `queue`, between its ios_switchSession and ios_setStreams.
+    private static let sessionThread = SessionThread(name: "dev.duskcode.ios-system.session") {
+        ios_switchSession(IOSSystemShell.session)
+    }
+
+    /// The terminal's size in cells, for the next typed line and the one running now.
+    private nonisolated(unsafe) static var windowSize = (columns: 80, rows: 24)
+    private static let sizeLock = NSLock()
+    /// ios_system's own size for a new session, which every other request keeps.
+    private static let defaultSize = (columns: 80, rows: 80)
 
     private let lock = NSLock()
     private var current: ShellRun?
+    private var currentInput: ShellInput?
+
+    /// The terminal was resized. A typed line that runs now gets SIGWINCH and the new
+    /// COLUMNS/LINES at once; a later one starts with them.
+    func resize(columns: Int, rows: Int) {
+        Self.sizeLock.withLock { Self.windowSize = (max(1, columns), max(1, rows)) }
+        if lock.withLock({ currentInput }) != nil {
+            ios_setWindowSize(Int32(clamping: columns), Int32(clamping: rows), Self.session)
+        }
+    }
+
+    /// A program reads the tty instead of stdin now (less, more, ssh asking for a password).
+    var pagerActive: Bool {
+        lock.withLock { currentInput } != nil && Self.sessionThread.sync { ios_activePager() } != 0
+    }
 
     func run(_ request: ShellRequest, events: @escaping ShellEvents) async throws -> ShellOutput {
         try Task.checkCancellation()
-        let run = ShellRun(limit: request.outputLimit, events: events)
+        // A typed line's output goes to the screen only: no copy kept, no output limit, so an
+        // editor or a long session is not stopped by what it draws.
+        let run = ShellRun(limit: request.outputLimit, keeps: request.input == nil, events: events,
+                           kill: {
+                               Self.sessionThread.async {
+                                   _ = ios_kill()
+                                   // Python commands ignore the thread cancel; they stop on this.
+                                   PythonCommands.interrupt()
+                               }
+                           })
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<ShellOutput, Error>) in
                 Self.queue.async { [self] in
@@ -74,9 +111,15 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
                         continuation.resume(throwing: CancellationError())
                         return
                     }
-                    lock.withLock { current = run }
+                    lock.withLock {
+                        current = run
+                        currentInput = request.input
+                    }
                     let output = execute(request, run)
-                    lock.withLock { current = nil }
+                    lock.withLock {
+                        current = nil
+                        currentInput = nil
+                    }
                     if run.reason == .cancelled {
                         continuation.resume(throwing: CancellationError())
                     } else {
@@ -91,6 +134,10 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
 
     func cancel() async {
         lock.withLock { current }?.stop(.cancelled)
+    }
+
+    func interrupt() {
+        lock.withLock { current }?.interrupt()
     }
 
     // MARK: On the queue
@@ -128,6 +175,10 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
             setenv("CLICOLOR_FORCE", "1", 1)
             setenv("TERM", "xterm-256color", 1)
         }
+        if request.input != nil {
+            setenv("TERM", "xterm-256color", 1)
+            setenv("COLORTERM", "truecolor", 1)
+        }
         let home = Self.workspace
         var cwd = (request.cwd ?? home).standardizedFileURL
 
@@ -159,21 +210,34 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
                 readers.leave()
             }
         }
+        let keyboard = request.input?.open()
         guard let stdoutFile = fdopen(outPipe[1], "w"), let stderrFile = fdopen(errPipe[1], "w"),
-              let stdinFile = fopen("/dev/null", "r") else {
+              let stdinFile = keyboard?.stdin ?? fopen("/dev/null", "r") else {
             close(outPipe[1]); close(errPipe[1])
+            request.input?.close()
             readers.wait()
             return failure("fdopen: \(String(cString: strerror(errno)))", start)
         }
+        let ttyFile = keyboard?.tty ?? stdinFile
         setvbuf(stdoutFile, nil, _IONBF, 0)
         setvbuf(stderrFile, nil, _IONBF, 0)
 
         ios_switchSession(Self.session)
+        _ = Self.sessionThread
         ios_setContext(Self.session)
         thread_stdin = nil
         thread_stdout = nil
         thread_stderr = nil
         ios_setStreams(stdinFile, stdoutFile, stderrFile)
+        // The tty is where ssh reads a password and less its keys (ios_opentty).
+        ios_settty(ttyFile)
+        let size = keyboard == nil ? Self.defaultSize : Self.sizeLock.withLock { Self.windowSize }
+        ios_setWindowSize(Int32(clamping: size.columns), Int32(clamping: size.rows), Self.session)
+        if keyboard != nil {
+            setenv("COLUMNS", String(size.columns), 1)
+            setenv("LINES", String(size.rows), 1)
+        }
+        InteractiveMode.set(false)
 
         let timer = DispatchWorkItem { run.stop(.timeout) }
         DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(max(1, request.timeout)), execute: timer)
@@ -181,7 +245,7 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
 
         var status: Int32 = 0
         for step in ShellScript.steps(request.command) {
-            if run.reason != nil { break }
+            if run.reason != nil || run.interrupted { break }
             if step.join == .and && status != 0 { continue }
             if step.join == .or && status == 0 { continue }
             let homePath = home.path(percentEncoded: false)
@@ -219,7 +283,9 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         fflush(stderrFile)
         fclose(stdoutFile)
         fclose(stderrFile)
-        fclose(stdinFile)
+        if let input = request.input, keyboard != nil { input.close() } else { fclose(stdinFile) }
+        ios_settty(nil)
+        InteractiveMode.set(false)
         thread_stdin = nil
         thread_stdout = nil
         thread_stderr = nil
@@ -258,104 +324,5 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
 
     static func milliseconds(since start: DispatchTime) -> Int64 {
         Int64((DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000)
-    }
-}
-
-/// One command in flight: its output, why it was stopped, and the kill switch.
-final class ShellRun: @unchecked Sendable {
-    enum Stream { case stdout, stderr }
-    enum Reason { case cancelled, timeout, capped }
-
-    private let lock = NSLock()
-    private let limit: Int
-    private let events: ShellEvents
-    private var stdout = Data()
-    private var stderr = Data()
-    private var merged = Data()
-    private var capped: String?
-    private var active = false
-    private var killer: DispatchSourceTimer?
-    private var _reason: Reason?
-
-    init(limit: Int, events: @escaping ShellEvents = { _ in }) {
-        self.limit = limit
-        self.events = events
-    }
-
-    var reason: Reason? { lock.withLock { _reason } }
-
-    func begin() {
-        lock.withLock {
-            active = true
-            if _reason != nil { startKilling() }
-        }
-    }
-
-    func end() {
-        lock.withLock {
-            active = false
-            killer?.cancel()
-            killer = nil
-        }
-    }
-
-    /// Stop with `reason` unless already stopped. While a command runs, ios_kill() is
-    /// repeated every half second: a kill that lands between two commands of a list, or
-    /// before a pipeline has started, would otherwise be lost.
-    func stop(_ reason: Reason) {
-        lock.withLock {
-            guard _reason == nil else { return }
-            _reason = reason
-            if active { startKilling() }
-        }
-    }
-
-    private func startKilling() {
-        guard killer == nil else { return }
-        let timer = DispatchSource.makeTimerSource(queue: .global())
-        timer.schedule(deadline: .now(), repeating: .milliseconds(500))
-        timer.setEventHandler {
-            _ = ios_kill()
-            PythonCommands.interrupt()
-        }
-        timer.resume()
-        killer = timer
-    }
-
-    func append(_ data: Data, to stream: Stream) {
-        var overflow = false
-        let kept: Bool = lock.withLock {
-            guard capped == nil else { return false }
-            if stream == .stdout { stdout.append(data) } else { stderr.append(data) }
-            merged.append(data)
-            // Characters, as on Android; bytes are a cheap lower bound to check first.
-            if merged.count > limit {
-                let text = String(decoding: merged, as: UTF8.self)
-                if text.count > limit {
-                    capped = String(text.prefix(limit))
-                    overflow = true
-                }
-            }
-            return true
-        }
-        if kept { events(.output(data)) }
-        if overflow { stop(.capped) }
-    }
-
-    func output(status: Int32, elapsed: Int64) -> ShellOutput {
-        lock.withLock {
-            let out = String(decoding: stdout, as: UTF8.self)
-            let err = String(decoding: stderr, as: UTF8.self)
-            let text = String(decoding: merged, as: UTF8.self)
-            switch _reason {
-            case .timeout:
-                return ShellOutput(stdout: out, stderr: err, text: uiString("timed_out", table: .terminal, text), code: nil, elapsed: elapsed)
-            case .capped:
-                return ShellOutput(stdout: out, stderr: err, text: uiString("output_capped", table: .terminal, capped ?? text),
-                                   code: nil, elapsed: elapsed)
-            case .cancelled, .none:
-                return ShellOutput(stdout: out, stderr: err, text: text, code: status, elapsed: elapsed)
-            }
-        }
     }
 }
