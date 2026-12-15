@@ -154,6 +154,7 @@ extension Engine {
         let policy = try store.policy(chat: active)
         // After every read above, so whatever they found is reported now.
         let tampering = store.takeTampering()
+        if !tampering.isEmpty { reportTampering(tampering) }
         if tampering.contains(.settings) {
             remote = false
             keys.removeAll()

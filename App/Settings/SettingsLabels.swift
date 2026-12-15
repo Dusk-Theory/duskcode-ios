@@ -25,6 +25,7 @@ extension SettingsPage {
         case .notifications: uiString("page_notifications", table: .settings)
         case .usage: uiString("page_usage", table: .settings)
         case .setup: uiString("page_setup", table: .setup)
+        case .logs: uiString("page_logs", table: .logs)
         }
     }
 
@@ -41,6 +42,7 @@ extension SettingsPage {
         case .notifications: "play"
         case .usage: "gear_six"
         case .setup: "play"
+        case .logs: "list"
         }
     }
 }
@@ -75,6 +77,7 @@ extension SettingRow {
         case .aShellStatus: uiString("ashell_status", table: .setup)
         case .updates: uiString("updates", table: .setup)
         case .integrity: uiString("integrity", table: .setup)
+        case .logging: uiString("logs_row", table: .logs)
         }
     }
 }

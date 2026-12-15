@@ -138,6 +138,7 @@ struct SettingsPanel: View {
             case .language: LanguagePage(draft: draft)
             case .notifications, .usage: SystemPage(page: page)
             case .setup: SetupSettingsPage(vm: vm)
+            case .logs: LogsPage()
             }
         }
         .scrollContentBackground(.hidden)

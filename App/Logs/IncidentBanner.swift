@@ -1,0 +1,43 @@
+// The banner over the workspace after an unclean exit or a reported crash: what happened,
+// the way to the log, and Dismiss.
+import SwiftUI
+
+struct IncidentBanner: View {
+    let watch: CrashWatch
+
+    @State private var logs = false
+
+    var body: some View {
+        if let notice = watch.notice {
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(uiString(notice == .crash ? "crash_reported" : "unclean_exit", table: .logs))
+                        .font(Dusk.text(15, .semibold))
+                        .foregroundStyle(Dusk.ink)
+                    Text(uiString("banner_hint", table: .logs))
+                        .font(Dusk.text(13))
+                        .foregroundStyle(Dusk.secondary)
+                    HStack(spacing: 16) {
+                        Button(uiString("open_logs", table: .logs)) { logs = true }
+                            .foregroundStyle(Dusk.amber)
+                        Button(uiString("dismiss", table: .logs)) { watch.dismiss() }
+                            .foregroundStyle(Dusk.muted)
+                    }
+                    .font(Dusk.text(14, .medium))
+                    .buttonStyle(.plain)
+                    .padding(.top, 2)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .background(Dusk.raised, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Dusk.warning.opacity(0.5), lineWidth: 1))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .accessibilityElement(children: .contain)
+            .sheet(isPresented: $logs) {
+                LogsSheet { logs = false }
+            }
+        }
+    }
+}

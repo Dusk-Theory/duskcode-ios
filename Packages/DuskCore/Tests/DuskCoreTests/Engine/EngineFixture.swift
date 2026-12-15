@@ -309,12 +309,12 @@ struct Fixture {
     let engine: Engine
 
     /// An engine with its database open. `stats` false is the Android "plugin failed" case.
-    init(stats: Bool = false) async throws {
+    init(stats: Bool = false, incidents: (any IncidentSink)? = nil) async throws {
         let store = store
         engine = Engine(dependencies: Engine.Dependencies(
             openStore: { _ in store }, provider: provider, tokens: WordCounter(), planner: SimplePlanner(),
             markdown: NoMarkdown(), differ: NoDiffer(),
-            textStats: { stats ? Int64($0.unicodeScalars.count) : nil }))
+            textStats: { stats ? Int64($0.unicodeScalars.count) : nil }, incidents: incidents))
         _ = try await engine.execute(.open(path: ":memory:", plugins: ""))
     }
 

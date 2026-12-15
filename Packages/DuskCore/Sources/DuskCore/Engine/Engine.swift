@@ -52,6 +52,9 @@ public actor Engine {
         /// The instructions file of a project (AGENTS.md, else CLAUDE.md) as the app read
         /// it without following links; nil when there is none. The engine caps and labels it.
         public var instructions: @Sendable (_ project: Project) -> (file: String, text: String)?
+        /// Where errors and failed turns are reported (the app's `LogStore`); nil reports
+        /// nothing.
+        public var incidents: (any IncidentSink)?
 
         public init(openStore: @escaping @Sendable (_ path: String) throws -> any ChatStore,
                     provider: any ChatProvider, tokens: any TokenCounter, planner: any ContextPlanner,
@@ -59,7 +62,8 @@ public actor Engine {
                     textStats: @escaping @Sendable (_ text: String) -> Int64?,
                     now: @escaping @Sendable () -> Date = { Date() }, folders: ChatFolders? = nil,
                     prompts: PromptLibrary? = nil,
-                    instructions: @escaping @Sendable (_ project: Project) -> (file: String, text: String)? = { _ in nil }) {
+                    instructions: @escaping @Sendable (_ project: Project) -> (file: String, text: String)? = { _ in nil },
+                    incidents: (any IncidentSink)? = nil) {
             self.openStore = openStore
             self.provider = provider
             self.tokens = tokens
@@ -71,13 +75,14 @@ public actor Engine {
             self.folders = folders
             self.prompts = prompts
             self.instructions = instructions
+            self.incidents = incidents
         }
 
         /// The real subsystems. `sealer` is asked for the database key each time the store
         /// opens; the app reads it from the Keychain.
         public static func live(sealer: @escaping @Sendable () throws -> Sealer, prompts: PromptLibrary? = nil,
                                 instructions: @escaping @Sendable (_ project: Project) -> (file: String, text: String)? = { _ in nil },
-                                folders: ChatFolders? = nil) -> Dependencies {
+                                folders: ChatFolders? = nil, incidents: (any IncidentSink)? = nil) -> Dependencies {
             let tokens = O200kTokenCounter()
             let provider = RoutingProvider(fallback: OpenAIProvider(tokens: tokens, planner: DefaultContextPlanner(tokens: tokens)),
                                            wire: { settings in
@@ -94,7 +99,8 @@ public actor Engine {
                 textStats: { TextStats.count($0) },
                 folders: folders,
                 prompts: prompts,
-                instructions: instructions
+                instructions: instructions,
+                incidents: incidents
             )
         }
     }
@@ -134,15 +140,20 @@ public actor Engine {
     /// A turn error that surfaced since the last snapshot is returned in `Snapshot.error`.
     public func execute(_ request: Request) async throws -> Snapshot {
         // No suspension point below: a request is applied and read back in one piece.
-        if case let .open(path, _) = request, store == nil {
-            store = ChatRouter(saved: try dependencies.openStore(path))
-            dependencies.folders?.sweepTemporary()
+        do {
+            if case let .open(path, _) = request, store == nil {
+                store = ChatRouter(saved: try dependencies.openStore(path))
+                dependencies.folders?.sweepTemporary()
+            }
+            guard let store else { throw DuskError.notOpen }
+            try apply(request, store)
+            let snapshot = try snapshot(store, error: unreported)
+            unreported = nil
+            return snapshot
+        } catch {
+            report(error, request: Self.name(of: request))
+            throw error
         }
-        guard let store else { throw DuskError.notOpen }
-        try apply(request, store)
-        let snapshot = try snapshot(store, error: unreported)
-        unreported = nil
-        return snapshot
     }
 
     /// Answer the pending command and resume the turn (the
@@ -151,8 +162,13 @@ public actor Engine {
     /// `Snapshot.applying(_:)`. Throws `dusk.finished` without a turn, `dusk.stale` when
     /// `result.id` is not the pending command, `dusk.cancelled` when the turn is gone.
     public func submit(_ result: ToolResult) async throws -> Receipt {
-        guard let store else { throw DuskError.notOpen }
-        return try answer(result, store)
+        do {
+            guard let store else { throw DuskError.notOpen }
+            return try answer(result, store)
+        } catch {
+            report(error, request: "submit")
+            throw error
+        }
     }
 
     /// Progress of the running turn and its end, for as long as the caller iterates. Each
