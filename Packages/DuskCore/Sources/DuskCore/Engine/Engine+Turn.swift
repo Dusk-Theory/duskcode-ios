@@ -154,8 +154,9 @@ extension Engine {
         let task = Task { [weak self, request] in
             var request = request
             // MCP servers not listed since launch are listed now, so their tools are offered.
-            await tools.prepare(settings, services: services)
-            request.tools = tools.specs(settings)
+            // An unattended run offers none of them (they are `.network`), so it lists nothing.
+            if !unattended { await tools.prepare(settings, services: services) }
+            request.tools = tools.specs(settings, unattended: unattended)
             let result: Result<String, any Error>
             do {
                 result = .success(try await provider.complete(request, handlers: handlers))

@@ -203,6 +203,22 @@ private func daily(_ project: Int64, chat: Int64? = nil, title: String = "Mornin
     #expect(done.command == nil)
 }
 
+/// A dynamic source like the MCP servers, whose tools are all `.network`.
+private struct NetworkSource: ToolSource {
+    let remote = EchoTool(name: "srv__echo", access: .network)
+    func tools(_ settings: Settings) -> [any AgentTool] { [remote] }
+    func tool(named name: String) -> (any AgentTool)? { name == remote.name ? remote : nil }
+    func prepare(_ settings: Settings, services: ToolServices) async {}
+}
+
+@Test func anUnattendedTurnIsOfferedNoSourceTools() {
+    let catalog = ToolCatalog([EchoTool()], source: NetworkSource())
+    let settings = Settings(terminalTool: true)
+    #expect(catalog.specs(settings).map(\.name) == ["echo", "srv__echo"])
+    #expect(catalog.specs(settings, unattended: true).map(\.name) == ["echo"])
+    #expect(catalog.specs(settings, origin: .source, unattended: true).isEmpty)
+}
+
 @Test func theGateRefusesUnattendedCallsInEveryMode() {
     for mode in ["ask", "run", "bypass", ""] {
         for access in [ToolAccess.write, .network, .shell] {
