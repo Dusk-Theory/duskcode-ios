@@ -1,16 +1,12 @@
-// The permission mode and the decision what happens to each command the model asks for.
+// The state the user sees around the model's commands: the chosen mode, a pause, the
+// command marked for review. What happens to each command is DuskShell's CommandPolicy.
 import DuskCore
+import DuskShell
 import Foundation
 import Observation
 
-enum CommandMode: String, CaseIterable, Sendable {
-    /// Confirm each command and review its output.
-    case ask
-    /// Run automatically, ask before sharing output.
-    case run
-    /// Run and share output without asking.
-    case bypass
-
+extension CommandMode {
+    /// What `UserDefaults` stores.
     var id: String { rawValue }
     /// String key of the title.
     var title: String {
@@ -22,13 +18,14 @@ enum CommandMode: String, CaseIterable, Sendable {
     }
 }
 
-/// Why automatic execution paused. The raw value is the key of the explanation, a plural
-/// string of the terminal table.
-enum CommandPause: String, Sendable {
-    /// The turn reached `Settings.steps` commands.
-    case checkpoint = "checkpoint"
-    /// The same command keeps giving the same result.
-    case repeatPause = "repeat_pause"
+extension CommandPause {
+    /// Key of the explanation, a plural string of the terminal table.
+    var key: String {
+        switch self {
+        case .checkpoint: "checkpoint"
+        case .repeatPause: "repeat_pause"
+        }
+    }
 }
 
 // Only the user's choice is global. Pending commands and results stay in memory.
@@ -45,7 +42,7 @@ final class CommandGate {
     @ObservationIgnored private var submitted: Int64?
     @ObservationIgnored private var stopping = false
     @ObservationIgnored private var extended = false
-    @ObservationIgnored private var lastExecution: Execution?
+    @ObservationIgnored private var lastOutcome: CommandOutcome?
     @ObservationIgnored private var checked: Int64?
     @ObservationIgnored private var repeats = 0
 
@@ -64,25 +61,19 @@ final class CommandGate {
         pause = nil
     }
 
+    private var policy: CommandPolicy { CommandPolicy(mode: mode) }
+
     private func checkpoint(_ command: Command, steps: Int) {
         guard checked != command.id else { return }
         checked = command.id
         let result = console.reviewed.flatMap { $0.id == started ? $0.execution : nil }
+            .map { CommandOutcome(command: $0.command, code: $0.report.code, output: $0.output) }
         if let result {
-            let same = lastExecution.map {
-                $0.command == result.command && $0.report.code == result.report.code
-                    && (result.report.code != 0 || $0.output == result.output)
-            } ?? false
-            repeats = same ? repeats + 1 : 1
-            lastExecution = result
+            repeats = CommandPolicy.repeats(after: lastOutcome, result, count: repeats)
+            lastOutcome = result
         }
-        if !extended, steps > 0, command.step > Int64(steps) {
-            pause = .checkpoint
-        } else if let result, command.text == result.command, repeats >= (result.report.code == 0 ? 6 : 3) {
-            pause = .repeatPause
-        } else {
-            pause = nil
-        }
+        pause = CommandPolicy.pause(step: command.step, stepLimit: steps, extended: extended, text: command.text,
+                                    last: result, repeats: repeats)
     }
 
     /// Choose a mode. Anything but `.ask` needs a connected provider with the terminal tool
@@ -111,7 +102,7 @@ final class CommandGate {
 
     /// The user must act on this command: approve it, or approve sending its output.
     func needsApproval(_ command: Command) -> Bool {
-        mode == .ask || manual == command.id || (mode == .run && console.reviewed?.id == command.id)
+        policy.needsApproval(markedForReview: manual == command.id, hasResult: console.reviewed?.id == command.id)
     }
 
     /// The turn stands still until the user does something.
@@ -128,16 +119,20 @@ final class CommandGate {
             stopping = false
             extended = false
             started = nil
-            lastExecution = nil
+            lastOutcome = nil
             checked = nil
             repeats = 0
             pause = nil
         }
         guard let command = s.command else { return nil }
-        if stopping || mode == .ask || submitted == command.id || manual == command.id { return nil }
+        if stopping || submitted == command.id { return nil }
         let project = s.project(for: s.generating)
-        if !s.remote || !s.settings.terminalTool || s.generating == nil || command.server != s.settings.endpoint
-            || command.termux != (project?.termux ?? s.settings.termux) || command.root != (project?.path ?? "") {
+        let matchesTurn = s.remote && s.settings.terminalTool && s.generating != nil && command.server == s.settings.endpoint
+            && command.termux == (project?.termux ?? s.settings.termux) && command.root == (project?.path ?? "")
+        switch policy.admit(CommandFacts(markedForReview: manual == command.id, matchesTurn: matchesTurn)) {
+        case .allow: break
+        case .ask: return nil
+        case .review:
             requireReview(command)
             return nil
         }
@@ -153,7 +148,7 @@ final class CommandGate {
             if !console.busy { requireReview(command) }
             return nil
         }
-        if mode != .bypass { return nil }
+        guard policy.share() == .allow else { return nil }
         submitted = command.id
         return ToolResult(id: command.id, output: result.output)
     }

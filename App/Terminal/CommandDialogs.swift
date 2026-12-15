@@ -1,5 +1,6 @@
 // The two dialogs about a command the model asked for.
 import DuskCore
+import DuskShell
 import SwiftUI
 
 /// The frame of the two command dialogs: a scrim and a card with a title, scrolling content
@@ -92,7 +93,7 @@ struct CommandCheckpoint: View {
             dismiss: (uiString("stop", table: .common), { vm.execute(.stop) }),
             confirm: (uiString("resume_turn", table: .terminal), true, { vm.resume(cmd) })
         ) {
-            Text(uiPlural(reason.rawValue, count: Int(cmd.step - 1), table: .terminal))
+            Text(uiPlural(reason.key, count: Int(cmd.step - 1), table: .terminal))
             Hint(uiString("step_position", table: .terminal, cmd.step, cmd.position, cmd.batch))
             Output(cmd.text)
             Hint(uiString("resume_hint", table: .terminal))

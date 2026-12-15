@@ -1,4 +1,5 @@
 import DuskCore
+import DuskShell
 import SwiftUI
 
 /// The top bar of the chat column: the chat list button, the chat menu with the title and

@@ -1,5 +1,6 @@
 // Choose Ask / Auto-run / Bypass with the risk confirmation (`gate.choose`, `gate.revoke`).
 import DuskCore
+import DuskShell
 import SwiftUI
 
 struct CommandPermissions: View {
