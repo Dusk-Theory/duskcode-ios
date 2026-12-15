@@ -110,9 +110,9 @@ struct Sheet: View {
     @ViewBuilder private var content: some View {
         switch page {
         case .navigator:
-            MessageIndex(s: s) { index in
+            MessageIndex(s: s) { id in
                 show(nil)
-                jump(index)
+                ChatNavigation.shared.jump(to: id)
             }
         case .model, .effort:
             ModelSheet(s: s, vm: vm, show: show)
