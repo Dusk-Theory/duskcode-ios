@@ -47,6 +47,9 @@ enum Response {
             await Response.meter(value, handlers)
             let choices = value["choices"] as? [Any]
             let delta = (choices?.first as? [String: Any])?["delta"] as? [String: Any]
+            if let thought = (delta?["reasoning_content"] ?? delta?["reasoning"]) as? String, !thought.isEmpty {
+                await handlers.event(.reasoning(thought))
+            }
             if let content = delta?["content"] as? String, !content.isEmpty {
                 self.text += content
                 await handlers.event(.delta(content))

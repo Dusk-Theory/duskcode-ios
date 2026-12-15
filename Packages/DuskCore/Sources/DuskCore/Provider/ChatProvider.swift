@@ -33,6 +33,9 @@ public enum CompletionEvent: Sendable, Equatable {
     /// Token cost of the tool rounds now kept in the working window, sent after old rounds
     /// were dropped.
     case toolWindow(Int)
+    /// Reasoning text the server streamed beside the answer (`reasoning_content` or
+    /// `reasoning`). Not part of the answer; the engine may show it.
+    case reasoning(String)
 }
 
 /// The engine's side of a completion.

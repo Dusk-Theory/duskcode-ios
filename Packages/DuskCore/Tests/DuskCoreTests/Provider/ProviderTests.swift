@@ -386,3 +386,47 @@ private final class Recorder: Sendable {
     var off = window
     #expect(throws: DuskError.resultTooLarge) { try off.push(&request, round(9, words: 400), s, trimAt: 0) || true }
 }
+
+// MARK: - Wire format
+
+@Test func theDefaultStopOmitsEffortAndOffSendsNone() {
+    var s = Settings(sendEffort: true, remoteModel: "m")
+    s.effort = Settings.defaultEffort
+    #expect(OpenAIProvider.body(s, [])["reasoning_effort"] == nil)
+    s.effort = "off"
+    #expect(OpenAIProvider.body(s, [])["reasoning_effort"] as? String == "none")
+    s.effort = "minimal"
+    #expect(OpenAIProvider.body(s, [])["reasoning_effort"] as? String == "minimal")
+}
+
+@Test func aRefusedEffortIsRetriedOnceWithoutIt() async throws {
+    let server = try await FixtureServer { round, _ in
+        if round == 0 {
+            return .json(["error": ["message": "Unsupported value: 'reasoning_effort' does not support 'xhigh'."]], status: 400)
+        }
+        return .sse([["choices": [["delta": ["reasoning_content": "hmm", "content": "ok"]]]]])
+    }
+    var s = settings(server, tool: false)
+    s.sendEffort = true
+    s.effort = "xhigh"
+    let recorder = Recorder()
+    let answer = try await provider().complete(CompletionRequest(settings: s, key: "", history: []), handlers: recorder.handlers)
+    #expect(answer == "ok")
+    let requests = server.requests.get
+    #expect(requests.count == 2)
+    #expect(requests[0].json["reasoning_effort"] as? String == "xhigh" && requests[1].json["reasoning_effort"] == nil)
+    #expect(recorder.events.get == [.reasoning("hmm"), .delta("ok")])
+}
+
+@Test func aRefusalThatIsNotAboutEffortIsNotRetried() async throws {
+    let server = try await FixtureServer { _, _ in
+        .json(["error": ["message": "bad model"]], status: 400)
+    }
+    var s = settings(server, tool: false)
+    s.sendEffort = true
+    s.effort = "high"
+    await expectError("dusk.http:400") {
+        _ = try await provider().complete(CompletionRequest(settings: s, key: "", history: []), handlers: Recorder().handlers)
+    }
+    #expect(server.requests.get.count == 1)
+}

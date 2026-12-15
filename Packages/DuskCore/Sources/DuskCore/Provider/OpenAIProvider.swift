@@ -7,6 +7,7 @@ public struct OpenAIProvider: ChatProvider {
     private let planner: any ContextPlanner
     /// Tests only: allow plain http (a fixture server on the loopback interface).
     private let allowsHTTP: Bool
+    private let wire: any WireFormat = OpenAIChatWire()
 
     /// `tokens` prices the working window of tool rounds; `planner` reads refused windows.
     public init(tokens: any TokenCounter = O200kTokenCounter(), planner: any ContextPlanner = DefaultContextPlanner()) {
@@ -52,28 +53,9 @@ public struct OpenAIProvider: ChatProvider {
 
     // MARK: Request body
 
+    /// The first round's body (`OpenAIChatWire.body`).
     static func body(_ s: Settings, _ history: [Message]) -> [String: Any] {
-        var messages: [[String: Any]] = []
-        if !s.prompt.isEmpty {
-            messages.append(["role": "system", "content": s.prompt])
-        }
-        for message in history {
-            messages.append(["role": message.role, "content": message.content])
-        }
-        var request: [String: Any] = ["model": s.remoteModel, "messages": messages]
-        if s.stream {
-            request["stream"] = true
-        }
-        if s.terminalTool {
-            request["tools"] = toolsValue(termux: s.termux)
-        }
-        if s.outputLimit > 0 {
-            request["max_completion_tokens"] = s.outputLimit
-        }
-        if s.sendEffort {
-            request["reasoning_effort"] = s.effort
-        }
-        return request
+        OpenAIChatWire().body(s, history)
     }
 
     // MARK: Model catalog
@@ -145,8 +127,10 @@ public struct OpenAIProvider: ChatProvider {
     private func converse(_ transport: Transport, _ input: CompletionRequest,
                           _ handlers: CompletionHandlers) async throws -> String {
         let s = input.settings
-        let url = try transport.url(Self.trimSlashes(s.endpoint) + "/chat/completions", allowsHTTP: allowsHTTP)
-        var request = Self.body(s, input.history)
+        let url = try transport.url(Self.trimSlashes(s.endpoint) + wire.path, allowsHTTP: allowsHTTP)
+        var request = wire.body(s, input.history)
+        // A server that refuses the effort level gets the same request once more without it.
+        var effortRetry = true
         var answer = ""
         var step: Int64 = 0
         var ids = Set<String>()
@@ -156,8 +140,18 @@ public struct OpenAIProvider: ChatProvider {
             http.httpMethod = "POST"
             http.setValue("application/json", forHTTPHeaderField: "Content-Type")
             http.httpBody = JSON.data(request)
-            let response = try await send(transport, http, key: input.key, handlers: handlers)
-            var result = try await Response.read(response.bytes, response.http, handlers)
+            let response: (bytes: URLSession.AsyncBytes, http: HTTPURLResponse)
+            do {
+                response = try await send(transport, http, key: input.key, handlers: handlers,
+                                      effort: effortRetry && wire.withoutEffort(request) != nil)
+            } catch is EffortRefused {
+                guard let plain = wire.withoutEffort(request) else { throw DuskError.http(400) }
+                request = plain
+                effortRetry = false
+                continue
+            }
+            effortRetry = false
+            var result = try await wire.read(response.bytes, response.http, handlers)
             answer += result.text
             if result.calls.isEmpty {
                 guard !answer.isBlank else {
@@ -225,8 +219,11 @@ public struct OpenAIProvider: ChatProvider {
         return String(text)
     }
 
-    private func send(_ transport: Transport, _ request: URLRequest, key: String,
-                      handlers: CompletionHandlers?) async throws -> (bytes: URLSession.AsyncBytes, http: HTTPURLResponse) {
+    /// The server refused the effort parameter; the caller may retry without it.
+    private struct EffortRefused: Error {}
+
+    private func send(_ transport: Transport, _ request: URLRequest, key: String, handlers: CompletionHandlers?,
+                      effort: Bool = false) async throws -> (bytes: URLSession.AsyncBytes, http: HTTPURLResponse) {
         var request = request
         if !key.isEmpty {
             request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
@@ -248,6 +245,7 @@ public struct OpenAIProvider: ChatProvider {
                     await handlers.event(.window(n))
                     throw DuskError.window(n)
                 }
+                if effort, wire.refusesEffort(status: status, message: message) { throw EffortRefused() }
             }
             try Task.checkCancellation()
             throw DuskError.http(status)

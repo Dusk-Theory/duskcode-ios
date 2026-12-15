@@ -121,6 +121,9 @@ extension Engine {
         case let .delta(text):
             turn?.partial += text
             announceText()
+        case .reasoning:
+            // Not shown yet: the transcript has no place for it (a hook for the UI).
+            break
         case let .toolWindow(tokens):
             turn?.live = tokens
             announce()

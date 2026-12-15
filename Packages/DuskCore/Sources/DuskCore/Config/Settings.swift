@@ -84,7 +84,10 @@ public struct Settings: Codable, Sendable, Equatable {
 }
 
 extension Settings {
-    public static let efforts = ["low", "medium", "high", "xhigh", "max"]
+    /// The effort stops in slider order. `default` sends no `reasoning_effort`, `off` sends
+    /// "none"; the rest go as they are.
+    public static let efforts = ["default", "off", "minimal", "low", "medium", "high", "xhigh", "max"]
+    public static let defaultEffort = "default"
 
     public static let defaultPrompt = "Ты Duskcode, помощник разработчика. Отвечай на языке пользователя. Предлагай проверяемые изменения и кратко объясняй код. Не утверждай, что выполнил команды, если у тебя нет доступа к проекту."
 

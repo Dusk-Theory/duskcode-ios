@@ -68,7 +68,7 @@ public actor Engine {
         /// opens; the app reads it from the Keychain.
         public static func live(sealer: @escaping @Sendable () throws -> Sealer, folders: ChatFolders? = nil) -> Dependencies {
             let tokens = O200kTokenCounter()
-            let provider = OpenAIProvider(tokens: tokens, planner: DefaultContextPlanner(tokens: tokens))
+            let provider = RoutingProvider(fallback: OpenAIProvider(tokens: tokens, planner: DefaultContextPlanner(tokens: tokens)))
             return Dependencies(
                 openStore: { try SQLiteStore(path: $0, sealer: sealer()) },
                 provider: provider,
