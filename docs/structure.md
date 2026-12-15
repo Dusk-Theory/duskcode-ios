@@ -210,7 +210,7 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
 ```text
 Packages/DuskCore/Tests/DuskShellTests/    2
   Project/                                 2
-  Script/                                  2
+  Script/                                  3
 ```
 
 - `Random.swift` — детерминированный генератор SplitMix64 с постоянными зёрнами для

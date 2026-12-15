@@ -3,6 +3,10 @@
 // `printf`. This file splits a command line into the list sh would run (`;`, newlines,
 // `&&`, `||`) and into words; Builtins.swift provides the few builtins that only a shell
 // can have. Everything else goes to ios_system unchanged.
+//
+// The parser reads Unicode scalars, not Characters, as sh reads bytes: a quote or an operator
+// followed by a combining mark is one Character to Swift, and reading Characters would
+// split the line where sh does not.
 import Foundation
 
 /// One simple command of a list and the operator that joins it to the previous one.
@@ -24,18 +28,18 @@ public enum ShellScript {
     /// word) are dropped. Empty steps are skipped.
     public static func steps(_ line: String) -> [ScriptStep] {
         var steps: [ScriptStep] = []
-        var current = ""
+        var current = String.UnicodeScalarView()
         var join = ScriptStep.Join.always
-        var quote: Character?
+        var quote: Unicode.Scalar?
         var escaped = false
         var comment = false
-        let chars = Array(line)
+        let chars = Array(line.unicodeScalars)
         var i = 0
 
         func flush(_ next: ScriptStep.Join) {
-            let text = current.trimmingCharacters(in: .whitespaces)
+            let text = String(current).trimmingCharacters(in: .whitespaces)
             if !text.isEmpty { steps.append(ScriptStep(join: join, text: text)) }
-            current = ""
+            current = String.UnicodeScalarView()
             join = next
         }
 
@@ -58,7 +62,7 @@ public enum ShellScript {
             } else if c == "'" || c == "\"" {
                 quote = c
                 current.append(c)
-            } else if c == "#" && (current.isEmpty || current.last?.isWhitespace == true) {
+            } else if c == "#" && (current.isEmpty || current.last?.properties.isWhitespace == true) {
                 comment = true
             } else if c == ";" || c == "\n" {
                 flush(.always)
@@ -81,21 +85,26 @@ public enum ShellScript {
     /// leading `~` expanded outside single quotes.
     public static func words(_ text: String, home: String, pwd: String, status: Int32) -> [ScriptWord] {
         var words: [ScriptWord] = []
-        var word = ""
+        var word = String.UnicodeScalarView()
         var bare = true
         var started = false
-        var quote: Character?
-        let chars = Array(text)
+        var quote: Unicode.Scalar?
+        let chars = Array(text.unicodeScalars)
         var i = 0
+
+        func isNameScalar(_ scalar: Unicode.Scalar) -> Bool {
+            let character = Character(scalar)
+            return character.isLetter || character.isNumber || scalar == "_"
+        }
 
         func variable(at index: Int) -> (value: String, length: Int)? {
             guard index + 1 < chars.count else { return nil }
             if chars[index + 1] == "?" { return (String(status), 2) }
-            var name = ""
+            var name = String.UnicodeScalarView()
             var j = index + 1
             let braced = chars[j] == "{"
             if braced { j += 1 }
-            while j < chars.count, chars[j].isLetter || chars[j].isNumber || chars[j] == "_" {
+            while j < chars.count, isNameScalar(chars[j]) {
                 name.append(chars[j])
                 j += 1
             }
@@ -105,10 +114,10 @@ public enum ShellScript {
             }
             guard !name.isEmpty else { return nil }
             let value: String
-            switch name {
+            switch String(name) {
             case "HOME": value = home
             case "PWD": value = pwd
-            default: value = ProcessInfo.processInfo.environment[name] ?? ""
+            default: value = ProcessInfo.processInfo.environment[String(name)] ?? ""
             }
             return (value, j - index)
         }
@@ -118,19 +127,19 @@ public enum ShellScript {
             if let q = quote {
                 if c == q {
                     quote = nil
-                } else if q == "\"", c == "\\", i + 1 < chars.count, "$`\"\\\n".contains(chars[i + 1]) {
+                } else if q == "\"", c == "\\", i + 1 < chars.count, "$`\"\\\n".unicodeScalars.contains(chars[i + 1]) {
                     word.append(chars[i + 1])
                     i += 1
                 } else if q == "\"", c == "$", let found = variable(at: i) {
-                    word.append(found.value)
+                    word.append(contentsOf: found.value.unicodeScalars)
                     i += found.length
                     continue
                 } else {
                     word.append(c)
                 }
-            } else if c.isWhitespace {
-                if started { words.append(ScriptWord(text: word, bare: bare)) }
-                word = ""
+            } else if c.properties.isWhitespace {
+                if started { words.append(ScriptWord(text: String(word), bare: bare)) }
+                word = String.UnicodeScalarView()
                 bare = true
                 started = false
             } else if c == "'" || c == "\"" {
@@ -143,12 +152,12 @@ public enum ShellScript {
                 started = true
                 i += 1
             } else if c == "$", let found = variable(at: i) {
-                word.append(found.value)
+                word.append(contentsOf: found.value.unicodeScalars)
                 started = true
                 i += found.length
                 continue
-            } else if c == "~", !started, i + 1 == chars.count || chars[i + 1] == "/" || chars[i + 1].isWhitespace {
-                word.append(home)
+            } else if c == "~", !started, i + 1 == chars.count || chars[i + 1] == "/" || chars[i + 1].properties.isWhitespace {
+                word.append(contentsOf: home.unicodeScalars)
                 started = true
             } else {
                 word.append(c)
@@ -156,16 +165,16 @@ public enum ShellScript {
             }
             i += 1
         }
-        if started { words.append(ScriptWord(text: word, bare: bare)) }
+        if started { words.append(ScriptWord(text: String(word), bare: bare)) }
         return words
     }
 
     /// Whether a simple command contains an unquoted pipe; builtins do not take part in
     /// pipelines, so such a step always goes to ios_system.
     public static func hasPipe(_ text: String) -> Bool {
-        var quote: Character?
+        var quote: Unicode.Scalar?
         var escaped = false
-        for c in text {
+        for c in text.unicodeScalars {
             if escaped { escaped = false; continue }
             if let q = quote { if c == q { quote = nil } else if c == "\\" && q == "\"" { escaped = true }; continue }
             if c == "\\" { escaped = true } else if c == "'" || c == "\"" { quote = c } else if c == "|" { return true }
