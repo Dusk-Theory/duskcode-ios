@@ -1,0 +1,18 @@
+{
+  "name": "Python",
+  "version": "3.14.11",
+  "license": "PSF-2.0",
+  "url": "https://www.python.org/",
+  "text": "python.txt",
+  "includes": [
+    { "name": "BeeWare Python-Apple-support", "version": "3.14-b15", "license": "MIT", "url": "https://github.com/beeware/Python-Apple-support" },
+    { "name": "OpenSSL", "version": "3.5.10", "license": "Apache-2.0", "url": "https://www.openssl.org/" },
+    { "name": "bzip2", "version": "1.0.8", "license": "bzip2-1.0.6", "url": "https://sourceware.org/bzip2/" },
+    { "name": "XZ Utils (liblzma)", "version": "5.6.4", "license": "0BSD", "url": "https://tukaani.org/xz/" },
+    { "name": "Zstandard", "version": "1.5.7", "license": "BSD-3-Clause", "url": "https://facebook.github.io/zstd/" },
+    { "name": "mpdecimal", "version": "4.0.0", "license": "BSD-2-Clause", "url": "https://www.bytereef.org/mpdecimal/" },
+    { "name": "Expat", "license": "MIT", "url": "https://libexpat.github.io/" },
+    { "name": "HACL*", "license": "MIT", "url": "https://github.com/hacl-star/hacl-star" },
+    { "name": "mimalloc", "license": "MIT", "url": "https://github.com/microsoft/mimalloc" }
+  ]
+}
