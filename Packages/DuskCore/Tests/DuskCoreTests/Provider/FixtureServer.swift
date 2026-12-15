@@ -36,6 +36,8 @@ struct FixtureReply: Sendable {
     /// Wait before the head of the reply.
     var delay: TimeInterval = 0
     var headers: [String: String] = [:]
+    /// A binary body sent instead of `chunks`.
+    var bytes: Data?
 
     static func json(_ value: Any, status: Int = 200) -> FixtureReply {
         let data = try! JSONSerialization.data(withJSONObject: value)
@@ -125,25 +127,25 @@ final class FixtureServer: @unchecked Sendable {
         self.round += 1
         requests.with { $0.append(request) }
         let reply = handler(round, request)
-        let payload = reply.chunks.joined()
+        let body = reply.bytes.map { [$0] } ?? reply.chunks.map { Data($0.utf8) }
         var head = "HTTP/1.1 \(reply.status) Fixture\r\nContent-Type: \(reply.mime)\r\n"
-        head += "Content-Length: \(payload.utf8.count)\r\nConnection: close\r\n"
+        head += "Content-Length: \(body.reduce(0) { $0 + $1.count })\r\nConnection: close\r\n"
         for (name, value) in reply.headers { head += "\(name): \(value)\r\n" }
         head += "\r\n"
-        let parts = [head] + reply.chunks
+        let parts = [Data(head.utf8)] + body
         queue.asyncAfter(deadline: .now() + reply.delay) {
             self.write(connection, parts[...], pause: reply.pause)
         }
     }
 
-    private func write(_ connection: NWConnection, _ parts: ArraySlice<String>, pause: TimeInterval) {
+    private func write(_ connection: NWConnection, _ parts: ArraySlice<Data>, pause: TimeInterval) {
         guard let first = parts.first else {
             connection.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in
                 connection.cancel()
             })
             return
         }
-        connection.send(content: Data(first.utf8), completion: .contentProcessed { [self] error in
+        connection.send(content: first, completion: .contentProcessed { [self] error in
             guard error == nil else { return connection.cancel() }
             queue.asyncAfter(deadline: .now() + (parts.count > 1 ? pause : 0)) {
                 self.write(connection, parts.dropFirst(), pause: pause)

@@ -1,0 +1,148 @@
+// WebClient against loopback fixtures: the production address rule refuses the fixture
+// itself; a fixture policy that admits only 127.0.0.1 shows that redirects, body caps and
+// content types are enforced on the real HTTP path.
+import Foundation
+import Testing
+@testable import DuskCore
+
+/// A resolver with fixed answers; anything else is unknown.
+struct StubResolver: HostResolver {
+    var answers: [String: [String]]
+
+    func resolve(_ host: String) async throws -> Resolution {
+        if let address = IPAddress(host) { return Resolution(addresses: [address], numeric: true) }
+        guard let list = answers[host] else { throw WebError.lookup }
+        return Resolution(addresses: list.compactMap(IPAddress.init), numeric: false)
+    }
+}
+
+extension WebPolicy {
+    /// `base` over plain http to the fixture's port; besides public addresses only 127.0.0.1.
+    static func fixture(_ base: WebPolicy, port: UInt16) -> WebPolicy {
+        var policy = base
+        policy.schemes = ["http"]
+        policy.port = Int(port)
+        policy.mayConnect = { host, resolution in
+            resolution.addresses == [IPAddress("127.0.0.1")!]
+                || PublicAddress.mayConnect(host: host, addresses: resolution.addresses, numeric: resolution.numeric)
+        }
+        return policy
+    }
+}
+
+private func html(_ text: String, status: Int = 200, headers: [String: String] = [:]) -> FixtureReply {
+    FixtureReply(status: status, mime: "text/html; charset=utf-8", chunks: [text], headers: headers)
+}
+
+@Test func aPrivateAddressIsRefusedBeforeAnyConnection() async throws {
+    let server = try await FixtureServer { _, _ in html("secret") }
+    defer { server.stop() }
+    var policy = WebPolicy.pages
+    policy.schemes = ["http"]
+    policy.port = Int(server.port)
+    let client = WebClient(resolver: StubResolver(answers: ["metadata.test": ["169.254.169.254"]]))
+    await #expect(throws: WebError.notPublic) {
+        try await client.get(URL(string: "http://127.0.0.1:\(server.port)/")!, policy: policy)
+    }
+    await #expect(throws: WebError.notPublic) {
+        try await client.get(URL(string: "http://metadata.test:\(server.port)/")!, policy: policy)
+    }
+    #expect(server.requests.get.isEmpty)
+}
+
+@Test func aRedirectIntoTenSlashEightIsRefused() async throws {
+    let port = Locked<UInt16>(0)
+    let server = try await FixtureServer { _, _ in
+        html("", status: 302, headers: ["Location": "http://10.0.0.1:\(port.get)/inside"])
+    }
+    defer { server.stop() }
+    port.with { $0 = server.port }
+    let client = WebClient(resolver: StubResolver(answers: [:]))
+    await #expect(throws: WebError.notPublic) {
+        try await client.get(URL(string: "http://127.0.0.1:\(server.port)/")!, policy: .fixture(.pages, port: server.port))
+    }
+    #expect(server.requests.get.count == 1)
+}
+
+@Test func aRedirectToANameOnAPrivateNetworkIsRefused() async throws {
+    let port = Locked<UInt16>(0)
+    let server = try await FixtureServer { _, _ in
+        html("", status: 301, headers: ["Location": "http://rebind.test:\(port.get)/"])
+    }
+    defer { server.stop() }
+    port.with { $0 = server.port }
+    let client = WebClient(resolver: StubResolver(answers: ["rebind.test": ["10.9.8.7"]]))
+    await #expect(throws: WebError.notPublic) {
+        try await client.get(URL(string: "http://127.0.0.1:\(server.port)/")!, policy: .fixture(.pages, port: server.port))
+    }
+}
+
+@Test func redirectsAreFollowedAFewTimesOnly() async throws {
+    let server = try await FixtureServer { round, request in
+        if request.path == "/loop" { return html("", status: 302, headers: ["Location": "/loop"]) }
+        return round == 0 ? html("", status: 307, headers: ["Location": "/page?x=1"]) : html("<p>here</p>")
+    }
+    defer { server.stop() }
+    let client = WebClient(resolver: StubResolver(answers: [:]))
+    let policy = WebPolicy.fixture(.pages, port: server.port)
+    let page = try await client.get(URL(string: "http://127.0.0.1:\(server.port)/start")!, policy: policy)
+    #expect(String(decoding: page.body, as: UTF8.self) == "<p>here</p>")
+    #expect(page.url.path() == "/page" && page.mediaType == "text/html" && page.charset == "utf-8")
+    #expect(server.requests.get.last?.headers["accept-encoding"] == "identity")
+    await #expect(throws: WebError.tooManyRedirects) {
+        try await client.get(URL(string: "http://127.0.0.1:\(server.port)/loop")!, policy: policy)
+    }
+}
+
+@Test func anOversizeBodyIsRefused() async throws {
+    let big = String(repeating: "a", count: (2 << 20) + 1)
+    let server = try await FixtureServer { _, _ in FixtureReply(mime: "text/plain", chunks: [big]) }
+    defer { server.stop() }
+    let client = WebClient(resolver: StubResolver(answers: [:]))
+    await #expect(throws: WebError.tooLarge) {
+        try await client.get(URL(string: "http://127.0.0.1:\(server.port)/")!, policy: .fixture(.pages, port: server.port))
+    }
+}
+
+@Test func aWrongContentTypeIsRefused() async throws {
+    let server = try await FixtureServer { _, _ in FixtureReply(mime: "application/octet-stream", chunks: ["\u{7F}ELF"]) }
+    defer { server.stop() }
+    let client = WebClient(resolver: StubResolver(answers: [:]))
+    await #expect(throws: WebError.contentType("application/octet-stream")) {
+        try await client.get(URL(string: "http://127.0.0.1:\(server.port)/")!, policy: .fixture(.pages, port: server.port))
+    }
+}
+
+@Test func errorStatusesAndSlowServersFail() async throws {
+    let server = try await FixtureServer { round, _ in
+        round == 0 ? html("gone", status: 404) : FixtureReply(chunks: ["{}"], delay: 2)
+    }
+    defer { server.stop() }
+    let client = WebClient(resolver: StubResolver(answers: [:]))
+    var policy = WebPolicy.fixture(.api, port: server.port)
+    await #expect(throws: WebError.status(404)) {
+        try await client.get(URL(string: "http://127.0.0.1:\(server.port)/")!, policy: policy)
+    }
+    policy.timeout = .milliseconds(300)
+    await #expect(throws: WebError.timeout) {
+        try await client.get(URL(string: "http://127.0.0.1:\(server.port)/")!, policy: policy)
+    }
+}
+
+@Test func onlyHTTPSOnPort443WithoutCredentials() throws {
+    let policy = WebPolicy.pages
+    #expect(throws: WebError.insecure) { try policy.check(URL(string: "http://example.com/")!) }
+    #expect(throws: WebError.insecure) { try policy.check(URL(string: "https://example.com:8443/")!) }
+    #expect(throws: WebError.insecure) { try policy.check(URL(string: "ftp://example.com/")!) }
+    #expect(throws: WebError.credentials) { try policy.check(URL(string: "https://user:pass@example.com/")!) }
+    let checked = try policy.check(URL(string: "HTTPS://example.com:443#top")!)
+    #expect(checked.absoluteString == "https://example.com:443/")
+}
+
+@Test func plainHTTPReachesOnlyTheUsersOwnNetwork() async throws {
+    let client = WebClient(resolver: StubResolver(answers: ["search.example": ["93.184.216.34"]]))
+    let policy = WebPolicy.userEndpoint(.api)
+    await #expect(throws: WebError.insecure) {
+        try await client.get(URL(string: "http://search.example:8080/search")!, policy: policy)
+    }
+}
