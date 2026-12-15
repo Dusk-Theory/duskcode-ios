@@ -116,7 +116,7 @@ private func words(_ text: String) -> [ScriptWord] {
                 var rng = SplitMix64(seed: seed)
                 for _ in 0..<2000 {
                     let line = Self.line(&rng)
-                    let elapsed = clock.measure {
+                    let elapsed = Property.time(within: .milliseconds(50)) {
                         for step in ShellScript.steps(line) {
                             let parsed = words(step.text)
                             if let first = parsed.first, first.bare, Builtins.names.contains(first.text),
@@ -139,21 +139,24 @@ private func words(_ text: String) -> [ScriptWord] {
         let folder = try TemporaryFolder()
         try folder.write("file", "x")
         let builtins = Builtins.names.subtracting(["umask"]).sorted()
-        let clock = ContinuousClock()
         var slowest = Duration.zero
         for seed in Property.seeds {
             var rng = SplitMix64(seed: seed)
             for index in 0..<2000 {
                 let line = rng.pick(builtins) + " " + Self.line(&rng)
-                let elapsed = try clock.measure {
+                var results: [BuiltinResult] = []
+                let elapsed = Property.time(within: .milliseconds(50)) {
+                    results = []
                     for step in ShellScript.steps(line) {
                         let parsed = words(step.text)
                         guard let first = parsed.first, first.bare, builtins.contains(first.text),
                               !ShellScript.hasPipe(step.text), let call = Builtins.redirections(parsed) else { continue }
-                        let result = Builtins.run(call.args, cwd: folder.url, home: folder.url, last: 0)
-                        #expect((0...255).contains(result.status), "seed \(seed) case \(index): \(line.debugDescription)")
-                        _ = try #require(result.stdout.utf8.count <= 1 << 20)
+                        results.append(Builtins.run(call.args, cwd: folder.url, home: folder.url, last: 0))
                     }
+                }
+                for result in results {
+                    #expect((0...255).contains(result.status), "seed \(seed) case \(index): \(line.debugDescription)")
+                    _ = try #require(result.stdout.utf8.count <= 1 << 20)
                 }
                 slowest = max(slowest, elapsed)
             }

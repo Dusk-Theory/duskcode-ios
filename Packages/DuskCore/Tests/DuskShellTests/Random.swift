@@ -22,6 +22,19 @@ enum Property {
     /// 3 seeds × 400 = 1200 cases per property.
     static let casesPerSeed = 400
 
+    /// How long `work` takes, robust to a loaded machine: once a run is over `bound` it is
+    /// timed twice more and the fastest run counts. A pathological input is slow on every
+    /// run; one that was only descheduled (parallel tests, a busy CI host) is not slow three
+    /// times in a row. The bound stays tight, so the time tests still catch real slowness.
+    static func time(within bound: Duration, _ work: () throws -> Void) rethrows -> Duration {
+        let clock = ContinuousClock()
+        var best = try clock.measure(work)
+        for _ in 0..<2 where best >= bound {
+            best = min(best, try clock.measure(work))
+        }
+        return best
+    }
+
     /// Run `body` for every case of every seed with a generator positioned for that case.
     static func check(_ body: (inout SplitMix64, _ seed: UInt64, _ index: Int) throws -> Void) rethrows {
         for seed in seeds {

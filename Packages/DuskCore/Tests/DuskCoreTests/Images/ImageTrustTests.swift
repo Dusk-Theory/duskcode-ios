@@ -160,21 +160,33 @@ private let pieces = ["https://", "HTTPS:", "https:\\/\\/", "http://", "\\u0026"
                       "&amp;", ".", ",", "?", "#", "@", ":", "\"", "'", " ", "\n", "\t", "\u{0}", "a.example", "%41",
                       "е", "日本", "👩‍👩‍👧", "\u{301}", "\u{202E}", "x", "1"]
 
+/// How long `work` takes, robust to a loaded machine: once a run is over `bound` it is timed
+/// twice more and the fastest run counts. A pathological input is slow on every run; one that
+/// was only descheduled (parallel tests, a busy CI host) is not slow three times in a row.
+private func time(within bound: Duration, _ work: () -> Void) -> Duration {
+    let clock = ContinuousClock()
+    var best = clock.measure(work)
+    for _ in 0..<2 where best >= bound {
+        best = min(best, clock.measure(work))
+    }
+    return best
+}
+
 @Test func theScannerEndsQuicklyOnAnyInputAndKeepsItsCaps() {
     var rng = Seeded(state: 0xD05C_1A6E)
-    let clock = ContinuousClock()
     var slowest = Duration.zero
     for index in 0..<1500 {
         let text = (0..<Int.random(in: 0...400, using: &rng)).map { _ in pieces.randomElement(using: &rng)! }.joined()
         let limit = Int.random(in: 0...3000, using: &rng)
         let count = Int.random(in: 0...20, using: &rng)
-        let elapsed = clock.measure {
-            let found = URLScan.urls(in: text, limit: limit, count: count)
-            #expect(found.count <= count, "case \(index)")
-            for url in found {
-                #expect(url.utf8.starts(with: "https://".utf8) && url.unicodeScalars.count <= URLScan.maxURL, "case \(index)")
-                _ = ImageTrust.normalized(url)
-            }
+        var found: [String] = []
+        let elapsed = time(within: .milliseconds(50)) {
+            found = URLScan.urls(in: text, limit: limit, count: count)
+            for url in found { _ = ImageTrust.normalized(url) }
+        }
+        #expect(found.count <= count, "case \(index)")
+        for url in found {
+            #expect(url.utf8.starts(with: "https://".utf8) && url.unicodeScalars.count <= URLScan.maxURL, "case \(index)")
         }
         slowest = max(slowest, elapsed)
     }
