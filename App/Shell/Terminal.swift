@@ -1,5 +1,6 @@
 // The adapter every command goes through, manual or requested by the model.
 import DuskCore
+import DuskShell
 import Foundation
 
 /// A command that could not start, with text for the user.
@@ -87,29 +88,10 @@ final class Terminal: Sendable {
         for shell in shells.values { await shell.cancel() }
     }
 
-    /// Walk into `root` one component at a time like `enterProject`: refuse symlinks,
-    /// optionally create missing folders, never fall back to the workspace. nil when the
-    /// project cannot be entered (the shell's exit code 125).
+    /// Folder of project `root` in the workspace, entered like `enterProject`
+    /// (`projectFolder(_:in:create:)`). nil when the project cannot be entered (the shell's
+    /// exit code 125).
     static func enter(_ root: String, create: Bool = false) -> URL? {
-        let manager = FileManager.default
-        var folder = IOSSystemShell.workspace
-        if !manager.fileExists(atPath: folder.path(percentEncoded: false)) {
-            try? manager.createDirectory(at: folder, withIntermediateDirectories: true)
-        }
-        guard !root.isEmpty else { return folder }
-        guard validPath(root) else { return nil }
-        for component in root.split(separator: "/") {
-            folder = folder.appending(path: String(component), directoryHint: .isDirectory)
-            let path = folder.path(percentEncoded: false)
-            var info = stat()
-            if lstat(path, &info) != 0 {
-                guard create, (try? manager.createDirectory(at: folder, withIntermediateDirectories: false)) != nil else {
-                    return nil
-                }
-                continue
-            }
-            guard (info.st_mode & S_IFMT) == S_IFDIR else { return nil }
-        }
-        return folder
+        projectFolder(root, in: IOSSystemShell.workspace, create: create)
     }
 }

@@ -1,0 +1,62 @@
+// The folder of a project: which relative paths may name one, and how both environments
+// walk into it without following symlinks, so a missing folder never falls back to HOME.
+import Foundation
+
+/// `path` in single quotes for sh: every character literal, `'` written as `'\''`.
+public func quotePath(_ path: String) -> String {
+    "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
+}
+
+/// A relative path of plain components: no empty, "." or ".." parts, no control characters.
+public func validPath(_ path: String) -> Bool {
+    !path.isBlank && path.count <= 300
+        && !path.unicodeScalars.contains { $0.properties.generalCategory == .control }
+        && !path.split(separator: "/", omittingEmptySubsequences: false).contains { $0.isEmpty || $0 == "." || $0 == ".." }
+}
+
+/// Shell lines that walk into `path` one component at a time, refusing symlinks, so a
+/// missing folder never falls back to HOME. Empty for no project. Used for a-Shell; the
+/// built-in shell enters the folder through `projectFolder(_:in:create:)`.
+/// - Precondition: `path` is empty or `validPath(path)`.
+public func enterProject(_ path: String, create: Bool = false) -> String {
+    guard !path.isEmpty else { return "" }
+    precondition(validPath(path))
+    return path.split(separator: "/").map { component -> String in
+        let part = quotePath("./\(component)")
+        let make = create ? "([ -d \(part) ] || mkdir \(part)) && " : ""
+        return "[ ! -L \(part) ] && \(make)cd \(part) || exit 125"
+    }.joined(separator: "\n") + "\n"
+}
+
+/// Walk into `root` under `workspace` one component at a time like `enterProject`: refuse
+/// symlinks, optionally create missing folders, never fall back to the workspace. Creates
+/// `workspace` itself when it is missing; an empty `root` is the workspace. nil when the
+/// project cannot be entered (the shell's exit code 125).
+public func projectFolder(_ root: String, in workspace: URL, create: Bool = false) -> URL? {
+    let manager = FileManager.default
+    var folder = workspace
+    if !manager.fileExists(atPath: folder.path(percentEncoded: false)) {
+        try? manager.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+    guard !root.isEmpty else { return folder }
+    guard validPath(root) else { return nil }
+    for component in root.split(separator: "/") {
+        folder = folder.appending(path: String(component), directoryHint: .isDirectory)
+        let path = folder.path(percentEncoded: false)
+        var info = stat()
+        if lstat(path, &info) != 0 {
+            guard create, (try? manager.createDirectory(at: folder, withIntermediateDirectories: false)) != nil else {
+                return nil
+            }
+            continue
+        }
+        guard (info.st_mode & S_IFMT) == S_IFDIR else { return nil }
+    }
+    return folder
+}
+
+extension String {
+    /// Empty or only whitespace and newlines (DuskCore's `isBlank`, kept here so DuskShell
+    /// does not depend on DuskCore).
+    var isBlank: Bool { trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+}

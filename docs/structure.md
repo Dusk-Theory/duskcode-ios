@@ -111,9 +111,10 @@ App/                                       1
   `Config/`), ключ (`Credentials/`).
 - `Shell/` — где выполняются команды: протокол `Shell`, встроенная оболочка ios_system
   (`IOSSystemShell`, `ProcessBaseline` — состояние процесса, с которого начинается каждый
-  запрос), a-Shell через быстрые команды, адаптер `Terminal`, вход в папку проекта и опись
-  её файлов, имена сред. Не здесь: разбор командной строки и встроенные команды
-  (DuskShell, `Script/`), решение, выполнять ли команду (`Terminal/`), экраны.
+  запрос), a-Shell через быстрые команды, адаптер `Terminal`, опись файлов проекта до и
+  после команды, имена сред. Не здесь: разбор командной строки и встроенные команды
+  (DuskShell, `Script/`), пути проекта и опись папки (DuskShell, `Project/`), решение,
+  выполнять ли команду (`Terminal/`), экраны.
 - `Terminal/` — ручной терминал (`TerminalPanel`, `Console`), режим разрешений и решение по
   каждой команде модели (`CommandGate`), диалоги одобрения и проверки вывода. Не здесь:
   запуск команд (`Shell/`).
@@ -144,7 +145,7 @@ Packages/DuskCore/Sources/DuskCore/        1
 
 - `DuskError.swift` — диагностика с кодом `dusk.…`, общая для всех доменов.
 - `Changes/` — построчный diff двух описей папки проекта (`Differ`, `LineDiffer`, `Changes`,
-  `FileDiff`). Не здесь: опись файлов (приложение, `Shell/`) и показ (`Activity/`).
+  `FileDiff`). Не здесь: опись файлов (DuskShell, `Project/`) и показ (`Activity/`).
 - `Config/` — запись настроек `Settings` с умолчаниями и проверкой, политика контекста чата
   `Policy`, общие пределы `Limits`. Не здесь: экран настроек и ключ провайдера.
 - `Context/` — оценка следующего запроса: токенизатор o200k_base (`Tokenizer/`),
@@ -154,7 +155,7 @@ Packages/DuskCore/Sources/DuskCore/        1
   идущего хода; принимает запросы и сообщает подписчикам, как идёт ответ. Не здесь: SQL,
   HTTP, разбор ответов.
 - `Project/` — `Project`: папка, к которой привязан чат, и её среда. Не здесь: файлы в
-  папке (приложение) и SQL (`Store/`).
+  папке (DuskShell, `Project/`) и SQL (`Store/`).
 - `Provider/` — Chat Completions: `ChatProvider`, `OpenAIProvider`, транспорт, чтение JSON и
   SSE, окно вызовов инструмента, каталог `ModelInfo`. Не здесь: ключ (Keychain в
   приложении) и выполнение команд.
@@ -175,9 +176,15 @@ Packages/DuskCore/Sources/DuskCore/        1
 
 ```text
 Packages/DuskCore/Sources/DuskShell/       0
+  Project/                                 2
   Script/                                  2
 ```
 
+- `Project/` — папка проекта: какие относительные пути допустимы (`validPath`), кавычки
+  для sh (`quotePath`), вход без перехода по ссылкам для a-Shell (`enterProject`) и для
+  встроенной оболочки (`projectFolder`), опись текстовых файлов с пределами и списком
+  того, что не читается никогда (`ProjectInventory`). Не здесь: diff описей (DuskCore,
+  `Changes/`).
 - `Script/` — командная строка встроенной оболочки: список (`;`, перевод строки, `&&`,
   `||`) и слова с кавычками и переменными (`ShellScript`), встроенные команды, которых нет
   в ios_system (`Builtins`: `cd`, `exit`, `test`, `printf`, `umask`…). Не здесь: запуск

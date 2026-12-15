@@ -2,6 +2,7 @@
 // projects. Creating prepares the folder with `vm.console.prepare(root:termux:)` before
 // `.saveProject`.
 import DuskCore
+import DuskShell
 import SwiftUI
 
 /// Where a project folder lives, as the user reads it.
