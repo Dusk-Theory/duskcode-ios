@@ -16,7 +16,7 @@ packages:
   IOSSystem:
     path: Packages/IOSSystem
   # The terminal emulator of the user's session (App/Terminal). MIT, licence text in
-  # App/Resources/Licenses/swiftterm.txt. Pinned exactly to v1.11.2, the newest release that
+  # App/Resources/Licenses/license-swiftterm.txt. Pinned exactly to v1.11.2, the newest release that
   # builds with a stock Xcode: v1.12+ compile a Metal shader (needs the separately downloaded
   # Metal Toolchain), v1.19+ also run a build-tool plug-in that must be trusted first
   # (-skipPackagePluginValidation), and 1.99.x are previews of 2.0. The app uses only API

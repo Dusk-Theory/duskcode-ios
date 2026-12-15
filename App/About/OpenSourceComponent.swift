@@ -1,8 +1,8 @@
 // The open-source software the app embeds, for Settings › Open-source licenses: name,
 // version, license and home of each component, and the text of its license bundled as
 // App/Resources/Licenses/license-<file>.txt. The versions are the ones that
-// scripts/build-native.sh pins and Packages/DuskCore/Package.resolved records; change them
-// together.
+// scripts/build-native.sh, scripts/build-python.sh and project.yml pin and
+// Packages/DuskCore/Package.resolved records; change them together.
 import Foundation
 
 struct OpenSourceComponent: Identifiable, Hashable {
@@ -24,8 +24,7 @@ struct OpenSourceComponent: Identifiable, Hashable {
 }
 
 extension OpenSourceComponent {
-    /// The built-in shell first, then the libraries of the app. SwiftTerm (MIT) and Python
-    /// (PSF-2.0) join this list together with the frameworks that bring them.
+    /// The built-in shell first, then the libraries of the app.
     static let all: [OpenSourceComponent] = shell + app
 
     static let shell: [OpenSourceComponent] = [
@@ -54,6 +53,12 @@ extension OpenSourceComponent {
               home: "https://github.com/vim/vim/tree/master/src/xxd", file: "xxd"),
         .init(name: "ncurses terminfo database", version: "6.6", license: "X11 (ncurses)",
               home: "https://invisible-island.net/ncurses/", file: "ncurses"),
+        // The text also carries the licenses of what CPython includes or its extension
+        // modules link: BeeWare's build (MIT), OpenSSL, bzip2, XZ, Zstandard, mpdecimal,
+        // Expat, HACL* and mimalloc.
+        .init(name: "Python (CPython, BeeWare Python-Apple-support)", version: "3.14.11 (3.14-b15)",
+              license: "PSF-2.0 and included licenses",
+              home: "https://www.python.org", file: "python"),
     ]
 
     static let app: [OpenSourceComponent] = [
@@ -63,5 +68,7 @@ extension OpenSourceComponent {
               home: "https://github.com/swiftlang/swift-cmark", file: "swift-cmark"),
         .init(name: "Phosphor Icons", version: "", license: "MIT",
               home: "https://phosphoricons.com", file: "phosphor"),
+        .init(name: "SwiftTerm", version: "1.11.2", license: "MIT",
+              home: "https://github.com/migueldeicaza/SwiftTerm", file: "swiftterm"),
     ]
 }
