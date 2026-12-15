@@ -1,5 +1,5 @@
 // Skills and agents (Settings › Agent › Skills and Agents): list, switch, view, edit,
-// import and delete. These are the only ways `Settings.catalog` changes; `.configure`
+// import and delete, and the user's own agents written in a form. These are the only ways `Settings.catalog` changes; `.configure`
 // keeps the stored record. Each change to a user's node records its fingerprint, so a node
 // file changed by anything but these methods stays off (`CatalogSettings`).
 import Foundation
@@ -85,6 +85,36 @@ extension Engine {
         let library = try catalogLibrary()
         try library.delete(kind, name)
         try changeCatalog { $0.approved[CatalogNode.id(kind, name)] = nil }
+    }
+
+    // MARK: The user's agents
+
+    /// The tools the agent form offers (`AgentDraft.offered`).
+    public func agentToolNames() -> [String] {
+        AgentDraft.offered(dependencies.tools)
+    }
+
+    /// Write a new agent of the user's and switch it on. `dusk.node_taken` for a name in
+    /// use, a built-in one's included; `dusk.agent_limit` past `CatalogLibrary.maxUserAgents`.
+    public func createAgent(_ draft: AgentDraft) throws {
+        let library = try catalogLibrary()
+        try draft.validate()
+        let bundle = try NodeBundle(kind: .agent, entries: [(CatalogNode.Kind.agent.file, Data(draft.markdown.utf8))],
+                                    hint: draft.name)
+        let fingerprint = try library.install(bundle)
+        try changeCatalog { $0.approved[bundle.node.id] = fingerprint }
+    }
+
+    /// Replace the user's agent `draft.name` with the draft and keep it on, approved as
+    /// written now; front matter keys the form does not know stay as they were in the file.
+    /// `dusk.node_built_in` for a built-in agent.
+    public func updateAgent(_ draft: AgentDraft) throws {
+        try draft.validate()
+        var draft = draft
+        if let text = try? catalogLibrary().text(.agent, draft.name) {
+            draft.kept = FrontMatter.lines(of: text, besides: AgentDraft.keys)
+        }
+        try saveCatalogNode(.agent, name: draft.name, text: draft.markdown)
     }
 
     private func catalogLibrary() throws -> CatalogLibrary {

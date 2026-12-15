@@ -1,6 +1,7 @@
 // One skill or agent: its file as the model reads it and the other files of its folder. A
-// built-in node is shown read-only; the user's own is edited in a plain text editor, saved
-// only when it still reads as the same node, and can be deleted.
+// built-in node is shown read-only (an agent can be duplicated into an editable copy); the
+// user's own is edited in a plain text editor, saved only when it still reads as the same
+// node, and can be deleted.
 import DuskCore
 import SwiftUI
 
@@ -8,6 +9,8 @@ struct NodeSheet: View {
     let kind: CatalogNode.Kind
     let item: CatalogItem
     let vm: ChatViewModel
+    /// Open an editable copy of an agent (`AgentForm`), once this sheet is closed.
+    let duplicate: (AgentDraft) -> Void
 
     @State private var text = ""
     @State private var stored = ""
@@ -47,9 +50,21 @@ struct NodeSheet: View {
                         ForEach(files, id: \.self) { Text($0).font(Dusk.mono(13)) }
                     }
                 }
+                if kind == .agent, let node = item.entry.node {
+                    Section {
+                        Button(uiString("agent_duplicate", table: .catalog)) {
+                            var draft = AgentDraft(node)
+                            // `general` has no file: its prompt is the master prompt shown here.
+                            if isGeneral { draft.prompt = text }
+                            duplicate(draft)
+                            dismiss()
+                        }
+                    }
+                }
                 if !builtIn {
                     Section {
                         Button(uiString("delete", table: .common), role: .destructive) { confirmDelete = true }
+                            .foregroundStyle(Dusk.red)
                     }
                 }
             }

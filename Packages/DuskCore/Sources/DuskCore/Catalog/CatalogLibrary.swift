@@ -44,6 +44,8 @@ public final class CatalogLibrary: Sendable {
     private static let ttl: Duration = .seconds(5)
     /// The most nodes of each kind read from one folder.
     static let maxNodes = 200
+    /// The most agents of the user's, imported or written in the app.
+    public static let maxUserAgents = 50
 
     public init(builtIn: URL? = CatalogLibrary.bundled, user: URL) {
         self.builtIn = builtIn
@@ -118,7 +120,9 @@ public final class CatalogLibrary: Sendable {
         guard entry(kind, bundle.node.name) == nil, !(kind == .agent && bundle.node.name == CatalogNode.generalAgent) else {
             throw DuskError.nodeTaken
         }
-        guard entries(kind).filter({ !$0.builtIn }).count < Self.maxNodes else { throw DuskError.nodeTooManyFiles }
+        let own = entries(kind).filter { !$0.builtIn }.count
+        guard own < Self.maxNodes else { throw DuskError.nodeTooManyFiles }
+        guard kind != .agent || own < Self.maxUserAgents else { throw DuskError.agentLimit }
         defer { invalidate() }
         try NodeFolder.install(bundle, under: user)
         return CatalogSettings.fingerprint(bundle.files[kind.file] ?? Data())

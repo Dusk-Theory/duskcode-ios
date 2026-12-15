@@ -24,6 +24,16 @@ extension ChatViewModel {
         try await engine.deleteCatalogNode(kind, name: name)
     }
 
+    /// The tools the agent form offers.
+    func agentToolNames() async -> [String] {
+        await engine.agentToolNames()
+    }
+
+    /// Write a new agent of the user's, or replace one, from the agent form.
+    func saveAgent(_ draft: AgentDraft, new: Bool) async throws {
+        if new { try await engine.createAgent(draft) } else { try await engine.updateAgent(draft) }
+    }
+
     /// Install a folder or .zip picked in Files; the picker's URL is security-scoped.
     func importCatalogNode(_ kind: CatalogNode.Kind, from url: URL) async throws -> String {
         let scoped = url.startAccessingSecurityScopedResource()

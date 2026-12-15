@@ -20,6 +20,7 @@ private let core: Set<String> = [
     "invalid_mcp", "prompt_too_long", "mode_prompt_too_long",
     "node_front_matter", "node_invalid", "node_empty", "node_name", "node_missing", "node_too_large", "node_too_many_files",
     "node_link", "node_path", "node_not_text", "node_archive", "node_taken", "node_built_in",
+    "agent_name", "agent_description", "agent_prompt", "agent_tools", "agent_limit",
     "image_too_large", "unreadable_image", "file_too_large", "missing_source", "unsupported_pictures", "missing_artifact",
     "invalid_schedule", "schedule_past", "schedule_interval", "too_many_schedules", "project_required",
 ]

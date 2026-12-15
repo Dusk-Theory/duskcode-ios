@@ -1,7 +1,8 @@
 // Settings › Agent › Skills and Agents: every node of one kind with its switch and a badge
 // (Built-in or Yours), Import from Files (a folder or a .zip), and a tap that opens the
-// node (`NodeSheet`). The list changes only through the engine, so it is read from there,
-// not from the settings draft.
+// node (`NodeSheet`); an agent of the user's opens in its form (`AgentForm`), and New
+// agent opens an empty one. The list changes only through the engine, so it is read from
+// there, not from the settings draft.
 import DuskCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -13,6 +14,9 @@ struct CatalogPage: View {
 
     @State private var items: [CatalogItem] = []
     @State private var opened: CatalogItem?
+    @State private var form: AgentFormRequest?
+    /// A form to open once the sheet showing now is gone (Duplicate).
+    @State private var next: AgentFormRequest?
     @State private var importing = false
     @State private var note: (text: String, failed: Bool)?
 
@@ -21,8 +25,11 @@ struct CatalogPage: View {
             .fileImporter(isPresented: $importing, allowedContentTypes: [.folder, .zip]) { result in
                 if case let .success(url) = result { install(url) }
             }
-            .sheet(item: $opened, onDismiss: reload) { item in
-                NodeSheet(kind: kind, item: item, vm: vm)
+            .sheet(item: $opened, onDismiss: closed) { item in
+                NodeSheet(kind: kind, item: item, vm: vm, duplicate: copy)
+            }
+            .sheet(item: $form, onDismiss: closed) { request in
+                AgentForm(request: request, vm: vm, duplicate: copy)
             }
             .task { reload() }
     }
@@ -30,11 +37,16 @@ struct CatalogPage: View {
     @ViewBuilder private var sections: some View {
         Section {
             ForEach(items) { item in row(item) }
+            if kind == .agent {
+                Button(uiString("agent_new", table: .catalog)) { form = AgentFormRequest(draft: AgentDraft(), new: true) }
+                    .accessibilityIdentifier("newAgent")
+            }
             Button(uiString(kind == .skill ? "skill_import" : "agent_import", table: .catalog)) { importing = true }
         } header: {
             Text(uiString(kind == .skill ? "skills" : "agents", table: .catalog))
         } footer: {
-            Text(uiString(kind == .skill ? "skills_hint" : "agents_hint", table: .catalog))
+            Text(uiString(kind == .skill ? "skills_hint" : "agents_hint", table: .catalog)
+                 + (kind == .agent ? "\n\n" + uiString("agents_own_hint", table: .catalog) : ""))
         }
         if let note {
             Section { Text(note.text).font(Dusk.text(13)).foregroundStyle(note.failed ? Dusk.red : Dusk.muted) }
@@ -43,7 +55,7 @@ struct CatalogPage: View {
 
     private func row(_ item: CatalogItem) -> some View {
         HStack(spacing: 12) {
-            Button { opened = item } label: { label(item) }
+            Button { open(item) } label: { label(item) }
                 .buttonStyle(.pressable(.row))
             Toggle(item.entry.name, isOn: Binding(get: { item.on }, set: { switchTo($0, item) }))
                 .labelsHidden()
@@ -69,6 +81,28 @@ struct CatalogPage: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+    }
+
+    /// The user's readable agent opens in its form; anything else in `NodeSheet`.
+    private func open(_ item: CatalogItem) {
+        if kind == .agent, !item.entry.builtIn, let node = item.entry.node {
+            form = AgentFormRequest(draft: AgentDraft(node), new: false, changed: item.changed)
+        } else {
+            opened = item
+        }
+    }
+
+    /// A copy of an agent under a free name, opened as a new one when the sheet is gone.
+    private func copy(_ draft: AgentDraft) {
+        next = AgentFormRequest(draft: draft.copy(taken: Set(items.map(\.entry.name))), new: true)
+    }
+
+    private func closed() {
+        reload()
+        if let request = next {
+            next = nil
+            form = request
+        }
     }
 
     private func reload() {

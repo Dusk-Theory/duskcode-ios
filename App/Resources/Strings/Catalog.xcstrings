@@ -1,6 +1,23 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "agent_all_tools" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All the chat's tools"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все инструменты чата"
+          }
+        }
+      }
+    },
     "agent_asks" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14,6 +31,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Запрос агента %@, который работает для этого чата."
+          }
+        }
+      }
+    },
+    "agent_description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Description"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Описание"
+          }
+        }
+      }
+    },
+    "agent_description_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One line the model reads to choose this agent, up to 500 characters."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Одна строка, по которой модель выбирает агента, до 500 символов."
+          }
+        }
+      }
+    },
+    "agent_duplicate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicate"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дублировать"
           }
         }
       }
@@ -52,6 +120,125 @@
         }
       }
     },
+    "agent_name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Имя"
+          }
+        }
+      }
+    },
+    "agent_name_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What the chat calls it with ask_agent: lowercase letters, digits, - and _, up to 40. It cannot be changed later."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Так чат вызывает его через ask_agent: строчные латинские буквы, цифры, - и _, до 40. Потом его не изменить."
+          }
+        }
+      }
+    },
+    "agent_new" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New agent"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый агент"
+          }
+        }
+      }
+    },
+    "agent_prompt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System prompt"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Системный промпт"
+          }
+        }
+      }
+    },
+    "agent_saved_approves" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving approves it as written and switches it on."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранение одобряет агента в этом виде и включает его."
+          }
+        }
+      }
+    },
+    "agent_tools" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tools"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Инструменты"
+          }
+        }
+      }
+    },
+    "agent_tools_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When it runs, the agent gets only the tools the asking chat has, within its access: in Manual approve its calls still ask you."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Во время работы агент получает только те инструменты, что есть у вызвавшего чата, и в пределах его доступа: при ручном одобрении его вызовы всё так же спрашивают вас."
+          }
+        }
+      }
+    },
     "agents" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -82,6 +269,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Агент — папка с файлом AGENT.md: его текст — системный промпт помощника, которого чат вызывает через ask_agent. Он работает в собственном контексте с указанными инструментами, но не больше, чем есть у чата: в режиме ручного одобрения его вызовы всё так же спрашивают вас, а в запуске по расписанию ему доступны только инструменты чтения. Другого агента он вызвать не может."
+          }
+        }
+      }
+    },
+    "agents_own_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only you create and change agents, here or by import: the model has no tool for it, so text it reads cannot plant instructions of its own. Up to 50 agents of yours."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агентов создаёте и меняете только вы, здесь или импортом: у модели нет для этого инструмента, поэтому прочитанный ею текст не может подложить свои инструкции. До 50 ваших агентов."
           }
         }
       }

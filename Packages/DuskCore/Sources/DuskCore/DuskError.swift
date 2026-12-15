@@ -128,6 +128,17 @@ extension DuskError {
     public static let nodeTaken = DuskError("dusk.node_taken")
     /// Built-in skills and agents are switched, not edited or deleted.
     public static let nodeBuiltIn = DuskError("dusk.node_built_in")
+    /// An agent's name that is not 1 to `AgentDraft.maxName` of a-z, 0-9, - and _.
+    public static let agentName = DuskError("dusk.agent_name")
+    /// An agent without a description, or one past `AgentDraft.maxDescription` or with a
+    /// control character.
+    public static let agentDescription = DuskError("dusk.agent_description")
+    /// An agent without a prompt, or one past `AgentDraft.maxPrompt`.
+    public static let agentPrompt = DuskError("dusk.agent_prompt")
+    /// A tool name an agent cannot have.
+    public static let agentTools = DuskError("dusk.agent_tools")
+    /// `CatalogLibrary.maxUserAgents` of the user's agents exist already.
+    public static let agentLimit = DuskError("dusk.agent_limit")
 
     public static func window(_ tokens: Int) -> DuskError { DuskError("dusk.window:\(tokens)") }
     public static func http(_ status: Int) -> DuskError { DuskError("dusk.http:\(status)") }

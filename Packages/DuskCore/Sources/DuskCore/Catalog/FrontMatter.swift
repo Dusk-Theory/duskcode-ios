@@ -67,6 +67,26 @@ public struct FrontMatter: Sendable, Equatable {
         }
     }
 
+    /// The lines of every key of `text`'s front matter not in `keys`, each with the
+    /// indented lines under it, as written: what a writer that knows only `keys` keeps
+    /// untouched. [] for text without a front matter block.
+    static func lines(of text: String, besides keys: Set<String>) -> [String] {
+        let lines = text.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n", omittingEmptySubsequences: false)
+        guard let close = lines.dropFirst().firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "---" })
+        else { return [] }
+        var kept: [String] = []
+        var keeping = false
+        for line in lines[1..<close].map(String.init) {
+            if let lead = line.first, !lead.isWhitespace {
+                let key = line.firstIndex(of: ":").map { String(line[..<$0]) }
+                keeping = !line.hasPrefix("#") && key.map { !keys.contains($0) } == true
+            }
+            if keeping { kept.append(line) }
+        }
+        while kept.last?.trimmingCharacters(in: .whitespaces).isEmpty == true { kept.removeLast() }
+        return kept
+    }
+
     // MARK: Reading
 
     private static func read(_ lines: [String]) throws -> [String: FrontValue] {

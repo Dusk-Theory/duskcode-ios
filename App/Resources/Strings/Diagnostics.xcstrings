@@ -1,6 +1,91 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "core_agent_description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write a description: one line, up to 500 characters."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Напишите описание: одна строка, до 500 символов."
+          }
+        }
+      }
+    },
+    "core_agent_limit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You already have 50 agents. Delete one to add another."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У вас уже 50 агентов. Удалите одного, чтобы добавить нового."
+          }
+        }
+      }
+    },
+    "core_agent_name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The name takes lowercase letters, digits, - and _, up to 40, and cannot be general."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Имя — строчные латинские буквы, цифры, - и _, до 40 символов, и не general."
+          }
+        }
+      }
+    },
+    "core_agent_prompt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write a system prompt of up to 20,000 characters."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Напишите системный промпт до 20 000 символов."
+          }
+        }
+      }
+    },
+    "core_agent_tools" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One of the agent's tools has a name no tool can have."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У одного из инструментов агента имя, которого не может быть у инструмента."
+          }
+        }
+      }
+    },
     "core_busy" : {
       "extractionState" : "manual",
       "localizations" : {
