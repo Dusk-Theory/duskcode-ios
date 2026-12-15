@@ -201,9 +201,11 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
 ### DuskShellTests
 
 ```text
-Packages/DuskCore/Tests/DuskShellTests/    0
-  Script/                                  1
+Packages/DuskCore/Tests/DuskShellTests/    1
+  Script/                                  2
 ```
+
+- `TemporaryFolder.swift` — временная папка для тестов, которым нужны файлы и ссылки.
 
 ### IOSSystem
 

@@ -1,0 +1,32 @@
+import Foundation
+
+/// A fresh folder under the temporary directory, removed when the value goes away.
+final class TemporaryFolder {
+    /// The folder, symlinks resolved (on macOS /var is a link to /private/var).
+    let url: URL
+
+    init() throws {
+        let base = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+        url = base.appending(path: "dusk-shell-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+    }
+
+    deinit { try? FileManager.default.removeItem(at: url) }
+
+    /// Create folder `path` (relative) and its parents.
+    func make(_ path: String) throws {
+        try FileManager.default.createDirectory(at: url.appending(path: path), withIntermediateDirectories: true)
+    }
+
+    /// Write `text` to file `path` (relative), creating its folder.
+    func write(_ path: String, _ text: String) throws {
+        let file = url.appending(path: path)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: file)
+    }
+
+    /// Make `path` (relative) a symlink to `destination`, written as given.
+    func link(_ path: String, to destination: String) throws {
+        try FileManager.default.createSymbolicLink(atPath: url.appending(path: path).path, withDestinationPath: destination)
+    }
+}
