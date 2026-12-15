@@ -1,8 +1,8 @@
 import Foundation
 
 /// Persistence. One SQLite file with tables `chats`, `messages`, `preferences`, `projects`,
-/// `actions`, `tasks`, `attachments`; schema versions 1...5 are applied in order through
-/// `PRAGMA user_version` (1...4 are Android's format, 5 is iOS-only, see `Schema`). A new
+/// `actions`, `tasks`, `attachments`, `schedules`; schema versions 1...6 are applied in order
+/// through `PRAGMA user_version` (1...4 are Android's format, 5 and 6 are iOS-only, see `Schema`). A new
 /// file gets default settings and one empty chat, which is active. There is always at
 /// least one chat and an active chat.
 ///
@@ -112,10 +112,25 @@ public protocol ChatStore: AnyObject, Sendable {
     func tasks(chat: Int64) throws -> [AgentTask]
     /// Replace the chat's board. `dusk.missing_chat` when the chat does not exist.
     func setTasks(chat: Int64, tasks: [AgentTask]) throws
+
+    // MARK: Scheduled tasks
+
+    /// Every scheduled task, soonest first, the ones that will not run again last. A task
+    /// changed outside the store is removed and reported by `takeTampering()`. A store
+    /// without schedules has none.
+    func schedules() throws -> [Schedule]
+    /// Write a task as it is, new or changed; checking it is the engine's job. `dusk.stale`
+    /// when its project does not exist; a `chat` that does not exist is stored as nil.
+    func saveSchedule(_ schedule: Schedule, created: Int64?) throws
+    func deleteSchedule(_ id: String) throws
 }
 
 extension ChatStore {
     public func search(_ query: String, limit: Int) throws -> [SearchHit] { [] }
+
+    public func schedules() throws -> [Schedule] { [] }
+    public func saveSchedule(_ schedule: Schedule, created: Int64?) throws { throw DuskError.unavailable }
+    public func deleteSchedule(_ id: String) throws {}
 
     /// A new chat in the active chat's project (`Request.new`).
     @discardableResult func newChat() throws -> Int64 {

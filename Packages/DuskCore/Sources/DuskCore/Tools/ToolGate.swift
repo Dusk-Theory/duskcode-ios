@@ -6,6 +6,8 @@ public enum ToolDecision: Sendable, Equatable {
     case allow
     /// Wait until the user allows or declines.
     case ask
+    /// Answer with a refusal at once: nobody is there to ask (an unattended turn).
+    case refuse
 }
 
 /// The gate in front of the native tools. The terminal is not decided here: each command
@@ -21,8 +23,17 @@ public enum ToolGate {
     /// chat (a `CommandMode` raw value: "ask" is Manual approve, "run" Auto-run, "bypass"
     /// Full access). Manual approve asks for write, network and shell; the looser modes
     /// let them run; an unknown mode asks.
-    public static func decide(_ access: ToolAccess, mode: String) -> ToolDecision {
+    ///
+    /// An `unattended` turn (a schedule's or a shortcut's run, D23) is refused whatever
+    /// would have asked in Manual approve, whatever the chat's mode: Full access does not
+    /// reach a run nobody watches. The terminal counts as `.shell` here.
+    public static func decide(_ access: ToolAccess, mode: String, unattended: Bool = false) -> ToolDecision {
         if runsUnasked(access) { return .allow }
+        if unattended { return .refuse }
         return ["run", "bypass"].contains(mode) ? .allow : .ask
     }
+
+    /// What the model reads for a call refused in an unattended turn.
+    public static let unattendedRefusal = "Refused by Duskcode: this run was started by a schedule or a shortcut "
+        + "and nobody can approve it. Only reading tools work here; leave changes and commands to the user."
 }

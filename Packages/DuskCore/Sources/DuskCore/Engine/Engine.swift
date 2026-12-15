@@ -48,6 +48,8 @@ public actor Engine {
         public var textStats: @Sendable (_ text: String) -> Int64?
         /// The current time, for the times stored with messages and chats.
         public var now: @Sendable () -> Date
+        /// The device's calendar and time zone, for the timetable of scheduled tasks.
+        public var calendar: Calendar
         /// Where chats keep their files; nil makes none (tests).
         public var folders: ChatFolders?
         /// Saved snippets and modes; nil has only the built-in modes.
@@ -69,7 +71,8 @@ public actor Engine {
                     provider: any ChatProvider, tokens: any TokenCounter, planner: any ContextPlanner,
                     markdown: any MarkdownParser, differ: any Differ,
                     textStats: @escaping @Sendable (_ text: String) -> Int64?,
-                    now: @escaping @Sendable () -> Date = { Date() }, folders: ChatFolders? = nil,
+                    now: @escaping @Sendable () -> Date = { Date() }, calendar: Calendar = .autoupdatingCurrent,
+                    folders: ChatFolders? = nil,
                     prompts: PromptLibrary? = nil,
                     instructions: @escaping @Sendable (_ project: Project) -> (file: String, text: String)? = { _ in nil },
                     incidents: (any IncidentSink)? = nil, tools: ToolCatalog = .standard,
@@ -82,6 +85,7 @@ public actor Engine {
             self.differ = differ
             self.textStats = textStats
             self.now = now
+            self.calendar = calendar
             self.folders = folders
             self.prompts = prompts
             self.instructions = instructions
@@ -141,6 +145,8 @@ public actor Engine {
     let reads = ReadLedger()
     /// Native tool calls the user allowed, waiting for their run (`approve`).
     var approved: [Int64: Allowed] = [:]
+    /// Scheduled tasks that came due while the app was away, until the user dismisses them.
+    var away: [AwayRun] = []
 
     public init(dependencies: Dependencies) {
         self.dependencies = dependencies

@@ -113,6 +113,24 @@ public enum Request: Sendable, Equatable {
     /// Ask again for the active chat's last user message, which has no answer: after a
     /// failed turn, and with `images` false without its pictures (`dusk.unsupported_pictures`).
     case resend(images: Bool)
+    /// Make (`draft.id` nil) or change a scheduled task; the engine works out its next run.
+    /// `dusk.invalid_schedule`, `dusk.schedule_past`, `dusk.schedule_interval`,
+    /// `dusk.too_many_schedules`, `dusk.project_required` (D23).
+    case saveSchedule(draft: ScheduleDraft)
+    case deleteSchedule(id: String)
+    /// Run a scheduled task now, unattended, and select its chat. A due task's next run
+    /// moves on; one run makes up for every missed one. `dusk.busy` while a turn runs.
+    case runSchedule(id: String)
+    /// Catch up: start the earliest due task, unattended, without changing the selected
+    /// chat, and list it in `Snapshot.away`. Nothing happens while a turn runs; the others
+    /// stay due for the next call. Never throws for a task that cannot start: that is
+    /// reported in `Snapshot.away`.
+    case runDue
+    /// Shortcuts: send `text` unattended in a new chat of `project` and select it. The text
+    /// is untrusted: checked as a schedule's prompt.
+    case ask(project: Int64, text: String)
+    /// Forget `Snapshot.away`.
+    case dismissAway
 }
 
 extension Request {
@@ -157,6 +175,12 @@ extension Request {
         case .unlock: "unlock"
         case .sendAttached: "sendAttached"
         case .resend: "resend"
+        case .saveSchedule: "saveSchedule"
+        case .deleteSchedule: "deleteSchedule"
+        case .runSchedule: "runSchedule"
+        case .runDue: "runDue"
+        case .ask: "ask"
+        case .dismissAway: "dismissAway"
         }
     }
 }
@@ -165,7 +189,7 @@ extension Request: Codable {
     private enum Key: String, CodingKey {
         case op, chat, project, id, policy, endpoint, model, text, before, after, partial, path, plugins
         case pinned, title, settings, remote, key, limit, percent, temporary, profile, mode
-        case attachments, images
+        case attachments, images, draft
     }
 
     public init(from decoder: Decoder) throws {
@@ -239,6 +263,13 @@ extension Request: Codable {
             self = .sendAttached(text: try c.decode(String.self, forKey: .text),
                                  attachments: try c.decode([Attachment].self, forKey: .attachments))
         case "resend": self = .resend(images: try c.decode(Bool.self, forKey: .images))
+        case "saveSchedule": self = .saveSchedule(draft: try c.decode(ScheduleDraft.self, forKey: .draft))
+        case "deleteSchedule": self = .deleteSchedule(id: try c.decode(String.self, forKey: .id))
+        case "runSchedule": self = .runSchedule(id: try c.decode(String.self, forKey: .id))
+        case "runDue": self = .runDue
+        case "ask":
+            self = .ask(project: try c.decode(Int64.self, forKey: .project), text: try c.decode(String.self, forKey: .text))
+        case "dismissAway": self = .dismissAway
         default:
             throw DecodingError.dataCorruptedError(forKey: .op, in: c, debugDescription: "unknown op \(op)")
         }
@@ -273,7 +304,7 @@ extension Request: Codable {
         case let .open(path, plugins):
             try c.encode(path, forKey: .path)
             try c.encode(plugins, forKey: .plugins)
-        case .poll, .refresh, .new, .delete, .stop:
+        case .poll, .refresh, .new, .delete, .stop, .runDue, .dismissAway:
             break
         case let .markdown(text), let .count(text), let .rename(text), let .send(text):
             try c.encode(text, forKey: .text)
@@ -321,8 +352,13 @@ extension Request: Codable {
         case let .saveProvider(profile, key):
             try c.encode(profile, forKey: .profile)
             try c.encodeIfPresent(key, forKey: .key)
-        case let .selectProvider(id), let .forgetProvider(id):
+        case let .selectProvider(id), let .forgetProvider(id), let .deleteSchedule(id), let .runSchedule(id):
             try c.encode(id, forKey: .id)
+        case let .saveSchedule(draft):
+            try c.encode(draft, forKey: .draft)
+        case let .ask(project, text):
+            try c.encode(project, forKey: .project)
+            try c.encode(text, forKey: .text)
         case let .unlock(endpoint, key):
             try c.encode(endpoint, forKey: .endpoint)
             try c.encode(key, forKey: .key)

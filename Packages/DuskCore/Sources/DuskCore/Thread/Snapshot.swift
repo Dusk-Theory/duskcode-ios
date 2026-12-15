@@ -36,11 +36,16 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var error: String?
     /// The active chat's task board; nil when it is empty (iOS-only key).
     public var tasks: [AgentTask]?
+    /// Scheduled tasks, soonest first; nil when there are none (iOS-only key).
+    public var schedules: [Schedule]?
+    /// Scheduled tasks that came due while the app was away; nil when none (iOS-only key).
+    public var away: [AwayRun]?
 
     public init(active: Int64, projects: [Project] = [], policy: Policy = .default, chats: [Chat] = [],
                 messages: [Message] = [], settings: Settings = .default, usage: Usage = Usage(),
                 remote: Bool = false, hasKey: Bool = false, generating: Int64? = nil, partial: String = "",
-                elapsed: Int64 = 0, command: Command? = nil, error: String? = nil, tasks: [AgentTask]? = nil) {
+                elapsed: Int64 = 0, command: Command? = nil, error: String? = nil, tasks: [AgentTask]? = nil,
+                schedules: [Schedule]? = nil, away: [AwayRun]? = nil) {
         self.active = active
         self.projects = projects
         self.policy = policy
@@ -56,6 +61,8 @@ public struct Snapshot: Codable, Sendable, Equatable {
         self.command = command
         self.error = error
         self.tasks = tasks
+        self.schedules = schedules
+        self.away = away
     }
 }
 

@@ -19,6 +19,7 @@ private let core: Set<String> = [
     "chat_folder", "invalid_provider", "key_required", "invalid_prompt", "invalid_policy", "invalid_connector",
     "invalid_mcp",
     "image_too_large", "unreadable_image", "file_too_large", "missing_source", "unsupported_pictures", "missing_artifact",
+    "invalid_schedule", "schedule_past", "schedule_interval", "too_many_schedules", "project_required",
 ]
 
 /// The text to show for an error message: "dusk.…" codes (with their ":" arguments) become

@@ -25,7 +25,15 @@ extension Engine {
     /// holding the engine, so an engine nobody uses can go away mid-turn. A call the model
     /// got wrong (bad arguments, a refused path) is answered with the reason and the turn
     /// goes on; only a stop ends it.
+    ///
+    /// An unattended turn never shows a call that would wait for the user: the terminal and
+    /// every native call `ToolGate` does not let run alone are answered with a refusal and
+    /// leave a failed step (D23).
     func route(_ command: Command, turn serial: UInt64) async throws -> ToolRoute {
+        guard let current = turn, current.serial == serial else { throw DuskError.stopped }
+        if command.isTerminal, current.unattended {
+            return .done(try record(command, output: ToolGate.unattendedRefusal, report: Report(code: 1), turn: serial))
+        }
         guard !command.isTerminal else { return .waiting(try present(command, turn: serial), id: command.id, native: false) }
         guard let name = command.tool, let tool = dependencies.tools.tool(named: name) else { throw DuskError.unknownTool }
         var command = command
@@ -37,6 +45,9 @@ extension Engine {
             return .done(try record(command, output: Self.failed(failure), report: Report(code: 1), turn: serial))
         }
         command.text = Self.line(tool.summary(call.arguments), or: name)
+        if ToolGate.decide(tool.access, mode: "", unattended: current.unattended) == .refuse {
+            return .done(try record(command, output: ToolGate.unattendedRefusal, report: Report(code: 1), turn: serial))
+        }
         guard ToolGate.runsUnasked(tool.access) else {
             return .waiting(try present(command, native: call, turn: serial), id: command.id, native: true)
         }
@@ -119,8 +130,11 @@ extension Engine {
             load: { [weak self] in try await self?.board(chat) ?? [] },
             save: { [weak self] tasks in try await self?.saveBoard(chat, tasks) }
         )
+        var services = dependencies.services
+        // Nobody is there to answer the app's prompt.
+        if turn.unattended { services.openURL = { _, _ in .declined } }
         return ToolContext(chat: chat, scope: turn.scope, reads: reads, differ: dependencies.differ, board: board,
-                           connectors: turn.connectors, services: dependencies.services, now: dependencies.now)
+                           connectors: turn.connectors, services: services, now: dependencies.now)
     }
 
     private func board(_ chat: Int64) throws -> [AgentTask] {

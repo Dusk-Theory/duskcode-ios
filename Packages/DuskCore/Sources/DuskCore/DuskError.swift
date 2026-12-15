@@ -85,6 +85,18 @@ extension DuskError {
     /// name taken by another server, or more than `MCPServer.limit` servers.
     public static let invalidMCP = DuskError("dusk.invalid_mcp")
 
+    // scheduled tasks (iOS)
+    /// A blank or overlong prompt or title, or days and times that do not exist (`Timetable`).
+    public static let invalidSchedule = DuskError("dusk.invalid_schedule")
+    /// A single run whose time has already passed.
+    public static let schedulePast = DuskError("dusk.schedule_past")
+    /// An interval outside 5 minutes to a week.
+    public static let scheduleInterval = DuskError("dusk.schedule_interval")
+    /// `Timetable.maxSchedules` already exist.
+    public static let tooManySchedules = DuskError("dusk.too_many_schedules")
+    /// A scheduled or Shortcuts run needs a saved project (D23), and a chat in it.
+    public static let projectRequired = DuskError("dusk.project_required")
+
     public static func window(_ tokens: Int) -> DuskError { DuskError("dusk.window:\(tokens)") }
     public static func http(_ status: Int) -> DuskError { DuskError("dusk.http:\(status)") }
     public static func status(_ status: Int) -> DuskError { DuskError("dusk.status:\(status)") }

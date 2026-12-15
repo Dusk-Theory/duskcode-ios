@@ -35,7 +35,7 @@ private func writeVersion4(_ path: String) throws {
     defer { remove(path) }
     try writeVersion4(path)
     let store = try SQLiteStore(path: path, sealer: .adoptingFixture)
-    #expect(try store.db.userVersion == 5)
+    #expect(try store.db.userVersion == 6)
     let history = try store.history(1)
     #expect(history.map(\.content) == ["second", "answer"])
     #expect(history.map(\.created) == [nil, nil])

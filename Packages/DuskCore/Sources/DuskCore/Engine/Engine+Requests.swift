@@ -91,6 +91,18 @@ extension Engine {
             try forgetProvider(provider, store)
         case let .unlock(endpoint, key):
             try unlock(endpoint: endpoint, key: key, store)
+        case let .saveSchedule(draft):
+            try saveSchedule(draft, store)
+        case let .deleteSchedule(schedule):
+            try store.deleteSchedule(schedule)
+        case let .runSchedule(schedule):
+            try runSchedule(schedule, store)
+        case .runDue:
+            try runDue(store)
+        case let .ask(project, text):
+            try ask(project: project, text: text, store)
+        case .dismissAway:
+            away.removeAll()
         }
     }
 
@@ -162,6 +174,7 @@ extension Engine {
         let projects = try store.projects()
         let attached = try store.projectID(chat: active)
         let policy = try store.policy(chat: active)
+        let schedules = try store.schedules()
         // After every read above, so whatever they found is reported now.
         let tampering = store.takeTampering()
         if !tampering.isEmpty { reportTampering(tampering) }
@@ -178,7 +191,8 @@ extension Engine {
             settings: settings, usage: usage, remote: remote, hasKey: !(keys[settings.endpoint] ?? "").isEmpty, generating: turn?.chat,
             partial: watched?.partial ?? "", elapsed: turn?.elapsed ?? 0, command: turn?.pending?.command,
             error: tampering.isEmpty ? error : DuskError.tampered.code,
-            tasks: try store.tasks(chat: active).nilIfEmpty
+            tasks: try store.tasks(chat: active).nilIfEmpty,
+            schedules: schedules.nilIfEmpty, away: away.nilIfEmpty
         )
     }
 

@@ -20,7 +20,8 @@ extension Engine {
     }
 
     func reportTampering(_ tampering: Tampering) {
-        let names = [(Tampering.settings, "settings"), (.policy, "policy"), (.project, "project")]
+        let names = [(Tampering.settings, "settings"), (.policy, "policy"), (.project, "project"),
+                     (.schedule, "schedule")]
             .filter { tampering.contains($0.0) }.map(\.1)
         dependencies.incidents?.record(Incident(.error, .store, "records reset after a failed integrity check: "
             + names.joined(separator: ", ")))

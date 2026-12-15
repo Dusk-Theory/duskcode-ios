@@ -83,4 +83,6 @@ public struct Tampering: OptionSet, Sendable, Hashable {
     public static let policy = Tampering(rawValue: 2)
     /// A project was removed; its folder stays and its chats lose the attachment.
     public static let project = Tampering(rawValue: 4)
+    /// A scheduled task was removed.
+    public static let schedule = Tampering(rawValue: 8)
 }

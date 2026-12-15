@@ -78,10 +78,12 @@ public struct ToolCatalog: Sendable {
         return offered
     }
 
-    public func specs(_ settings: Settings, origin: Origin? = nil) -> [ToolSpec] {
-        offered(settings, origin: origin).map {
-            ToolSpec(name: $0.name, description: $0.description(for: settings), schema: $0.schema)
-        }
+    /// The tools of a turn; an unattended one gets only those `ToolGate` lets run without
+    /// anyone there, so never a source's (MCP tools are `.network`).
+    public func specs(_ settings: Settings, origin: Origin? = nil, unattended: Bool = false) -> [ToolSpec] {
+        offered(settings, origin: origin)
+            .filter { !unattended || ToolGate.decide($0.access, mode: "", unattended: true) == .allow }
+            .map { ToolSpec(name: $0.name, description: $0.description(for: settings), schema: $0.schema) }
     }
 
     /// The `tools` array as compact JSON, for token estimates; "" when nothing is offered.

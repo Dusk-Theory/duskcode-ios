@@ -140,6 +140,7 @@ final class CommandGate {
     @discardableResult
     func start(_ command: Command) -> Bool {
         let once = builtInOnce.contains(command.id)
+        guard !command.unattended else { return false }
         if command.termux, !once, !ShellRouter.aShellReady() {
             unavailable = command.id
             return false
@@ -169,13 +170,16 @@ final class CommandGate {
     /// The user must act on this command: approve it, or approve sending its output. A
     /// native tool call waits for the user when `ToolGate` asks in the chat's mode.
     func needsApproval(_ command: Command) -> Bool {
+        // Nobody is there to approve: `update` refuses it instead.
+        if command.unattended { return false }
         guard command.isTerminal else { return toolDecision(command) == .ask }
         return policy(command).needsApproval(markedForReview: manual == command.id, hasResult: console.reviewed?.id == command.id)
     }
 
     /// `ToolGate`'s decision for a native call in its chat's mode; an unknown class asks.
     private func toolDecision(_ command: Command) -> ToolDecision {
-        ToolGate.decide(command.accessClass ?? .write, mode: AccessPolicy.mode(global: mode, chat: command.access).rawValue)
+        ToolGate.decide(command.accessClass ?? .write, mode: AccessPolicy.mode(global: mode, chat: command.access).rawValue,
+                        unattended: command.unattended)
     }
 
     /// The pending native tool call when the chat's mode lets it run without asking; it is
@@ -212,6 +216,12 @@ final class CommandGate {
         }
         guard let command = s.command else { return nil }
         if stopping || submitted == command.id { return nil }
+        // An unattended turn (D23): the engine never shows one of its calls that would
+        // wait, so this only backs it up. Nothing runs, a-Shell included, in any mode.
+        if command.unattended {
+            submitted = command.id
+            return ToolResult(id: command.id, output: ToolGate.unattendedRefusal)
+        }
         // A native tool call is never a shell command: the engine runs it (`allowed`).
         guard command.isTerminal else { return nil }
         // Whatever the mode: a command that names the app's own data never runs.

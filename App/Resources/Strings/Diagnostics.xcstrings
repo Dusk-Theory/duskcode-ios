@@ -443,6 +443,23 @@
         }
       }
     },
+    "core_invalid_schedule" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the task: write a prompt of up to 20,000 characters, a title of up to 80, and choose at least one day."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверьте задачу: промпт до 20 000 символов, заголовок до 80, и выберите хотя бы один день."
+          }
+        }
+      }
+    },
     "core_invalid_timeout" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -630,6 +647,23 @@
         }
       }
     },
+    "core_project_required" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A scheduled or Shortcuts run needs a saved project, and its chat must be in that project."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запуску по расписанию или из Команд нужен сохранённый проект, а его чат должен быть в этом проекте."
+          }
+        }
+      }
+    },
     "core_result_too_large" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -643,6 +677,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Результат не помещается в контекст"
+          }
+        }
+      }
+    },
+    "core_schedule_interval" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The interval is 5 minutes to a week."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Интервал — от 5 минут до недели."
+          }
+        }
+      }
+    },
+    "core_schedule_past" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That time has already passed. Choose a later one."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это время уже прошло. Выберите более позднее."
           }
         }
       }
@@ -745,6 +813,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ответ больше 4 МБ"
+          }
+        }
+      }
+    },
+    "core_too_many_schedules" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are already 100 scheduled tasks. Delete one first."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Задач по расписанию уже 100. Сначала удалите одну."
           }
         }
       }

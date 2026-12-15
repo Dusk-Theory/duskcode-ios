@@ -27,10 +27,13 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
     public var arguments: String?
     /// The access class of a native tool (`ToolGate` decides by it); nil for the terminal.
     public var accessClass: ToolAccess?
+    /// The turn runs unattended (a schedule or a shortcut started it): the app refuses the
+    /// command instead of running it or asking, in every mode (D23). Filled by the engine.
+    public var unattended: Bool
 
     public init(id: Int64, text: String, server: String, termux: Bool, timeout: Int, root: String = "",
                 message: Int64 = 0, step: Int64 = 1, position: Int = 1, batch: Int = 1, access: String? = nil,
-                tool: String? = nil, arguments: String? = nil, accessClass: ToolAccess? = nil) {
+                tool: String? = nil, arguments: String? = nil, accessClass: ToolAccess? = nil, unattended: Bool = false) {
         self.id = id
         self.text = text
         self.server = server
@@ -45,6 +48,7 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
         self.tool = tool
         self.arguments = arguments
         self.accessClass = accessClass
+        self.unattended = unattended
     }
 
     /// A terminal command, run by the app's shell.
@@ -66,5 +70,6 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
         tool = try c.decodeIfPresent(String.self, forKey: .tool)
         arguments = try c.decodeIfPresent(String.self, forKey: .arguments)
         accessClass = try c.decodeIfPresent(ToolAccess.self, forKey: .accessClass)
+        unattended = try c.decodeIfPresent(Bool.self, forKey: .unattended) ?? false
     }
 }

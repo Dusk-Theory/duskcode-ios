@@ -15,6 +15,9 @@ extension Engine {
         let scope: FileScope?
         /// Settings › Connectors for the web tools.
         let connectors: ConnectorSettings
+        /// Started by a schedule or Shortcuts: nobody is there to approve, so anything that
+        /// would wait for the user is refused at once (`ToolGate`, D23).
+        let unattended: Bool
         let endpoint: String
         let model: String
         /// Detail of the answer to come.
@@ -42,11 +45,11 @@ extension Engine {
     }
 
     func send(chat: Int64, text: String, attachments: [Attachment] = [], settings stored: Settings,
-              _ store: any ChatStore) throws {
+              unattended: Bool = false, _ store: any ChatStore) throws {
         guard turn == nil else { throw DuskError.busy }
         guard !text.isEmpty || !attachments.isEmpty else { throw DuskError.emptyMessage }
         let draft = dependencies.tokens.count(text) + attachments.reduce(0) { $0 + $1.cost(full: true) }
-        var prepared = try prepare(store, chat: chat, settings: stored, draft: draft, text: text)
+        var prepared = try prepare(store, chat: chat, settings: stored, draft: draft, text: text, unattended: unattended)
         try checkSources(attachments, folder: prepared.folder)
         let detail = dependencies.textStats(text).map { "dusk.stats:\($0):\(draft):\(prepared.settings.remoteModel)" }
             ?? prepared.settings.remoteModel
@@ -54,7 +57,7 @@ extension Engine {
         let message = try store.lastMessage(chat)
         if !attachments.isEmpty { try store.addAttachments(message: message, attachments) }
         prepared.history.append(Message(role: "user", content: text, id: message, attachments: attachments))
-        begin(prepared, chat: chat, message: message, detail: detail, images: true)
+        begin(prepared, chat: chat, message: message, detail: detail, images: true, unattended: unattended)
     }
 
     /// Ask again for the last user message of `chat`, which has no answer yet; with `images`
@@ -68,7 +71,7 @@ extension Engine {
         prepared.history.append(last)
         let detail = dependencies.textStats(last.content).map { "dusk.stats:\($0):\(draft):\(prepared.settings.remoteModel)" }
             ?? prepared.settings.remoteModel
-        begin(prepared, chat: chat, message: last.id, detail: detail, images: images)
+        begin(prepared, chat: chat, message: last.id, detail: detail, images: images, unattended: false)
     }
 
     /// What a turn starts from: the history it sends, the settings, the key and the folders.
@@ -84,7 +87,7 @@ extension Engine {
     /// Check the provider and the window, make the session folder and plan the request;
     /// `without` leaves that message out of the planned history (a resend adds it back).
     private func prepare(_ store: any ChatStore, chat: Int64, settings stored: Settings, draft: Int, text: String,
-                         without: Int64? = nil) throws -> Prepared {
+                         without: Int64? = nil, unattended: Bool = false) throws -> Prepared {
         // Settings reset after a failed integrity check have no endpoint; the next snapshot
         // also disconnects.
         guard remote, !stored.endpoint.isEmpty else { throw DuskError.noProvider }
@@ -106,6 +109,7 @@ extension Engine {
         var prompt = [plan.prompt]
         if let saved { prompt.append(Self.folderNote(saved, inProject: project != nil)) }
         prompt.append(Connectors.timeNote(dependencies.now()))
+        if unattended { prompt.append(Self.unattendedNote) }
         // The board outlives summaries and relaunches: a turn starts by seeing it.
         let board = TaskBoard(try store.tasks(chat: chat))
         if board.hasOpen, dependencies.tools.offered(settings).contains(where: { $0.name == TasksTool.name }) {
@@ -117,12 +121,13 @@ extension Engine {
     }
 
     /// Start the provider call for `message` of `chat`.
-    private func begin(_ prepared: Prepared, chat: Int64, message: Int64, detail: String, images: Bool) {
+    private func begin(_ prepared: Prepared, chat: Int64, message: Int64, detail: String, images: Bool, unattended: Bool) {
         serial += 1
         let serial = serial
         let provider = dependencies.provider
         var request = CompletionRequest(settings: prepared.settings, key: prepared.key, history: prepared.history,
-                                        trimAt: prepared.trimAt, tools: dependencies.tools.specs(prepared.settings))
+                                        trimAt: prepared.trimAt,
+                                        tools: dependencies.tools.specs(prepared.settings, unattended: unattended))
         if let sources { request.enclosures = sources.enclosures(prepared.history, images: images) }
         // The provider's task does not keep the engine alive: without an engine there is
         // nobody to answer, and `deinit` cancels the call.
@@ -165,7 +170,7 @@ extension Engine {
             FileScope(workspace: $0.workspace, project: prepared.project?.path, folder: prepared.folder)
         }
         turn = Turn(serial: serial, chat: chat, message: message, root: prepared.project?.path ?? saved ?? "", scope: scope,
-                    connectors: prepared.settings.connectors,
+                    connectors: prepared.settings.connectors, unattended: unattended,
                     endpoint: prepared.settings.endpoint, model: prepared.settings.remoteModel, detail: detail,
                     started: now, task: task, announced: now)
     }
@@ -185,6 +190,11 @@ extension Engine {
             return folder
         }
     }
+
+    /// The system prompt's line for a run nobody watches.
+    static let unattendedNote = "This run was started by a schedule or a shortcut and nobody is watching it. "
+        + "Tools that change files, use the network or run commands are not available; read what you need and "
+        + "write the result as your answer."
 
     /// The system prompt's line about a saved chat's folder.
     static func folderNote(_ folder: String, inProject: Bool) -> String {
@@ -229,6 +239,7 @@ extension Engine {
         var command = command
         command.root = turn.root
         command.message = turn.message
+        command.unattended = turn.unattended
         // Read now, not at the start of the turn: a mode changed meanwhile applies.
         if let store, let policy = try? store.policy(chat: turn.chat) { command.access = policy.access }
         let reply = Reply()

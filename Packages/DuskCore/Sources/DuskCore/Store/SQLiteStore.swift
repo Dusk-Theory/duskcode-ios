@@ -1,5 +1,5 @@
 // Chats, projects and settings in SQLite (`import SQLite3`). The file format is the one
-// Android uses plus the iOS-only version 5 and the `seals` table; see Schema.swift.
+// Android uses plus the iOS-only versions 5 and 6 and the `seals` table; see Schema.swift.
 import Foundation
 
 /// SQLite-backed `ChatStore`. `path` is a file path or ":memory:".
@@ -7,19 +7,19 @@ import Foundation
 /// One connection; every call holds a lock for its whole duration, so the store is safe to
 /// use from any thread even though the engine calls it from one actor only.
 ///
-/// Sealed records: the settings, every chat's stored policy and every project carry a MAC
-/// (`Sealer`), because commands of the built-in shell can write this file. Each read checks
-/// it; a record that fails is replaced by its safe state at once and reported through
-/// `takeTampering()`: settings become `Settings.default` (no endpoint), a policy becomes
-/// `Policy.default`, a project is removed. Messages, actions, titles and the chat–project
+/// Sealed records: the settings, every chat's stored policy, every project and every
+/// scheduled task carry a MAC (`Sealer`), because commands of the built-in shell can write
+/// this file. Each read checks it; a record that fails is replaced by its safe state at once
+/// and reported through `takeTampering()`: settings become `Settings.default` (no
+/// endpoint), a policy becomes `Policy.default`, a project or a schedule is removed. Messages, actions, titles and the chat–project
 /// links are not sealed: a command can still edit the history, until the shell gets a
 /// file-access policy that keeps it out of Application Support.
 public final class SQLiteStore: ChatStore, @unchecked Sendable {
     let db: SQLiteConnection
     private let lock = NSLock()
-    private let sealer: Sealer
+    let sealer: Sealer
     /// Records found changed since the last `takeTampering()`.
-    private var tampering: Tampering = []
+    var tampering: Tampering = []
 
     private static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
@@ -45,6 +45,7 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
                 }
                 try db.batch(Schema.v5)
             }
+            if try db.userVersion < 6 { try db.batch(Schema.v6) }
             try db.batch(Schema.seals)
             let defaults = try Self.json(Settings.default)
             let inserted = try db.execute("INSERT OR IGNORE INTO preferences VALUES(1, 1, ?)", [.text(defaults)])
@@ -83,12 +84,12 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
         [project.name, project.path, project.termux ? "1" : "0", project.note]
     }
 
-    private func sealLocked(_ record: String, _ fields: [String]) throws {
+    func sealLocked(_ record: String, _ fields: [String]) throws {
         try db.execute("INSERT OR REPLACE INTO seals(record,mac) VALUES(?,?)",
                        [.text(record), .text(sealer.seal(record, fields))])
     }
 
-    private func unsealLocked(_ record: String) throws {
+    func unsealLocked(_ record: String) throws {
         try db.execute("DELETE FROM seals WHERE record=?", [.text(record)])
     }
 
@@ -102,6 +103,7 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
         for project in try db.query("SELECT id,name,path,termux,note FROM projects", [], Self.project) {
             try sealLocked(Self.projectRecord(project.id), Self.fields(project))
         }
+        try adoptSchedulesLocked()
     }
 
     public func takeTampering() -> Tampering {
@@ -382,6 +384,7 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
                     verified.append(project)
                 } else {
                     try db.transaction {
+                        try unsealSchedulesLocked(project: project.id)
                         try db.execute("DELETE FROM projects WHERE id=?", [.int(project.id)])
                         try unsealLocked(record)
                     }
@@ -484,6 +487,7 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
     public func forgetProject(_ id: Int64) throws {
         try locked {
             try db.transaction {
+                try unsealSchedulesLocked(project: id)
                 try db.execute("DELETE FROM projects WHERE id=?", [.int(id)])
                 try unsealLocked(Self.projectRecord(id))
             }

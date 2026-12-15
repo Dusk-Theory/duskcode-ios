@@ -205,4 +205,11 @@ final class ChatRouter: ChatStore, @unchecked Sendable {
         guard chat < 0 else { return try saved.setTasks(chat: chat, tasks: tasks) }
         try memory { try $0.setTasks(chat: chat, tasks: tasks) }
     }
+
+    // MARK: Scheduled tasks
+
+    /// Saved projects and chats only; a temporary chat is never a schedule's target.
+    func schedules() throws -> [Schedule] { try saved.schedules() }
+    func saveSchedule(_ schedule: Schedule, created: Int64?) throws { try saved.saveSchedule(schedule, created: created) }
+    func deleteSchedule(_ id: String) throws { try saved.deleteSchedule(id) }
 }

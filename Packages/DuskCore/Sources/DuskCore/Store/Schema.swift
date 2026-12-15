@@ -1,5 +1,5 @@
 // The SQL of native/src/databases/schema.sql and v3.sql, verbatim, so versions 1...4 are
-// the file format Android uses. Version 5 and the `seals` table are iOS-only (decision D2):
+// the file format Android uses. Versions 5 and 6 and the `seals` table are iOS-only (decision D2):
 // a database stays on its device and Android never opens an iOS one, so the formats may
 // part. Android's migrator only checks `user_version < n`, so it would leave v5 alone, but it
 // would not keep `created`, `updated`, `pinned` or `folder` up to date.
@@ -89,6 +89,28 @@ enum Schema {
         );
         CREATE INDEX IF NOT EXISTS attachment_order ON attachments(message);
         PRAGMA user_version = 5;
+        """
+
+    /// iOS-only, additive: scheduled tasks (`Schedule`). `project` is required (D23) and a
+    /// task goes with its project; `chat` (the chat every run continues, NULL for a new chat
+    /// each time) and `last_chat` are let go with their chat. `payload` holds title, prompt
+    /// and repeat as JSON; `next` and `last` are Unix milliseconds. Project, payload and
+    /// `enabled` are sealed (`schedule:<id>`); the chat columns are not, since deleting a
+    /// chat changes them, and every run checks the chat again. May run again.
+    static let v6 = """
+        CREATE TABLE IF NOT EXISTS schedules (
+            id TEXT PRIMARY KEY,
+            project INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+            chat INTEGER REFERENCES chats(id) ON DELETE SET NULL,
+            payload TEXT NOT NULL,
+            enabled INTEGER NOT NULL,
+            next INTEGER,
+            last INTEGER,
+            last_chat INTEGER REFERENCES chats(id) ON DELETE SET NULL,
+            created INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS schedule_due ON schedules(enabled,next);
+        PRAGMA user_version = 6;
         """
 
     /// Not in Android's format: the MAC of every sealed record (see `Sealer`), run on every
