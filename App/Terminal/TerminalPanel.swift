@@ -1,77 +1,80 @@
-// The manual terminal.
+// The terminal screen: a header with the shell and folder, and the terminal surface. Shown
+// full screen on iPhone and as a resizable bottom panel on iPad (`TerminalHost`).
 import DuskCore
 import SwiftUI
 
-/// The terminal sheet: command input (`console.draft`), run / stop, "Check files and
-/// output", and the history of the last runs.
 struct TerminalPanel: View {
     let s: Snapshot
-    let console: Console
-    let stopTool: () -> Void
-    let settings: () -> Void
+    let vm: ChatViewModel
+    /// Close the terminal.
+    let close: () -> Void
+    /// Close the terminal and open a sheet.
+    let show: (Page) -> Void
+
+    @State private var findRequest = 0
 
     var body: some View {
-        @Bindable var console = console
-        let prefs = s.settings
-        VStack(alignment: .leading, spacing: 0) {
-            Text((s.shell ? "a-Shell · Shortcuts · " : "iOS · sh · ") + workspaceFolder)
-                .font(Dusk.text(16))
-                .foregroundStyle(Dusk.mint)
-                .padding(.horizontal, 6)
-            if let project = s.project {
-                Text(project.path)
-                    .font(Dusk.text(16))
-                    .foregroundStyle(Dusk.amber)
-                    .textSelection(.enabled)
-                    .padding(.horizontal, 6)
-            }
-            Hint(uiString("shell_hint", table: .terminal))
-            SheetLink(uiString("check_files", table: .terminal)) {
-                console.checkFiles(termux: s.shell, seconds: prefs.commandTimeout, root: s.root)
+        let console = vm.console
+        VStack(spacing: 0) {
+            header(console)
+            Dusk.line.frame(height: 1)
+            TerminalView(console: console, termux: s.shell, seconds: s.settings.commandTimeout, findRequest: findRequest,
+                         stopTool: { vm.execute(.stop) }, close: close)
+        }
+        .background(Dusk.panel)
+        .foregroundStyle(Dusk.ink)
+        .tint(Dusk.amber)
+        .preferredColorScheme(.dark)
+        .onAppear {
+            let root = s.root
+            if !root.isEmpty, console.folder != root, !console.folder.hasPrefix(root + "/") { console.enter(root) }
+        }
+        .onChange(of: s.root) { _, root in console.enter(root) }
+    }
+
+    private func header(_ console: Console) -> some View {
+        HStack(spacing: 4) {
+            Glyph("terminal_window", size: 18, color: console.busy ? Dusk.amber : Dusk.mint)
+                .padding(.leading, 12)
+            Text(title)
+                .font(Dusk.mono(13))
+                .foregroundStyle(Dusk.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: 4)
+            ActionButton("magnifying_glass", label: uiString("find", table: .terminal), tint: Dusk.muted) { findRequest += 1 }
+            menu(console)
+            ActionButton("x", label: uiString("close", table: .common), tint: Dusk.muted, action: close)
+                .keyboardShortcut(.cancelAction)
+        }
+        .frame(height: 44)
+    }
+
+    private var title: String {
+        let shell = s.shell ? "a-Shell · Shortcuts" : "iOS · sh"
+        return s.project.map { shell + " · " + $0.name } ?? shell + " · " + workspaceFolder
+    }
+
+    private func menu(_ console: Console) -> some View {
+        Menu {
+            Button(uiString("clear_screen", table: .terminal)) { console.clear() }
+            Button(uiString("clear_history", table: .terminal), role: .destructive) { console.clearHistory() }
+            Button(uiString("check_files", table: .terminal)) {
+                console.checkFiles(termux: s.shell, seconds: s.settings.commandTimeout, root: s.root)
             }
             .disabled(console.busy)
-            if !console.session.blocks.isEmpty {
-                BoundedScroll(maxHeight: 280, bottom: true) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(console.session.blocks) { block in
-                            Text(block.environment + " $ " + block.command)
-                                .font(Dusk.mono(15))
-                                .foregroundStyle(Dusk.amber)
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Output((block.lines + [block.tail]).map(\.text).joined(separator: "\n"))
-                        }
-                    }
-                }
-                .padding(.bottom, 8)
+            Button(uiString("open_in_ashell", table: .terminal)) {
+                let line = console.draft
+                Task { _ = await AShellShortcut.open(line) }
             }
-            if console.busy {
-                ProgressView()
-                    .progressViewStyle(.linear)
-                    .tint(Dusk.iris)
-                    .padding(.horizontal, 6)
-                    .padding(.bottom, 4)
-            }
-            SheetField(label: uiString("command", table: .terminal), value: $console.draft, multiline: true, code: true,
-                       placeholder: "pwd && ls -la")
-                .onChange(of: console.draft) { _, text in
-                    if text.count > Limits.command { console.draft = String(text.prefix(Limits.command)) }
-                }
-            HStack {
-                SheetLink(uiString("environment", table: .terminal), action: settings)
-                Spacer()
-                SheetButton(!console.busy ? uiString("execute", table: .terminal) : s.shell ? uiString("stop_waiting", table: .terminal) : uiString("stop", table: .common)) {
-                    if console.runningTool {
-                        stopTool()
-                    } else if console.busy {
-                        console.cancel()
-                    } else {
-                        console.submit(termux: s.shell, seconds: prefs.commandTimeout)
-                    }
-                }
-                .disabled(!console.busy && console.draft.isBlank)
-                .keyboardShortcut(.return, modifiers: .command)
-            }
+            Divider()
+            Button(uiString("permissions", table: .terminal)) { show(.permissions) }
+            Button(uiString("environment", table: .terminal)) { show(.settings) }
+        } label: {
+            Glyph("list", size: 23, color: Dusk.muted)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
+        .accessibilityLabel(uiString("terminal_menu", table: .terminal))
     }
 }

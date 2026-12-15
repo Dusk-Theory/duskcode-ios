@@ -127,8 +127,8 @@ struct Sheet: View {
         case .permissions:
             CommandPermissions(s: s, gate: vm.commands, show: show)
         case .terminal:
-            permissions
-            TerminalPanel(s: s, console: vm.console, stopTool: { vm.execute(.stop) }) { show(.settings) }
+            // Never a sheet: `Workspace` shows the terminal through `terminalHost`.
+            EmptyView()
         case .chat:
             SheetOption(icon: "folder", title: uiString("projects", table: .common), hint: s.project?.name) { show(.projects) }
             SheetOption(icon: "diff", title: uiString("changes", table: .activity)) { show(.changes) }

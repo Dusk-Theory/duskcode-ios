@@ -326,6 +326,40 @@
         }
       }
     },
+    "clear_history" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear command history"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистить историю команд"
+          }
+        }
+      }
+    },
+    "clear_screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear screen"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистить экран"
+          }
+        }
+      }
+    },
     "command" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -462,23 +496,6 @@
         }
       }
     },
-    "execute" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Run"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выполнить"
-          }
-        }
-      }
-    },
     "execution_error" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -509,6 +526,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Код выхода %1$@\n%2$@"
+          }
+        }
+      }
+    },
+    "find" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Найти"
           }
         }
       }
@@ -547,6 +581,91 @@
         }
       }
     },
+    "key_left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Влево"
+          }
+        }
+      }
+    },
+    "key_next" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next command"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующая команда"
+          }
+        }
+      }
+    },
+    "key_previous" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous command"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предыдущая команда"
+          }
+        }
+      }
+    },
+    "key_right" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вправо"
+          }
+        }
+      }
+    },
+    "open_in_ashell" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open in a-Shell"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть в a-Shell"
+          }
+        }
+      }
+    },
     "output_capped" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -577,6 +696,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не удалось передать вывод"
+          }
+        }
+      }
+    },
+    "paste_too_large" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste refused: more than %1$@ KiB."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вставка отклонена: больше %1$@ КиБ."
           }
         }
       }
@@ -715,6 +851,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вернуть подтверждения для всех чатов"
+          }
+        }
+      }
+    },
+    "resize_terminal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resize the terminal"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить высоту терминала"
           }
         }
       }
@@ -872,23 +1025,6 @@
         }
       }
     },
-    "shell_hint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Each command opens a new shell. Files persist. Output from manual commands stays on this device."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Каждый запуск открывает новую оболочку. Файлы сохраняются. Вывод введённых вручную команд остаётся на устройстве."
-          }
-        }
-      }
-    },
     "shell_sandbox" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -953,6 +1089,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "потоки и код завершения"
+          }
+        }
+      }
+    },
+    "terminal_menu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminal actions"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Действия терминала"
           }
         }
       }

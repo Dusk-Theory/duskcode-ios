@@ -18,6 +18,8 @@ struct Workspace: View {
     @State private var jump: Int?
     /// ⌘F was pressed: the chat list takes the focus into its search field.
     @State private var search = false
+    /// The terminal is shown (`terminalHost`), instead of a sheet.
+    @State private var terminal = false
 
     var body: some View {
         ZStack {
@@ -72,6 +74,11 @@ struct Workspace: View {
     private func show(_ value: Page?) {
         hideKeyboard()
         drawer = false
+        if value == .terminal {
+            sheet = false
+            terminal = true
+            return
+        }
         if let value { page = value }
         sheet = value != nil
     }
@@ -119,6 +126,7 @@ struct Workspace: View {
             .frame(maxWidth: .infinity)
         }
         .background(Dusk.sky.ignoresSafeArea())
+        .terminalHost(open: $terminal, vm: vm, show: { show($0) })
     }
 
     private func toggleChats() {
@@ -192,14 +200,8 @@ struct Workspace: View {
     }
 
     /// The question about the model's command. Both views draw their own scrim and card.
-    @ViewBuilder private var commandDialog: some View {
-        if let command = vm.state?.command {
-            if let pause = vm.commands.pause {
-                CommandCheckpoint(cmd: command, reason: pause, vm: vm)
-            } else if vm.commands.needsApproval(command) {
-                Approval(cmd: command, vm: vm).id(command.id)
-            }
-        }
+    private var commandDialog: some View {
+        CommandQuestion(vm: vm, setup: { show(.settings) })
     }
 
     // MARK: Keyboard

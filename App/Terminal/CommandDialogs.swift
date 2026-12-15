@@ -101,3 +101,20 @@ struct CommandCheckpoint: View {
         .font(Dusk.text(15))
     }
 }
+
+/// The question about the model's command, if one waits for the user: drawn over the
+/// workspace and over the full-screen terminal. `setup` opens the a-Shell settings.
+struct CommandQuestion: View {
+    let vm: ChatViewModel
+    let setup: () -> Void
+
+    var body: some View {
+        if let command = vm.state?.command {
+            if let pause = vm.commands.pause {
+                CommandCheckpoint(cmd: command, reason: pause, vm: vm)
+            } else if vm.commands.needsApproval(command) {
+                Approval(cmd: command, vm: vm).id(command.id)
+            }
+        }
+    }
+}
