@@ -209,6 +209,7 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
 
 ```text
 Packages/DuskCore/Tests/DuskShellTests/    1
+  Project/                                 2
   Script/                                  2
 ```
 

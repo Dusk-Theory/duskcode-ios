@@ -97,7 +97,7 @@ private func run(_ args: String..., cwd: URL = root, home: URL = root, last: Int
         let base = folder.url
         #expect(run("cd", "a", cwd: base).cwd == base.appending(path: "a/").standardizedFileURL)
         #expect(run("cd", "a/b/..", cwd: base).cwd == base.appending(path: "a/").standardizedFileURL)
-        #expect(run("cd", base.appending(path: "a/b").path, cwd: root).cwd?.path == base.appending(path: "a/b").path)
+        #expect(run("cd", base.appending(path: "a/b").path, cwd: root).cwd == base.appending(path: "a/b/").standardizedFileURL)
         #expect(run("cd", "-P", "a", cwd: base).cwd == base.appending(path: "a/").standardizedFileURL)
     }
 

@@ -2,13 +2,16 @@ import Foundation
 
 /// A fresh folder under the temporary directory, removed when the value goes away.
 final class TemporaryFolder {
-    /// The folder, symlinks resolved (on macOS /var is a link to /private/var).
+    /// The folder by its real path (on macOS /var is a link to /private/var, and
+    /// `resolvingSymlinksInPath` keeps /var).
     let url: URL
 
     init() throws {
-        let base = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
-        url = base.appending(path: "dusk-shell-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        let made = FileManager.default.temporaryDirectory.appending(path: "dusk-shell-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: made, withIntermediateDirectories: false)
+        guard let real = realpath(made.path, nil) else { throw CocoaError(.fileNoSuchFile) }
+        defer { free(real) }
+        url = URL(filePath: String(cString: real), directoryHint: .isDirectory)
     }
 
     deinit { try? FileManager.default.removeItem(at: url) }
