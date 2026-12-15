@@ -15,4 +15,4 @@ xcuserdata/
 .DS_Store
 
 # Native frameworks built by scripts/build-native.sh
-Packages/IOSSystem/Frameworks/
+Packages/IOSSystem/Frameworks
