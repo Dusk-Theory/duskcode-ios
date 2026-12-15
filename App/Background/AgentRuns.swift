@@ -22,7 +22,7 @@ struct RunProgress: Sendable, Equatable {
 /// lasts longer). While it waits for the user the background task is let go, as Android
 /// drops its wake lock. Off screen, local notifications say the step, that the run waits,
 /// and how it ended; they carry only these phrases, never conversation text. Tapping one
-/// opens the chat (`onOpen`, else `duskcode://run`); the Stop action stops the run.
+/// opens the chat (`onOpen`); the Stop action stops the run.
 @MainActor @Observable
 final class AgentRuns {
     private(set) var progress: RunProgress?
@@ -34,8 +34,7 @@ final class AgentRuns {
     private(set) var lastChat: Int64?
     /// String key of the outcome of a run that ended off screen.
     private(set) var result: String?
-    /// Show the chat of the run; set by the owner. Without it a notification tap opens
-    /// `duskcode://run`.
+    /// Show the chat of the run; set by the owner (`ChatViewModel.openRun`).
     @ObservationIgnored var onOpen: (() -> Void)?
     @ObservationIgnored private var cancel: (() -> Void)?
     @ObservationIgnored private var warn: ((String) -> Void)?
@@ -126,13 +125,7 @@ final class AgentRuns {
     }
 
     /// A notification was tapped.
-    func open() {
-        if let onOpen {
-            onOpen()
-        } else if let url = URL(string: "duskcode://run") {
-            UIApplication.shared.open(url)
-        }
-    }
+    func open() { onOpen?() }
 
     // MARK: Background time
 

@@ -11,4 +11,13 @@ enum Page: String, Identifiable, CaseIterable {
     case permissions, navigator, projects, changes
 
     var id: String { rawValue }
+
+    /// The sheet keeps typed input in local state until its Save button: closing it
+    /// from outside would drop that input.
+    var holdsInput: Bool {
+        switch self {
+        case .settings, .provider, .rename, .projects, .context: true
+        default: false
+        }
+    }
 }

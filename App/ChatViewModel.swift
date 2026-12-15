@@ -25,6 +25,9 @@ final class ChatViewModel {
     private(set) var estimate: Usage?
     /// When the running turn started, for a ticking timer; nil when idle.
     private(set) var turnStarted: Date?
+    /// Bumped when the chat must come to the front (a run notification was tapped): the
+    /// workspace closes its sheet and drawer.
+    private(set) var reveal = 0
 
     private var drafts: [Int64: String] = [:]
     @ObservationIgnored private var tail: Task<Void, Never>?
@@ -45,6 +48,7 @@ final class ChatViewModel {
         self.console = console
         commands = CommandGate(console: console, defaults: defaults)
         console.onIdle = { [weak self] in self?.reevaluate() }
+        runs.onOpen = { [weak self] in self?.openRun() }
         updates = Task { [weak self] in
             for await update in engine.updates() {
                 guard let self else { return }
@@ -142,15 +146,15 @@ final class ChatViewModel {
         engine.count(text)
     }
 
-    /// A `duskcode://` URL: a shell callback, or `duskcode://run` from a notification.
+    /// A `duskcode://` URL. Only the a-Shell Shortcut's callbacks are accepted; any other
+    /// app can open the scheme, so nothing else is acted on.
     func open(_ url: URL) {
-        if AShellShortcut.handle(url) { return }
-        guard url.scheme == "duskcode", url.host() == "run" else { return }
-        openRun()
+        _ = AShellShortcut.handle(url)
     }
 
-    /// Show the chat whose turn is running or just ended.
+    /// Bring the chat to the front and select the one whose turn is running or just ended.
     func openRun() {
+        reveal &+= 1
         guard let state, let id = state.generating ?? runs.lastChat else { return }
         if id != state.active, state.chats.contains(where: { $0.id == id }) { execute(.select(id: id)) }
     }

@@ -48,6 +48,12 @@ struct Workspace: View {
         .overlay { commandDialog }
         // The question is drawn over the workspace, so an open sheet makes way for it.
         .onChange(of: asking) { if asking { show(nil) } }
+        // A tapped run notification shows the chat, not whatever covered it, unless that
+        // is a sheet with unsaved input.
+        .onChange(of: vm.reveal) {
+            if sheet, page.holdsInput { return }
+            show(nil)
+        }
         .sheet(isPresented: $sheet) {
             if let s = vm.state {
                 Sheet(page: page, s: s, vm: vm, jump: { jump = $0 }, show: show)
