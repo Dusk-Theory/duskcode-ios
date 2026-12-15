@@ -1,5 +1,5 @@
 // Settings › Setup: run the first-run setup again, the a-Shell status list with its probe,
-// and where a-Shell and Duskcode's updates come from.
+// where a-Shell and Duskcode's updates come from, and device integrity.
 import DuskCore
 import SwiftUI
 
@@ -31,6 +31,11 @@ struct SetupSettingsPage: View {
             Text(SettingRow.updates.title)
         } footer: {
             Text(uiString("updates_hint", table: .setup))
+        }
+        Section {
+            IntegrityNotice()
+        } header: {
+            Text(SettingRow.integrity.title)
         }
     }
 }

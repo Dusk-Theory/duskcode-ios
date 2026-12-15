@@ -16,6 +16,7 @@ struct DuskCodeApp: App {
                 .onChange(of: phase, initial: true) { _, phase in
                     chat.runs.visible = phase == .active
                 }
+                .overlay(alignment: .top) { IntegrityBanner() }
                 .onChange(of: chat.state == nil, initial: true) { setup.consider(chat.state) }
                 .fullScreenCover(isPresented: $setup.presented) {
                     SetupFlow(vm: chat) { setup.finish() }

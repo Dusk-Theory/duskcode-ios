@@ -57,7 +57,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
     case language
     case notifications
     case background
-    case setupAgain, aShellStatus, updates
+    case setupAgain, aShellStatus, updates, integrity
 
     public var id: String { rawValue }
 
@@ -73,7 +73,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .language: .language
         case .notifications: .notifications
         case .background: .usage
-        case .setupAgain, .aShellStatus, .updates: .setup
+        case .setupAgain, .aShellStatus, .updates, .integrity: .setup
         }
     }
 
@@ -106,6 +106,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .setupAgain: "setup onboarding welcome first run again"
         case .aShellStatus: "a-shell shortcut bookmark probe test status"
         case .updates: "testflight app store updates install"
+        case .integrity: "jailbreak integrity device modified"
         }
     }
 

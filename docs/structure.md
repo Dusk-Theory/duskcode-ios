@@ -75,6 +75,7 @@ App/                                       1
   Composer/                                6
   Context/                                 2
   Credentials/                             6
+  Integrity/                               2
   Localization/                            2
   Markdown/                                7
   Projects/                                1
@@ -109,6 +110,10 @@ App/                                       1
   сводка для передачи. Не здесь: подсчёт токенов и план запроса (ядро, `Context/`).
 - `Credentials/` — Keychain: ключи провайдеров, привязанные к адресу (`KeychainSecretStore`,
   `ProviderKeys`), ключ базы, защищённые настройки доступа.
+- `Integrity/` — признаки изменённого устройства (`IntegrityCheck`: файлы джейлбрейка,
+  запись вне песочницы, библиотеки внедрения в списке dyld) и только предупреждение: баннер
+  до закрытия и строка в Settings › Setup (D1, D17). Ничего не открывает и не блокирует. Не
+  здесь: сборка вне App Store (её нет).
 - `Localization/` — выбор языка, таблицы строк (`StringTable`, `uiString`, `uiPlural`) и
   перевод диагностик `dusk.…`. Не здесь: сами строки (`Resources/Strings/`).
 - `Markdown/` — отрисовка `[MarkdownBlock]`: текст, заголовки, цитаты, таблицы, карточки

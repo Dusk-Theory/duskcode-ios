@@ -74,6 +74,7 @@ extension SettingRow {
         case .setupAgain: uiString("setup_again", table: .setup)
         case .aShellStatus: uiString("ashell_status", table: .setup)
         case .updates: uiString("updates", table: .setup)
+        case .integrity: uiString("integrity", table: .setup)
         }
     }
 }

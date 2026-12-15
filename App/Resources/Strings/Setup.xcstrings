@@ -477,6 +477,108 @@
         }
       }
     },
+    "integrity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device integrity"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Целостность устройства"
+          }
+        }
+      }
+    },
+    "integrity_banner" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device looks modified (jailbroken). Duskcode works as usual; the App Store build does not unlock extra features. Details in Settings › Setup."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Устройство выглядит изменённым (джейлбрейк). Duskcode работает как обычно; сборка из App Store не открывает дополнительных функций. Подробности в Настройки › Настройка."
+          }
+        }
+      }
+    },
+    "integrity_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duskcode looks for signs of a jailbreak only to warn you. It blocks nothing and sends nothing anywhere."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duskcode ищет признаки джейлбрейка только чтобы предупредить. Он ничего не блокирует и никуда не отправляет."
+          }
+        }
+      }
+    },
+    "integrity_modified" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modified"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменено"
+          }
+        }
+      }
+    },
+    "integrity_modified_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device looks modified (jailbroken). Duskcode works as usual, but other apps may read its files, and the App Store build does not unlock extra features. Signs found:"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Устройство выглядит изменённым (джейлбрейк). Duskcode работает как обычно, но другие приложения могут читать его файлы, а сборка из App Store не открывает дополнительных функций. Найденные признаки:"
+          }
+        }
+      }
+    },
+    "integrity_stock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not modified"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не изменено"
+          }
+        }
+      }
+    },
     "not_now" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -881,6 +983,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Приложение «Быстрые команды» не установлено. Установите его снова из App Store."
+          }
+        }
+      }
+    },
+    "signal_files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "files a jailbreak installs"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "файлы, которые ставит джейлбрейк"
+          }
+        }
+      }
+    },
+    "signal_libraries" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a code injection library is loaded"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "загружена библиотека для внедрения кода"
+          }
+        }
+      }
+    },
+    "signal_writable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "system folders are writable"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "системные папки доступны для записи"
           }
         }
       }
