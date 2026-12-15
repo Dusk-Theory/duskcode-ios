@@ -40,7 +40,7 @@ public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
         case DuskError.invalidTimeout.code, DuskError.invalidLimits.code: .limits
         case DuskError.invalidZoom.code: .appearance
         case DuskError.invalidPrompt.code: .chat
-        case DuskError.invalidConnector.code: .connectors
+        case DuskError.invalidConnector.code, DuskError.invalidMCP.code: .connectors
         default: nil
         }
     }

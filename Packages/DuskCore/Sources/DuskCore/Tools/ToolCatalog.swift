@@ -1,20 +1,39 @@
 // Every tool the agent can have, and which of them a turn offers.
 import Foundation
 
+/// Tools that come and go while the app runs (the MCP servers' tools): the catalog asks
+/// for them at every turn. Their names contain "__", which no built-in tool's name does.
+public protocol ToolSource: Sendable {
+    /// The tools a turn with `settings` offers, already filtered by the source's switches.
+    func tools(_ settings: Settings) -> [any AgentTool]
+    /// A tool the source offered under `name`, whatever the settings say now.
+    func tool(named name: String) -> (any AgentTool)?
+    /// Called before a turn builds its tool list: fetch what is missing, within a deadline.
+    func prepare(_ settings: Settings, services: ToolServices) async
+}
+
 /// The tools, in the order the model and Agent › Tools see them.
 ///
 /// A turn offers the enabled ones: none while the "Allow tools" switch
 /// (`Settings.terminalTool`, the name Android kept) is off or the chat's mode has no tools,
 /// else every tool not named in `Settings.toolsOff` that its own settings allow
-/// (`AgentTool.isOffered`).
+/// (`AgentTool.isOffered`), then what the `source` offers.
 public struct ToolCatalog: Sendable {
     public let tools: [any AgentTool]
+    /// The dynamic tools (MCP); nil offers none.
+    public let source: (any ToolSource)?
 
     /// - Precondition: names are unique and plain (`[a-z][a-z0-9_]*`, at most 64).
-    public init(_ tools: [any AgentTool]) {
+    public init(_ tools: [any AgentTool], source: (any ToolSource)? = nil) {
         precondition(Set(tools.map(\.name)).count == tools.count, "tool names must be unique")
-        precondition(tools.allSatisfy { Self.isName($0.name) }, "tool names are snake_case")
+        precondition(tools.allSatisfy { Self.isName($0.name) && !$0.name.contains("__") }, "tool names are snake_case")
         self.tools = tools
+        self.source = source
+    }
+
+    /// The same tools with `source` for the dynamic ones.
+    public func with(source: any ToolSource) -> ToolCatalog {
+        ToolCatalog(tools, source: source)
     }
 
     /// The app's tools. A new tool is one line here (see `AgentTool`).
@@ -36,23 +55,45 @@ public struct ToolCatalog: Sendable {
     public var names: [String] { tools.map(\.name) }
 
     public func tool(named name: String) -> (any AgentTool)? {
-        tools.first { $0.name == name }
+        tools.first { $0.name == name } ?? (name.contains("__") ? source?.tool(named: name) : nil)
     }
 
-    /// The tools a turn with `settings` offers.
-    public func offered(_ settings: Settings) -> [any AgentTool] {
+    /// Where an offered tool comes from, for the context ring (`Usage.tools`, `Usage.mcp`).
+    public enum Origin: Sendable {
+        case builtIn
+        case source
+    }
+
+    /// The tools a turn with `settings` offers; `origin` nil gives both kinds.
+    public func offered(_ settings: Settings, origin: Origin? = nil) -> [any AgentTool] {
         guard settings.terminalTool else { return [] }
-        return tools.filter { !settings.toolsOff.contains($0.name) && $0.isOffered(settings) }
+        var offered: [any AgentTool] = []
+        if origin != .source {
+            offered = tools.filter { !settings.toolsOff.contains($0.name) && $0.isOffered(settings) }
+        }
+        if origin != .builtIn, let source {
+            var seen = Set(offered.map(\.name))
+            offered += source.tools(settings).filter { Self.isName($0.name) && seen.insert($0.name).inserted }
+        }
+        return offered
     }
 
-    public func specs(_ settings: Settings) -> [ToolSpec] {
-        offered(settings).map { ToolSpec(name: $0.name, description: $0.description(for: settings), schema: $0.schema) }
+    public func specs(_ settings: Settings, origin: Origin? = nil) -> [ToolSpec] {
+        offered(settings, origin: origin).map {
+            ToolSpec(name: $0.name, description: $0.description(for: settings), schema: $0.schema)
+        }
     }
 
     /// The `tools` array as compact JSON, for token estimates; "" when nothing is offered.
-    public func json(_ settings: Settings) -> String {
-        let specs = specs(settings)
+    public func json(_ settings: Settings, origin: Origin? = nil) -> String {
+        let specs = specs(settings, origin: origin)
         return specs.isEmpty ? "" : JSON.string(specs.map(\.value))
+    }
+
+    /// Let the source fetch what a turn with `settings` will offer.
+    public func prepare(_ settings: Settings, services: ToolServices) async {
+        guard settings.terminalTool, let source else { return }
+        await source.prepare(settings, services: services)
     }
 
     static func isName(_ name: String) -> Bool {

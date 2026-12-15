@@ -1,4 +1,4 @@
-// GET over the public internet for the connectors (web_fetch, search, images), safe
+// GET (and POST, for MCP) over the public internet for the connectors, safe
 // against server-side request forgery (CWE-918):
 //
 // - https on port 443 only (`WebPolicy.check`);
@@ -21,6 +21,16 @@ public struct WebResponse: Sendable {
     public var mediaType: String
     public var charset: String?
     public var body: Data
+    /// The first value of each header, names lowercased (`mcp-session-id`).
+    public var headers: [String: String] = [:]
+}
+
+/// What goes out besides the URL: a GET, or a POST of `body`; `until` may end reading a
+/// streamed answer (server-sent events) once it holds what the caller waits for.
+struct Outgoing: Sendable {
+    var body: Data?
+    var headers: [String: String]
+    var until: (@Sendable (Data) -> Bool)?
 }
 
 public struct WebClient: Sendable {
@@ -35,21 +45,36 @@ public struct WebClient: Sendable {
     /// GET `url` under `policy`. `headers` are added as given (for example an API key; it is
     /// never put in the URL). Throws `WebError` or `CancellationError`.
     public func get(_ url: URL, policy: WebPolicy, headers: [String: String] = [:]) async throws -> WebResponse {
+        try await send(url, policy: policy, Outgoing(headers: headers))
+    }
+
+    /// POST `body` to `url` under `policy` (the MCP client). `until` is asked with the body
+    /// read so far and ends the read early when it says yes: a server-sent event stream may
+    /// stay open after the answer the caller needed. A 202 or 204 answer has an empty body.
+    public func post(_ url: URL, body: Data, policy: WebPolicy, headers: [String: String] = [:],
+                     until: (@Sendable (Data) -> Bool)? = nil) async throws -> WebResponse {
+        try await send(url, policy: policy, Outgoing(body: body, headers: headers, until: until))
+    }
+
+    private func send(_ url: URL, policy: WebPolicy, _ outgoing: Outgoing) async throws -> WebResponse {
         try await Self.deadline(policy.timeout) {
-            try await follow(url, policy: policy, headers: headers)
+            try await follow(url, policy: policy, outgoing)
         }
     }
 
-    private func follow(_ start: URL, policy: WebPolicy, headers: [String: String]) async throws -> WebResponse {
+    private func follow(_ start: URL, policy: WebPolicy, _ outgoing: Outgoing) async throws -> WebResponse {
         var url = try policy.check(start)
         for hop in 0...policy.maxRedirects {
-            switch try await exchange(url, policy: policy, headers: headers) {
+            switch try await exchange(url, policy: policy, outgoing) {
             case let .redirect(location):
                 guard hop < policy.maxRedirects else { throw WebError.tooManyRedirects }
                 guard let next = URL(string: location, relativeTo: url)?.absoluteURL else { throw WebError.invalidURL }
                 url = try policy.check(next)
             case let .answer(head, body):
-                return WebResponse(url: url, status: head.status, mediaType: head.mediaType, charset: head.charset, body: body)
+                var headers: [String: String] = [:]
+                for (name, value) in head.headers where headers[name] == nil { headers[name] = value }
+                return WebResponse(url: url, status: head.status, mediaType: head.mediaType, charset: head.charset, body: body,
+                                   headers: headers)
             }
         }
         throw WebError.tooManyRedirects
@@ -61,7 +86,7 @@ public struct WebClient: Sendable {
     }
 
     /// One request to one checked address of `url`'s host.
-    private func exchange(_ url: URL, policy: WebPolicy, headers: [String: String]) async throws -> Outcome {
+    private func exchange(_ url: URL, policy: WebPolicy, _ outgoing: Outgoing) async throws -> Outcome {
         guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false), let rawHost = parts.host,
               let scheme = parts.scheme else { throw WebError.invalidURL }
         let host = PublicAddress.bare(rawHost)
@@ -78,11 +103,11 @@ public struct WebClient: Sendable {
         if let query = parts.percentEncodedQuery { target += "?" + query }
         let hostHeader = (host.contains(":") ? "[\(host)]" : host) + (port == (tls ? 443 : 80) ? "" : ":\(port)")
         var fields: [(String, String)] = [("User-Agent", Self.userAgent), ("Accept", accept(policy))]
-        for (name, value) in headers.sorted(by: { $0.key < $1.key }) {
+        for (name, value) in outgoing.headers.sorted(by: { $0.key < $1.key }) {
             fields.removeAll { $0.0.lowercased() == name.lowercased() }
             fields.append((name, value))
         }
-        let request = try HTTPWire.request(target: target, host: hostHeader, headers: fields)
+        let request = try HTTPWire.request(target: target, host: hostHeader, headers: fields, body: outgoing.body)
         var failure: any Error = WebError.connection
         // The first few addresses in resolver order; each one was checked above.
         for address in resolution.addresses.prefix(3) {
@@ -95,12 +120,13 @@ public struct WebClient: Sendable {
                 continue
             }
             try await connection.send(request)
-            return try await read(connection, policy: policy)
+            return try await read(connection, policy: policy, until: outgoing.until)
         }
         throw failure
     }
 
-    private func read(_ connection: WebConnection, policy: WebPolicy) async throws -> Outcome {
+    private func read(_ connection: WebConnection, policy: WebPolicy,
+                      until: (@Sendable (Data) -> Bool)?) async throws -> Outcome {
         var buffer = Data()
         var parsed: (HTTPHead, Int)?
         while parsed == nil {
@@ -114,12 +140,15 @@ public struct WebClient: Sendable {
             return .redirect(location)
         }
         guard (200..<300).contains(head.status) else { throw WebError.status(head.status) }
+        // Accepted (an MCP notification) or no content: nothing to read or type-check.
+        if head.status == 202 || head.status == 204 { return .answer(head, Data()) }
         let encoding = head.values("content-encoding")
         guard encoding.allSatisfy({ $0 == "identity" }) else { throw WebError.malformed }
         guard policy.accepts(head.mediaType) else { throw WebError.contentType(String(head.mediaType.prefix(80))) }
         var body = try BodyReader(framing: try head.framing(), max: policy.maxBody)
         try body.feed(buffer.suffix(from: buffer.startIndex + start))
         while !body.complete {
+            if let until, until(body.body) { return .answer(head, body.body) }
             guard let bytes = try await connection.receive() else { break }
             try body.feed(bytes)
         }

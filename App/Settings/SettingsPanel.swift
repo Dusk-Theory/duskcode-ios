@@ -130,7 +130,7 @@ struct SettingsPanel: View {
             switch page {
             case .models: ModelsPage(s: s, vm: vm, draft: draft, connect: start == .models && s.settings.profiles.isEmpty)
             case .tools: ToolsPage(s: s, draft: draft)
-            case .connectors: ConnectorsPage(draft: draft)
+            case .connectors: ConnectorsPage(s: s, vm: vm, draft: draft)
             case .chat: ChatPage(s: s, vm: vm, draft: draft)
             case .approvals: ApprovalsPage(s: s, vm: vm, draft: draft)
             case .limits: LimitsPage(s: s, draft: draft)

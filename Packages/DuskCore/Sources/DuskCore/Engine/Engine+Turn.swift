@@ -143,7 +143,14 @@ extension Engine {
                 }
             }
         )
-        let task = Task { [weak self] in
+        let tools = dependencies.tools
+        let services = dependencies.services
+        let settings = prepared.settings
+        let task = Task { [weak self, request] in
+            var request = request
+            // MCP servers not listed since launch are listed now, so their tools are offered.
+            await tools.prepare(settings, services: services)
+            request.tools = tools.specs(settings)
             let result: Result<String, any Error>
             do {
                 result = .success(try await provider.complete(request, handlers: handlers))

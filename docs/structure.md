@@ -73,9 +73,9 @@ App/                                       1
   Artifacts/                               2
   Attachments/                             4
   Background/                              1
-  Chat/                                    6
+  Chat/                                    7
   Composer/                                6
-  Connectors/                              5
+  Connectors/                              7
   Context/                                 2
   Credentials/                             6
   Integrity/                               2
@@ -124,8 +124,10 @@ App/                                       1
   поиск, адрес SearXNG, ключ Brave в Keychain), карточка картинки из Markdown, которая
   грузится только по касанию с показом хоста (D22), полноэкранный просмотр с увеличением и
   ShareLink, карточка `display_image` из папки чата, лист `open_url` (открыть, поделиться,
-  отказать) и метка «непроверенное содержимое». Не здесь: запросы, проверка адресов и
-  картинок (ядро, `Web/`, `Images/`, `Connectors/`).
+  отказать) и метка «непроверенное содержимое»; раздел «Серверы MCP» (`MCPSection`) и лист
+  сервера (`MCPServerSheet`): адрес, заголовок и ключ, согласие на хост, Check, переключатели
+  сервера и инструментов, удаление. Не здесь: запросы, проверка адресов и картинок, клиент
+  MCP (ядро, `Web/`, `Images/`, `Connectors/`).
 - `Context/` — панель контекста: из чего состоит следующий запрос, политика истории чата,
   сводка для передачи. Не здесь: подсчёт токенов и план запроса (ядро, `Context/`).
 - `Credentials/` — Keychain: ключи провайдеров, привязанные к адресу (`KeychainSecretStore`,
@@ -201,10 +203,11 @@ Packages/DuskCore/Sources/DuskCore/        1
   Composer/                                4
   Config/                                  5
   Connectors/                              9
+    MCP/                                   6
     Search/                                4
   Context/                                 5
     Tokenizer/                             4
-  Engine/                                 11
+  Engine/                                 12
   Images/                                  4
   Logs/                                    4
   Project/                                 1
@@ -254,13 +257,18 @@ Packages/DuskCore/Sources/DuskCore/        1
   `ToolCatalog` как `AgentTool`: схема с пределами, класс доступа (`network`, у
   `display_image` — `write`, `open_url` спрашивает сам через `ToolServices.openURL`) и
   переключатели `ConnectorSettings`. `Connectors/Search/` — `SearchBackend`: DuckDuckGo
-  HTML (экспериментально, с ошибкой на капчу), SearXNG, Brave (D21). Не здесь: HTTP (`Web/`).
+  HTML (экспериментально, с ошибкой на капчу), SearXNG, Brave (D21). `Connectors/MCP/` —
+  клиент удалённых серверов MCP по Streamable HTTP без SDK (`MCPClient`: initialize,
+  tools/list с курсором, tools/call, JSON и SSE, `Mcp-Session-Id`), сервер в настройках
+  (`MCPServer`, ключ в `SecretStore`), перевод JSON Schema в `ToolSchema` с пределами
+  (`MCPSchema`), инструмент `server__tool` класса `network` с ответом в `Untrusted`
+  (`MCPTool`) и кэш списков как `ToolSource` каталога (`MCPHub`). Не здесь: HTTP (`Web/`).
 - `Context/` — оценка следующего запроса: токенизатор o200k_base (`Tokenizer/`),
   `ContextPlanner`, `Usage`, окна известных моделей. Не здесь: каталог моделей сервера
   (`Provider/`).
 - `Engine/` — `Engine`: одна база чатов, одно подключение к провайдеру и не больше одного
-  идущего хода; принимает запросы и сообщает подписчикам, как идёт ответ. Не здесь: SQL,
-  HTTP, разбор ответов.
+  идущего хода; принимает запросы и сообщает подписчикам, как идёт ответ; серверы MCP в
+  настройках (`Engine+MCP`). Не здесь: SQL, HTTP, разбор ответов.
 - `Images/` — картинки из сети: формат по байтам против списка (`ImageKind`), размер из
   заголовка до декодирования, уменьшенная копия (`ImageDecoder`), кэши с пределом в памяти и
   на диске (`ImageLoader`, `ImageCache`), карточки чата в его папке без перехода по ссылкам
@@ -363,7 +371,7 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
   Changes/                                 1
   Composer/                                1
   Config/                                  2
-  Connectors/                              1
+  Connectors/                              2
   Context/                                 1
   Engine/                                  9
   Images/                                  1
@@ -385,7 +393,8 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
 
 - `Composer/` — черновик, `/команды`, `@`-слова, очередь и шкала контекста.
 - `Connectors/` — аргументы инструментов, пометка непроверенного, разбор DuckDuckGo (и его
-  капчи) и Wikimedia, настройки коннекторов, строка даты, `WebTool` в реестре.
+  капчи) и Wikimedia, настройки коннекторов, строка даты, `WebTool` в реестре; клиент MCP на
+  петлевом сервере (сессия, ключ, листание, SSE, версия, 401), адреса, имена и схемы.
 - `Images/` — формат по байтам (SVG под видом PNG), бомба декомпрессии, кэш без сети, карточки
   в папке чата и ссылка вместо папки `images`.
 - `Logs/` — маскирование ключей (порт тестов оригинала и фаззинг), файл журнала: ключ из

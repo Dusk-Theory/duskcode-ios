@@ -375,6 +375,23 @@
         }
       }
     },
+    "core_invalid_mcp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The MCP server cannot be saved: give it a short name no other server has, https on port 443 (http only on your own network) and a plain header name."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сервер MCP нельзя сохранить: нужно короткое имя, которого нет у других серверов, https на порту 443 (http только в вашей сети) и простое имя заголовка."
+          }
+        }
+      }
+    },
     "core_invalid_policy" : {
       "extractionState" : "manual",
       "localizations" : {

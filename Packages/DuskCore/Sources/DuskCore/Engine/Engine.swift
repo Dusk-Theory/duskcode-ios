@@ -62,6 +62,8 @@ public actor Engine {
         public var tools: ToolCatalog
         /// What the app lends the tools (Keychain, the open_url prompt).
         public var services: ToolServices
+        /// The MCP servers' sessions and tool lists; `tools` offers its tools.
+        public var mcp: MCPHub
 
         public init(openStore: @escaping @Sendable (_ path: String) throws -> any ChatStore,
                     provider: any ChatProvider, tokens: any TokenCounter, planner: any ContextPlanner,
@@ -71,7 +73,7 @@ public actor Engine {
                     prompts: PromptLibrary? = nil,
                     instructions: @escaping @Sendable (_ project: Project) -> (file: String, text: String)? = { _ in nil },
                     incidents: (any IncidentSink)? = nil, tools: ToolCatalog = .standard,
-                    services: ToolServices = .none) {
+                    services: ToolServices = .none, mcp: MCPHub = MCPHub()) {
             self.openStore = openStore
             self.provider = provider
             self.tokens = tokens
@@ -84,8 +86,9 @@ public actor Engine {
             self.prompts = prompts
             self.instructions = instructions
             self.incidents = incidents
-            self.tools = tools
+            self.tools = tools.with(source: mcp)
             self.services = services
+            self.mcp = mcp
         }
 
         /// The real subsystems. `sealer` is asked for the database key each time the store
@@ -95,6 +98,8 @@ public actor Engine {
                                 folders: ChatFolders? = nil, incidents: (any IncidentSink)? = nil,
                                 tools: ToolCatalog = .standard, services: ToolServices = .none) -> Dependencies {
             let tokens = O200kTokenCounter()
+            let mcp = MCPHub()
+            let catalog = tools.with(source: mcp)
             let provider = RoutingProvider(fallback: OpenAIProvider(tokens: tokens, planner: DefaultContextPlanner(tokens: tokens)),
                                            wire: { settings in
                                                settings.profiles.first { $0.endpoint == settings.endpoint }?.kind.wire
@@ -104,7 +109,8 @@ public actor Engine {
                 openStore: { try SQLiteStore(path: $0, sealer: sealer()) },
                 provider: provider,
                 tokens: tokens,
-                planner: DefaultContextPlanner(tokens: tokens, tools: { tools.json($0) }),
+                planner: DefaultContextPlanner(tokens: tokens, tools: { catalog.json($0, origin: .builtIn) },
+                                               mcp: { catalog.json($0, origin: .source) }),
                 markdown: DuskMarkdownParser(),
                 differ: LineDiffer(),
                 textStats: { TextStats.count($0) },
@@ -112,8 +118,9 @@ public actor Engine {
                 prompts: prompts,
                 instructions: instructions,
                 incidents: incidents,
-                tools: tools,
-                services: services
+                tools: catalog,
+                services: services,
+                mcp: mcp
             )
         }
     }

@@ -54,6 +54,9 @@ public struct Settings: Codable, Sendable, Equatable {
     /// Names of the tools switched off on Agent › Tools (iOS-only key). A tool added later
     /// is on until switched off.
     public var toolsOff: [String]
+    /// Remote MCP servers (iOS-only key). Changed only through the engine's MCP methods,
+    /// which keep their keys in the `SecretStore` and record consent for their hosts.
+    public var mcp: [MCPServer]
 
     public init(effort: String = "medium", prompt: String = Settings.defaultPrompt, sendEffort: Bool = false,
                 rememberProvider: Bool = false, endpoint: String = "", remoteModel: String = "",
@@ -62,7 +65,7 @@ public struct Settings: Codable, Sendable, Equatable {
                 commandTimeout: Int = 30, steps: Int = 0, wrapCode: Bool = false, profiles: [ProviderProfile] = [],
                 provider: String = "", consented: [String] = [], instructionsOff: [Int64] = [],
                 theme: String = ThemeCatalog.defaultID, themeMode: String = "system", labels: Bool = true,
-                connectors: ConnectorSettings = .default, toolsOff: [String] = []) {
+                connectors: ConnectorSettings = .default, toolsOff: [String] = [], mcp: [MCPServer] = []) {
         self.effort = effort
         self.prompt = prompt
         self.sendEffort = sendEffort
@@ -89,6 +92,7 @@ public struct Settings: Codable, Sendable, Equatable {
         self.labels = labels
         self.connectors = connectors
         self.toolsOff = toolsOff
+        self.mcp = mcp
     }
 
     /// Every field is optional in stored JSON (`#[serde(default)]`): a missing key takes its default.
@@ -121,6 +125,7 @@ public struct Settings: Codable, Sendable, Equatable {
         labels = try c.decodeIfPresent(Bool.self, forKey: .labels) ?? d.labels
         connectors = (try? c.decodeIfPresent(ConnectorSettings.self, forKey: .connectors)) ?? d.connectors
         toolsOff = try c.decodeIfPresent([String].self, forKey: .toolsOff) ?? d.toolsOff
+        mcp = (try? c.decodeIfPresent([MCPServer].self, forKey: .mcp)) ?? d.mcp
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -128,7 +133,7 @@ public struct Settings: Codable, Sendable, Equatable {
         case outputLimit, timeout, termux, terminalTool, commandTimeout, steps, wrapCode
         case profiles, provider, consented, instructionsOff
         case theme, themeMode, labels, toolsOff
-        case connectors
+        case connectors, mcp
     }
 
     /// The keys Android knows always; the iOS-only keys only when they hold something, so
@@ -161,6 +166,7 @@ public struct Settings: Codable, Sendable, Equatable {
         if !labels { try c.encode(labels, forKey: .labels) }
         if connectors != .default { try c.encode(connectors, forKey: .connectors) }
         if !toolsOff.isEmpty { try c.encode(toolsOff, forKey: .toolsOff) }
+        if !mcp.isEmpty { try c.encode(mcp, forKey: .mcp) }
     }
 }
 
@@ -190,6 +196,10 @@ extension Settings {
             throw DuskError.invalidLimits
         }
         try connectors.validate()
+        guard mcp.count <= MCPServer.limit, Set(mcp.map(\.name)).count == mcp.count, Set(mcp.map(\.id)).count == mcp.count else {
+            throw DuskError.invalidMCP
+        }
+        for server in mcp { try server.validate() }
         if remote || !endpoint.isEmpty {
             try Self.checkEndpoint(endpoint, local: profiles.contains { $0.endpoint == endpoint && $0.local })
             guard !remote || !remoteModel.isBlank else {

@@ -102,15 +102,7 @@ public struct WebTool: AgentTool {
 
     /// The checked arguments as the JSON object the connectors read.
     static func json(_ arguments: ToolArguments) -> String {
-        let object = arguments.values.mapValues { value -> Any in
-            switch value {
-            case let .string(text): text
-            case let .integer(number): number
-            case let .boolean(flag): flag
-            case let .texts(texts): texts
-            }
-        }
-        guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else { return "{}" }
+        guard let data = try? JSONSerialization.data(withJSONObject: arguments.object, options: [.sortedKeys]) else { return "{}" }
         return String(decoding: data, as: UTF8.self)
     }
 

@@ -16,6 +16,10 @@ public struct ToolSchema: Sendable, Equatable {
         /// A list of at most `maxCount` texts of at most `maxBytes` each. Each entry may
         /// also be an object with one `text` field: models write list items both ways.
         case texts(maxCount: Int, maxBytes: Int)
+        /// Any JSON value whose compact form has at most `maxBytes` bytes and nests at most
+        /// `ToolCall.maxDepth` deep: a field of an MCP tool the registry cannot type
+        /// strictly. The server checks the rest.
+        case value(maxBytes: Int)
     }
 
     public struct Field: Sendable, Equatable {
@@ -24,12 +28,16 @@ public struct ToolSchema: Sendable, Equatable {
         public let about: String
         public let kind: Kind
         public let required: Bool
+        /// The field's JSON Schema as compact JSON text, sent instead of the one `kind`
+        /// gives (an MCP server's own words and bounds); nil for the registry's tools.
+        public let raw: String?
 
-        public init(_ name: String, _ kind: Kind, required: Bool = false, about: String = "") {
+        public init(_ name: String, _ kind: Kind, required: Bool = false, about: String = "", raw: String? = nil) {
             self.name = name
             self.kind = kind
             self.required = required
             self.about = about
+            self.raw = raw
         }
     }
 
@@ -45,6 +53,10 @@ public struct ToolSchema: Sendable, Equatable {
     public var json: [String: Any] {
         var properties: [String: Any] = [:]
         for field in fields {
+            if let raw = field.raw, let object = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any] {
+                properties[field.name] = object
+                continue
+            }
             var property: [String: Any]
             switch field.kind {
             case .string: property = ["type": "string"]
@@ -52,6 +64,7 @@ public struct ToolSchema: Sendable, Equatable {
             case .boolean: property = ["type": "boolean"]
             case let .choice(words): property = ["type": "string", "enum": words]
             case .texts: property = ["type": "array", "items": ["type": "string"]]
+            case .value: property = [:]
             }
             if !field.about.isEmpty { property["description"] = field.about }
             properties[field.name] = property

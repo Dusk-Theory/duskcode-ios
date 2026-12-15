@@ -2,7 +2,8 @@ import Foundation
 
 /// Token estimate of the next request, by part.
 /// `reserve` is the output limit, `omitted` a message count, `pinned` the pinned share of
-/// `history`, `live` the tool traffic of the running turn. `mcp` is always 0.
+/// `history`, `live` the tool traffic of the running turn, `mcp` the MCP servers' tool specs
+/// (counted apart from the built-in `tools`).
 public struct Usage: Codable, Sendable, Equatable {
     public var system: Int
     public var tools: Int

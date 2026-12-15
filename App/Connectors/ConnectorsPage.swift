@@ -1,10 +1,12 @@
-// Settings › Connectors: which web tools the agent gets and which search backend answers
-// (D21). The SearXNG address is part of the settings draft; the Brave key goes straight to
+// Settings › Connectors: which web tools the agent gets, which search backend answers
+// (D21), and the remote MCP servers (`MCPSection`). The SearXNG address is part of the settings draft; the Brave key goes straight to
 // the Keychain, bound to Brave's endpoint, and never into the settings record.
 import DuskCore
 import SwiftUI
 
 struct ConnectorsPage: View {
+    let s: Snapshot
+    let vm: ChatViewModel
     @Bindable var draft: SettingsDraft
 
     @State private var key = ""
@@ -36,6 +38,7 @@ struct ConnectorsPage: View {
                 Text(uiString(hint, table: .connectors))
             }
         }
+        MCPSection(s: s, vm: vm)
     }
 
     private var hint: String {

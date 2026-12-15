@@ -1,4 +1,4 @@
-// HTTP/1.1 on the wire, as `WebClient` speaks it over its own connection: one GET per
+// HTTP/1.1 on the wire, as `WebClient` speaks it over its own connection: one GET or POST per
 // connection ("Connection: close"), identity encoding only, and every part of the answer
 // read with a cap (head, header count, chunk lines, trailers, body).
 import Foundation
@@ -70,18 +70,20 @@ enum HTTPWire {
     static let maxHead = 32 * 1024
     static let maxHeaders = 128
 
-    /// The bytes of a GET for `target` (path and query, already percent-encoded).
-    static func request(target: String, host: String, headers: [(String, String)]) throws -> Data {
+    /// The bytes of a request for `target` (path and query, already percent-encoded): a GET,
+    /// or with `body` a POST of it with its length.
+    static func request(target: String, host: String, headers: [(String, String)], body: Data? = nil) throws -> Data {
         guard target.hasPrefix("/"), target.utf8.allSatisfy({ $0 > 0x20 && $0 < 0x7F }) else { throw WebError.invalidURL }
-        var text = "GET \(target) HTTP/1.1\r\nHost: \(host)\r\n"
+        var text = "\(body == nil ? "GET" : "POST") \(target) HTTP/1.1\r\nHost: \(host)\r\n"
         for (name, value) in headers {
             // A header from a caller never splits the request (CWE-113).
             guard !name.isEmpty, name.utf8.allSatisfy({ $0 > 0x20 && $0 < 0x7F && $0 != UInt8(ascii: ":") }),
                   !value.utf8.contains(where: { $0 == 0x0D || $0 == 0x0A || $0 == 0 }) else { throw WebError.invalidURL }
             text += "\(name): \(value)\r\n"
         }
+        if let body { text += "Content-Length: \(body.count)\r\n" }
         text += "Accept-Encoding: identity\r\nConnection: close\r\n\r\n"
-        return Data(text.utf8)
+        return Data(text.utf8) + (body ?? Data())
     }
 
     /// The head and where the body starts, or nil while the head is incomplete.

@@ -9,6 +9,8 @@ public enum ToolValue: Sendable, Equatable {
     case integer(Int)
     case boolean(Bool)
     case texts([String])
+    /// A `ToolSchema.Kind.value`: the value as compact JSON text.
+    case json(String)
 }
 
 /// The checked arguments of a call. Absent optional fields (and fields sent as null) are
@@ -39,11 +41,27 @@ public struct ToolArguments: Sendable, Equatable {
         if case let .texts(value)? = values[name] { return value }
         return nil
     }
+
+    /// The arguments as one JSON object, for a tool that hands them on (web connectors, MCP).
+    public var object: [String: Any] {
+        values.mapValues { value -> Any in
+            switch value {
+            case let .string(text): text
+            case let .integer(number): number
+            case let .boolean(flag): flag
+            case let .texts(texts): texts
+            case let .json(text):
+                (try? JSONSerialization.jsonObject(with: Data(text.utf8), options: [.fragmentsAllowed])) ?? NSNull()
+            }
+        }
+    }
 }
 
 public struct ToolCall: Sendable, Equatable {
     /// The most bytes of arguments JSON a call may carry (`write_file` content included).
     public static let maxArgumentBytes = 1_200_000
+    /// How deep a `ToolSchema.Kind.value` may nest.
+    public static let maxDepth = 16
 
     public let tool: String
     public let arguments: ToolArguments
@@ -110,7 +128,19 @@ public struct ToolCall: Sendable, Equatable {
                 return text
             }
             return .texts(texts)
+        case let .value(maxBytes):
+            guard depth(value) <= maxDepth else { throw ToolFailure("\"\(name)\" nests deeper than \(maxDepth) levels") }
+            guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .sortedKeys]),
+                  data.count <= maxBytes else { throw ToolFailure("\"\(name)\" is larger than \(maxBytes) bytes") }
+            return .json(String(decoding: data, as: UTF8.self))
         }
+    }
+
+    /// Levels of arrays and objects in a parsed JSON value; a scalar is 0.
+    private static func depth(_ value: Any) -> Int {
+        if let list = value as? [Any] { return 1 + (list.map(depth).max() ?? 0) }
+        if let object = value as? [String: Any] { return 1 + (object.values.map(depth).max() ?? 0) }
+        return 0
     }
 
     /// JSONSerialization reads `true` and `1` both as NSNumber; only the boolean has the

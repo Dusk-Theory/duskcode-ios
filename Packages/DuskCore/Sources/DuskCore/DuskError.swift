@@ -81,6 +81,9 @@ extension DuskError {
     public static let missingArtifact = DuskError("dusk.missing_artifact")
     /// Settings › Connectors: a SearXNG URL that cannot be used (`ConnectorSettings.validate`).
     public static let invalidConnector = DuskError("dusk.invalid_connector")
+    /// Settings › Connectors: an MCP server that cannot be saved (`MCPServer.validate`), a
+    /// name taken by another server, or more than `MCPServer.limit` servers.
+    public static let invalidMCP = DuskError("dusk.invalid_mcp")
 
     public static func window(_ tokens: Int) -> DuskError { DuskError("dusk.window:\(tokens)") }
     public static func http(_ status: Int) -> DuskError { DuskError("dusk.http:\(status)") }

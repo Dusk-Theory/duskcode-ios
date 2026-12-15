@@ -5,11 +5,15 @@ public struct DefaultContextPlanner: ContextPlanner {
     /// The `tools` JSON a turn with these settings sends (`ToolCatalog.json`), counted into
     /// `usage.tools`. `termux` is already the chat's shell.
     private let tools: @Sendable (_ settings: Settings) -> String
+    /// The MCP servers' share of that JSON, counted into `usage.mcp`.
+    private let mcp: @Sendable (_ settings: Settings) -> String
 
     public init(tokens: any TokenCounter = O200kTokenCounter(),
-                tools: @escaping @Sendable (_ settings: Settings) -> String = { ToolCatalog.standard.json($0) }) {
+                tools: @escaping @Sendable (_ settings: Settings) -> String = { ToolCatalog.standard.json($0) },
+                mcp: @escaping @Sendable (_ settings: Settings) -> String = { _ in "" }) {
         self.tokens = tokens
         self.tools = tools
+        self.mcp = mcp
     }
 
     /// `settings` with the shell of the chat's project.
@@ -32,6 +36,7 @@ public struct DefaultContextPlanner: ContextPlanner {
         var usage = Usage(
             system: tokens.count(system),
             tools: remote && settings.terminalTool ? tokens.count(tools(Self.shell(settings, project))) : 0,
+            mcp: remote && settings.terminalTool ? tokens.count(mcp(settings)) : 0,
             project: tokens.count(projectNote),
             note: tokens.count(note),
             reserve: settings.outputLimit,
