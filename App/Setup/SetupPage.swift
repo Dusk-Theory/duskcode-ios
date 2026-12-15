@@ -38,8 +38,6 @@ struct SetupPage: View {
         case .notifications: uiString("notifications_title", table: .setup)
         case .camera: uiString("camera_title", table: .setup)
         case .background: uiString("background_title", table: .setup)
-        case .environment: uiString("environment_title", table: .setup)
-        case .aShell: uiString("ashell_title", table: .setup)
         }
     }
 
@@ -51,8 +49,6 @@ struct SetupPage: View {
         case .notifications: uiString("notifications_text", table: .setup)
         case .camera: uiString("camera_text", table: .setup)
         case .background: uiString("background_text", table: .setup)
-        case .environment: uiString("environment_text", table: .setup)
-        case .aShell: uiString("ashell_text", table: .setup)
         }
     }
 
@@ -68,8 +64,6 @@ struct SetupPage: View {
             StatusRow(title: uiString("background_refresh", table: .setup), state: facts.background == .allowed ? .ok : .missing,
                       label: uiString(facts.background == .allowed ? "allowed" : "off", table: .setup))
             if facts.background != .allowed { settingsLink(UIApplication.openSettingsURLString) }
-        case .environment: environments
-        case .aShell: AShellSetup()
         }
     }
 
@@ -109,16 +103,6 @@ struct SetupPage: View {
                 configure(s) { $0.terminalTool = true }
             }
             Hint(uiString("access_later", table: .setup))
-        }
-    }
-
-    @ViewBuilder private var environments: some View {
-        if let s = vm.state {
-            SheetOption(title: uiString("builtin_shell", table: .setup), selected: !s.settings.termux,
-                        hint: uiString("builtin_shell_hint", table: .settings)) { configure(s) { $0.termux = false } }
-            SheetOption(title: "a-Shell", selected: s.settings.termux, hint: uiString("ashell_choice_hint", table: .setup)) {
-                configure(s) { $0.termux = true }
-            }
         }
     }
 

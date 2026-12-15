@@ -1,6 +1,6 @@
 // The first-run setup (ONB-1): one page per `SetupStep`, each skippable, with Back, page
 // dots and "Skip setup". iOS facts are read again whenever the app becomes active (the
-// user may come back from Settings or a-Shell); snapshot facts follow the snapshot.
+// user may come back from Settings); snapshot facts follow the snapshot.
 import AVFoundation
 import DuskCore
 import SwiftUI

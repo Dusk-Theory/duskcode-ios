@@ -57,7 +57,6 @@ extension SetupFacts {
         facts.hasCamera = AVCaptureDevice.default(for: .video) != nil
         facts.camera = cameraPermission()
         facts.background = UIApplication.shared.backgroundRefreshStatus == .available ? .allowed : .denied
-        facts.aShell = AShellFacts.read()
         return facts
     }
 
@@ -66,7 +65,6 @@ extension SetupFacts {
     mutating func apply(_ s: Snapshot?) {
         connected = s?.remote == true
         toolsEnabled = s?.settings.terminalTool == true
-        wantsAShell = s?.settings.termux == true
     }
 
     static func cameraPermission() -> Permission {
@@ -75,14 +73,5 @@ extension SetupFacts {
         case .authorized: .allowed
         default: .denied
         }
-    }
-}
-
-extension AShellFacts {
-    /// Which apps are installed (`LSApplicationQueriesSchemes`) and the last probe's verdict.
-    @MainActor static func read() -> AShellFacts {
-        let installed = { (address: String) in URL(string: address).map(UIApplication.shared.canOpenURL) ?? false }
-        return AShellFacts(installed: installed("ashell:"), shortcutsInstalled: installed("shortcuts://"),
-                           verdict: AShellProbe.last)
     }
 }

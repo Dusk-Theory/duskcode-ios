@@ -82,8 +82,6 @@ extension SettingRow {
         case .notifications: uiString("agent_channel_title", table: .settings)
         case .background: uiString("agent_battery", table: .settings)
         case .setupAgain: uiString("setup_again", table: .setup)
-        case .aShellStatus: uiString("ashell_status", table: .setup)
-        case .updates: uiString("updates", table: .setup)
         case .integrity: uiString("integrity", table: .setup)
         case .logging: uiString("logs_row", table: .logs)
         }

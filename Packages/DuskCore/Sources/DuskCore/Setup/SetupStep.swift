@@ -1,6 +1,6 @@
 // The first-run setup: which pages it shows, in what order, and when one has nothing left
 // for the user to do. Every page can be skipped and the app works after skipping them all
-// (App Review 5.1.1): the built-in shell and Manual approve need no setup, and a chat
+// (App Review 5.1.1): the built-in terminal and Manual approve need no setup, and a chat
 // without a provider offers Connect. The facts come from the app (`SetupFacts`); the
 // pages draw them.
 
@@ -18,10 +18,6 @@ public enum SetupStep: String, CaseIterable, Sendable, Identifiable {
     case camera
     /// Whether iOS lets a turn go on in the background. Status only: iOS asks nothing.
     case background
-    /// Where commands run: the built-in shell, or a-Shell.
-    case environment
-    /// Install a-Shell, its Shortcut and bookmark, then a probe. Only when a-Shell is chosen (D24).
-    case aShell
 
     public var id: String { rawValue }
 
@@ -37,16 +33,12 @@ public enum SetupStep: String, CaseIterable, Sendable, Identifiable {
     /// The pages to show for `facts`, in order.
     public static func flow(_ facts: SetupFacts) -> [SetupStep] {
         allCases.filter { step in
-            switch step {
-            case .camera: facts.hasCamera
-            case .aShell: facts.wantsAShell
-            default: true
-            }
+            step != .camera || facts.hasCamera
         }
     }
 
     /// The page after this one for `facts`; nil after the last. A step that left the flow
-    /// (a-Shell turned off while on its page) continues with the next one that is in it.
+    /// continues with the next one that is in it.
     public func next(_ facts: SetupFacts) -> SetupStep? {
         Self.flow(facts).first { $0.order > order }
     }
@@ -62,13 +54,12 @@ public enum SetupStep: String, CaseIterable, Sendable, Identifiable {
     /// Nothing is left for the user to do on this page. Skipping a page does not make it done.
     public func isDone(_ facts: SetupFacts) -> Bool {
         switch self {
-        case .hello, .environment: true
+        case .hello: true
         case .provider: facts.connected
         case .access: facts.toolsEnabled
         case .notifications: facts.notifications != .notAsked
         case .camera: facts.camera != .notAsked
         case .background: facts.background == .allowed
-        case .aShell: facts.aShell.ready
         }
     }
 }

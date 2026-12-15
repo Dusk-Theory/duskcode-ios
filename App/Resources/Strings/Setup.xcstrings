@@ -86,91 +86,6 @@
         }
       }
     },
-    "ashell_choice_hint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Runs commands in the a-Shell app through the Shortcuts app. The next page sets it up."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выполняет команды в приложении a-Shell через «Быстрые команды». Следующая страница настроит его."
-          }
-        }
-      }
-    },
-    "ashell_status" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "a-Shell status"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Состояние a-Shell"
-          }
-        }
-      }
-    },
-    "ashell_status_hint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Test a-Shell runs one harmless command through the Shortcut and says which part is missing."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«Проверить a-Shell» выполняет одну безвредную команду через быструю команду и говорит, какой части не хватает."
-          }
-        }
-      }
-    },
-    "ashell_text" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Three things, each a tap or two: install a-Shell, add the Duskcode Shortcut, and bookmark the workspace folder in a-Shell. Then test it."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Три шага по одному-два касания: установить a-Shell, добавить быструю команду Duskcode и сделать в a-Shell закладку папки workspace. Затем проверить."
-          }
-        }
-      }
-    },
-    "ashell_title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Set up a-Shell"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Настройка a-Shell"
-          }
-        }
-      }
-    },
     "ask_next" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -256,57 +171,6 @@
         }
       }
     },
-    "bookmark_open" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick the folder in a-Shell"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выбрать папку в a-Shell"
-          }
-        }
-      }
-    },
-    "bookmark_steps" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open a-Shell below, choose On My iPhone › Duskcode › workspace, then run the copied command: bookmark %1$@"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Откройте a-Shell кнопкой ниже, выберите «На iPhone» › Duskcode › workspace и выполните скопированную команду: bookmark %1$@"
-          }
-        }
-      }
-    },
-    "builtin_shell" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Built-in shell"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Встроенная оболочка"
-          }
-        }
-      }
-    },
     "camera_text" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -371,74 +235,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Продолжить"
-          }
-        }
-      }
-    },
-    "copy_command" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copy the command"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скопировать команду"
-          }
-        }
-      }
-    },
-    "environment_text" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The built-in shell works right away with no setup. a-Shell is a separate free app with Python, clang and more; it needs a Shortcut and a folder bookmark."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Встроенная оболочка работает сразу, без настройки. a-Shell — отдельное бесплатное приложение с Python, clang и другим; ему нужны быстрая команда и закладка папки."
-          }
-        }
-      }
-    },
-    "environment_title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Where commands run"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Где выполняются команды"
-          }
-        }
-      }
-    },
-    "get_testflight" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Get TestFlight"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Установить TestFlight"
           }
         }
       }
@@ -681,176 +477,6 @@
         }
       }
     },
-    "part_bookmark" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bookmark “%1$@”"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Закладка «%1$@»"
-          }
-        }
-      }
-    },
-    "part_shortcut" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shortcut “%1$@”"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Быстрая команда «%1$@»"
-          }
-        }
-      }
-    },
-    "part_shortcuts" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shortcuts app"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«Быстрые команды»"
-          }
-        }
-      }
-    },
-    "probe_bookmark" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The Shortcut ran, but a-Shell did not find the workspace. Bookmark it as “%1$@”."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Быстрая команда сработала, но a-Shell не нашёл workspace. Сделайте закладку «%1$@»."
-          }
-        }
-      }
-    },
-    "probe_cancelled" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The test was cancelled."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Проверка отменена."
-          }
-        }
-      }
-    },
-    "probe_output" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The test command ran but did not return what it was given. Check that the Shortcut passes the text to a-Shell unchanged."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Проверочная команда выполнилась, но вернула не то, что ей дали. Проверьте, что быстрая команда передаёт текст в a-Shell без изменений."
-          }
-        }
-      }
-    },
-    "probe_ready" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "a-Shell works: the test command ran in the workspace and came back."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "a-Shell работает: проверочная команда выполнилась в workspace и вернулась."
-          }
-        }
-      }
-    },
-    "probe_run" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Test a-Shell"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Проверить a-Shell"
-          }
-        }
-      }
-    },
-    "probe_shortcut" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shortcuts could not run “%1$@”. Add the Shortcut, or check its name in Settings › Tools."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«Быстрые команды» не смогли запустить «%1$@». Добавьте быструю команду или проверьте её имя в Настройки › Инструменты."
-          }
-        }
-      }
-    },
-    "probe_timeout" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing came back in time. Open a-Shell once, allow Shortcuts to open it, then test again."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ответ не пришёл вовремя. Откройте a-Shell один раз, разрешите «Быстрым командам» открывать его и проверьте снова."
-          }
-        }
-      }
-    },
     "provider_later" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -942,47 +568,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Walks through the provider, access, permissions and the shell again. Nothing changes until you choose it on a page."
+            "value" : "Walks through the language, provider, access and permissions again. Nothing changes until you choose it on a page."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Снова проведёт по провайдеру, доступу, разрешениям и оболочке. Ничего не меняется, пока вы не выберете это на странице."
-          }
-        }
-      }
-    },
-    "shortcut_add" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add the Duskcode Shortcut"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Добавить быструю команду Duskcode"
-          }
-        }
-      }
-    },
-    "shortcuts_missing" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The Shortcuts app is not installed. Install it again from the App Store."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Приложение «Быстрые команды» не установлено. Установите его снова из App Store."
+            "value" : "Снова проведёт по языку, провайдеру, доступу и разрешениям. Ничего не меняется, пока вы не выберете это на странице."
           }
         }
       }
@@ -1072,57 +664,6 @@
         }
       }
     },
-    "state_missing" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Missing"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нет"
-          }
-        }
-      }
-    },
-    "state_ok" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ready"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Готово"
-          }
-        }
-      }
-    },
-    "state_unknown" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not checked"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не проверено"
-          }
-        }
-      }
-    },
     "step_of" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1136,40 +677,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Шаг %1$@ из %2$@"
-          }
-        }
-      }
-    },
-    "updates" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installing and updates"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Установка и обновления"
-          }
-        }
-      }
-    },
-    "updates_hint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "a-Shell is installed from the App Store. Duskcode test builds and their updates come through Apple's TestFlight app; open the invitation link from the developer in TestFlight."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "a-Shell ставится из App Store. Тестовые сборки Duskcode и их обновления приходят через приложение TestFlight от Apple: откройте в нём ссылку-приглашение от разработчика."
           }
         }
       }
