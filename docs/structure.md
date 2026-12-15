@@ -208,11 +208,13 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
 ### DuskShellTests
 
 ```text
-Packages/DuskCore/Tests/DuskShellTests/    1
+Packages/DuskCore/Tests/DuskShellTests/    2
   Project/                                 2
   Script/                                  2
 ```
 
+- `Random.swift` — детерминированный генератор SplitMix64 с постоянными зёрнами для
+  тестов свойств и фаззинга.
 - `TemporaryFolder.swift` — временная папка для тестов, которым нужны файлы и ссылки.
 
 ### IOSSystem

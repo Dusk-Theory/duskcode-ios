@@ -3,8 +3,17 @@
 import Foundation
 
 /// `path` in single quotes for sh: every character literal, `'` written as `'\''`.
+///
+/// Works on Unicode scalars, as sh reads bytes: a quote followed by a combining mark is one
+/// Character to Swift, and a Character-level replace would leave it unescaped.
 public func quotePath(_ path: String) -> String {
-    "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    var quoted = String.UnicodeScalarView()
+    quoted.append("'")
+    for scalar in path.unicodeScalars {
+        if scalar == "'" { quoted.append(contentsOf: "'\\''".unicodeScalars) } else { quoted.append(scalar) }
+    }
+    quoted.append("'")
+    return String(quoted)
 }
 
 /// A relative path of plain components: no empty, "." or ".." parts, no control characters.

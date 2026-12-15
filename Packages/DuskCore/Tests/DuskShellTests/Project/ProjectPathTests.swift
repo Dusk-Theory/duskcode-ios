@@ -9,6 +9,15 @@ import Testing
         #expect(quotePath("it's") == "'it'\\''s'")
         #expect(quotePath("$HOME;`x`\\\"") == "'$HOME;`x`\\\"'")
     }
+
+    /// Regression: Foundation's replace compares Characters, so a quote joined to the next
+    /// scalar stayed unescaped and ended the quoting early in sh.
+    @Test func escapesAQuoteJoinedToTheNextScalar() {
+        for (text, inner) in [("a'\u{301}; x", "a'\\''\u{301}; x"), ("'\u{FE0F}", "'\\''\u{FE0F}"),
+                              ("\u{600}'", "\u{600}'\\''"), ("'\u{200D}'", "'\\''\u{200D}'\\''")] {
+            #expect(Array(quotePath(text).unicodeScalars) == Array(("'" + inner + "'").unicodeScalars), "\(text.debugDescription)")
+        }
+    }
 }
 
 @Suite struct ValidPath {
@@ -91,5 +100,41 @@ import Testing
         let folder = try TemporaryFolder()
         #expect(projectFolder(String(repeating: "x", count: 255), in: folder.url, create: true) != nil)
         #expect(projectFolder(String(repeating: "y", count: 256), in: folder.url, create: true) == nil)
+    }
+}
+
+/// The a-Shell side, run by the system sh.
+@Suite struct EnterProjectInSh {
+    /// Run `script` with /bin/sh in `folder`. The script goes in on stdin, as bytes: as an
+    /// argument Foundation would convert it to a file system representation first.
+    private func sh(_ script: String, in folder: URL) throws -> (status: Int32, output: String) {
+        let process = Process()
+        process.executableURL = URL(filePath: "/bin/sh")
+        process.arguments = ["-s"]
+        process.currentDirectoryURL = folder
+        let input = Pipe()
+        let output = Pipe()
+        process.standardInput = input
+        process.standardOutput = output
+        try process.run()
+        try input.fileHandleForWriting.write(contentsOf: Data(script.utf8))
+        try input.fileHandleForWriting.close()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return (process.terminationStatus, String(decoding: data, as: UTF8.self))
+    }
+
+    /// What sh reads back from `quotePath(x)` is x, for strings without NUL (sh stops a
+    /// word there). 3 seeds × 60 cases: each case starts a process.
+    @Test func quotePathRoundTripsThroughSh() throws {
+        let folder = try TemporaryFolder()
+        for seed in Property.seeds {
+            var rng = SplitMix64(seed: seed)
+            for index in 0..<60 {
+                let text = String(String.UnicodeScalarView(rng.string().unicodeScalars.filter { $0 != "\0" }))
+                let result = try sh("printf '%s' " + quotePath(text), in: folder.url)
+                #expect(result.status == 0 && result.output == text, "seed \(seed) case \(index): \(text.debugDescription)")
+            }
+        }
     }
 }
