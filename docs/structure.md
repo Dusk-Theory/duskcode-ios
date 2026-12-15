@@ -53,10 +53,10 @@ swift-markdown, поэтому собирается и тестируется н
 
 Правила 4 и 5 и направление зависимостей проверяет `scripts/check-clean.sh` (размеры —
 через `scripts/structure-map.sh`, импорты — поиском `import UIKit|SwiftUI|IOSSystem`).
-Правила 1, 2, 3, 6 и 7 — соглашения, их держит ревью. Правило 6 пока нарушено: разбор
-команд оболочки, пути проекта и политика команд (`App/Shell/ShellScript.swift`,
-`Builtins.swift`, `ProjectFiles.swift`, `App/Terminal/CommandGate.swift`) переезжают
-в цель `DuskShell` (задача ARCH-4).
+Правила 1, 2, 3, 6 и 7 — соглашения, их держит ревью. Решения оболочки (разбор командной
+строки, встроенные команды, пути проекта, проверка рабочей папки, политика команд) живут в
+`DuskShell` и тестируются на macOS; в `App/Shell/` и `App/Terminal/` остались запуск, текст
+на языке пользователя и состояние на экране.
 
 ## Карта
 
@@ -265,7 +265,8 @@ DuskCode (`xcodebuild test`, схема DuskCode), поэтому ios_system и 
 - **Инструмент модели.** Описание и разбор вызова — в `DuskCore/Provider/` (сейчас есть
   только `terminal`, остальное отклоняется как `dusk.unknown_tool`), тип вызова и
   результата — в `DuskCore/Tools/`, ожидание результата в ходе — в `Engine/`. Исполнение —
-  в приложении: команды оболочки в `App/Shell/`, решение о разрешении в `App/Terminal/`.
+  в приложении: команды оболочки в `App/Shell/`, состояние одобрения в `App/Terminal/`;
+  правила разбора и разрешения — в `DuskShell` (`Script/`, `Permission/`).
 - **Провайдер.** Тип, реализующий `ChatProvider`, в `DuskCore/Provider/`; `Engine` получает
   его через `Engine.Dependencies`. Второй провайдер со своим транспортом получает подпапку
   `Provider/<Name>/`, а файлы OpenAI переезжают в `Provider/OpenAI/` отдельным коммитом
@@ -275,7 +276,10 @@ DuskCode (`xcodebuild test`, схема DuskCode), поэтому ios_system и 
 
 ## Дальше
 
-Следующий шаг (ARCH-4) — target `DuskShell`: разбор командной строки, пути проектов и
-политика команд. Сейчас эти решения лежат в приложении (`App/Shell/ShellScript.swift`,
-`Builtins.swift`, `ProjectFiles.swift`, `App/Terminal/CommandGate.swift`), что расходится
-с правилом 6; после переноса их можно будет тестировать без симулятора.
+- `App/Shell/ShellBridge.swift` даёт `IOSSystemShell.swift` имена `ShellScript`, `Builtins` и
+  `BuiltinRedirect` без `import DuskShell`. Когда `IOSSystemShell.swift` импортирует
+  DuskShell сам, файл удаляется.
+- Флаг `termux: Bool` (Project, Command, Settings, Execution) заменить перечислением сред
+  (`ShellEnvironment`), сохранив столбец базы и JSON.
+- `CommandGate` проверяется только через `CommandPolicy`; тест самого шлюза ждёт цели
+  приложения с тестами (`DuskCodeTests`).
