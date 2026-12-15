@@ -1,5 +1,5 @@
-// The root screen. Header, drawer with chats (compact width) or NavigationSplitView sidebar
-// (regular width), the chat column (at most `Dusk.columnWidth` wide) with ZoomChat +
+// The root screen. Header, the sliding history drawer (compact width) or NavigationSplitView
+// sidebar (regular width), the chat column (at most `Dusk.columnWidth` wide) with ZoomChat +
 // Conversation, the running-command strip and the Composer; presents `Sheet(page:)`,
 // `Approval`, `CommandCheckpoint` and the error alert.
 import DuskCore
@@ -36,9 +36,7 @@ struct Workspace: View {
                     }
                     .navigationSplitViewStyle(.balanced)
                 } else {
-                    chat(s)
-                        .overlay(alignment: .leading) { edge }
-                        .overlay { drawerLayer(s) }
+                    SlidingDrawer(open: $drawer) { chat(s) } menu: { chats(s, closable: true) }
                 }
             } else {
                 ProgressView()
@@ -162,49 +160,8 @@ struct Workspace: View {
                      vm.execute(request)
                      drawer = false
                  },
+                 run: { vm.execute($0) },
                  open: { show($0) }, close: { drawer = false })
-    }
-
-    /// The drawer of the compact layout: a scrim and the chat list sliding in from the side.
-    private func drawerLayer(_ s: Snapshot) -> some View {
-        ZStack(alignment: .leading) {
-            if drawer {
-                Button {
-                    drawer = false
-                } label: {
-                    Color.black.opacity(0.5).ignoresSafeArea()
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.cancelAction)
-                .accessibilityLabel(uiString("close_menu", table: .chat))
-                .transition(.opacity)
-                HStack(spacing: 0) {
-                    chats(s, closable: true)
-                        .frame(maxWidth: Dusk.drawerWidth)
-                        .background(Dusk.panel.ignoresSafeArea())
-                        .gesture(DragGesture(minimumDistance: 24).onEnded { drag in
-                            if drag.translation.width < -60, abs(drag.translation.height) < 80 { drawer = false }
-                        })
-                    Spacer(minLength: 56)
-                }
-                .transition(.move(edge: .leading))
-            }
-        }
-        .animation(.easeOut(duration: 0.22), value: drawer)
-    }
-
-    /// A strip along the leading edge: swipe from it to open the drawer.
-    private var edge: some View {
-        Color.clear
-            .frame(width: 12)
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 16).onEnded { drag in
-                if drag.translation.width > 40, abs(drag.translation.height) < 80 {
-                    hideKeyboard()
-                    drawer = true
-                }
-            })
-            .accessibilityHidden(true)
     }
 
     // MARK: Commands of the model
