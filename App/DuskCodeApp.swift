@@ -5,7 +5,7 @@ import SwiftUI
 struct DuskCodeApp: App {
     @State private var chat = ChatViewModel()
     @State private var setup = SetupGuide.shared
-    @State private var watch = CrashWatch()
+    @State private var watch = CrashWatch.shared
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
@@ -14,7 +14,6 @@ struct DuskCodeApp: App {
                 .duskTheme(chat.state?.settings)
                 .environment(\.locale, AppLanguage.shared.locale)
                 .onOpenURL { chat.open($0) }
-                .safeAreaInset(edge: .top, spacing: 0) { IncidentBanner(watch: watch) }
                 .openURLPrompts()
                 .onChange(of: phase, initial: true) { _, phase in
                     chat.runs.visible = phase == .active

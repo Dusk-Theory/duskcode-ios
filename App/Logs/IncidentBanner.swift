@@ -1,4 +1,4 @@
-// The banner over the workspace after an unclean exit or a reported crash: what happened,
+// The banner over the chat column (under the history drawer) after a crash: what happened,
 // the way to the log, and Dismiss.
 import SwiftUI
 

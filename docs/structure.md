@@ -80,7 +80,7 @@ App/                                       1
   Credentials/                             6
   Integrity/                               2
   Localization/                            2
-  Logs/                                    4
+  Logs/                                    5
   Markdown/                                7
   Projects/                                1
   Prompts/                                 3

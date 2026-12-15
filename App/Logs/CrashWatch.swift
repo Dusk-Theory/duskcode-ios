@@ -1,7 +1,8 @@
-// Catching bugs when they happen: the run marker tells this launch that the last one ended
-// while in front, and MetricKit delivers the system's crash, hang and resource reports
-// (on a device, usually at the next launch). Both go to the log; a crash or an unclean exit
-// also raises a banner once. Nothing is sent anywhere (D18).
+// Catching bugs when they happen: `CrashFlag` catches this app's own crashes, the run marker
+// tells that the last session ended while in front (a crash, but also a memory kill or a
+// relaunch from Xcode), and MetricKit delivers the system's crash, hang and resource reports
+// (on a device, usually at the next launch). All go to the log; only a real crash raises the
+// banner, once. Nothing is sent anywhere (D18).
 import DuskCore
 import Foundation
 import MetricKit
@@ -9,10 +10,12 @@ import Observation
 
 @MainActor @Observable
 final class CrashWatch {
+    static let shared = CrashWatch()
+
     /// What the banner says, until dismissed.
     enum Notice: Equatable {
-        /// The last session ended while in front; it began at this time.
-        case unclean(Date)
+        /// The last session crashed (caught by `CrashFlag`).
+        case crashed
         /// The system reported a crash.
         case crash
     }
@@ -24,9 +27,14 @@ final class CrashWatch {
     func start() {
         guard receiver == nil else { return }
         AppLog.log(.info, .app, "launch \(AppLog.version)")
-        if let began = AppLog.marker.unclean() {
-            notice = .unclean(began)
-            AppLog.log(.fault, .crash, "the last session ended while in front; it began at "
+        let crashed = CrashFlag.takeCrashed()
+        CrashFlag.arm()
+        if crashed {
+            notice = .crashed
+            AppLog.log(.fault, .crash, "the last session crashed")
+        } else if let began = AppLog.marker.unclean() {
+            // Ended by the system or a debugger, not a fault of the app: no banner.
+            AppLog.log(.warning, .crash, "the last session was ended while in front; it began at "
                 + began.formatted(Date.ISO8601FormatStyle()))
         }
         let receiver = DiagnosticReceiver { [weak self] in

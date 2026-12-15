@@ -95,6 +95,7 @@ struct Workspace: View {
 
     private func chat(_ s: Snapshot) -> some View {
         VStack(spacing: 0) {
+            IncidentBanner(watch: .shared)
             Header(s: s, mode: vm.commands.mode(for: s), menu: toggleChats, show: { show($0) },
                    act: perform)
             Dusk.line.frame(height: 1)
