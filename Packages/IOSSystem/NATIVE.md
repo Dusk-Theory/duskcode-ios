@@ -3,7 +3,8 @@
 `scripts/build-native.sh` builds every framework of this package into `Frameworks/`
 (git-ignored). This file records what goes into them, where it comes from, which commands
 the app exposes, and which known vulnerabilities each version has. A full build takes about
-4 minutes on an Apple silicon Mac once the sources are downloaded.
+7 minutes on an Apple silicon Mac once the sources are downloaded. `--only openssh,vim`
+rebuilds some components after a full build in the same work directory.
 
 ## Frameworks
 
@@ -15,6 +16,22 @@ the app exposes, and which known vulnerabilities each version has. A full build 
 | `tar` | bsdtar as `tar_main` + static libarchive | libarchive 3.8.11 | source |
 | `ios_system` | command runner, built-in commands | ios_system 3.0.6 | release binary |
 | `files`, `shell`, `text`, `awk` | BSD file, shell, text and awk commands | ios_system 3.0.6 | release binary |
+| `ssh`, `scp`, `sftp`, `ssh_keygen` | one OpenSSH client each (libssh and openbsd-compat linked in; scp and sftp link `ssh`) | OpenSSH 10.6p2 | source |
+| `lua`, `luac` | Lua interpreter (with the Lua library) and compiler | Lua 5.4.9 | source |
+| `vim`, `xxd` | Vim (`huge` features without interpreters, GUI or channels) and xxd | Vim 9.2.1523 | source |
+
+Besides the frameworks the build writes `Frameworks/share`, which the app bundles as
+`DuskCode.app/share` (a folder resource in `project.yml`):
+
+| Folder | Contents | Size |
+|---|---|---|
+| `share/vim` | Vim runtime trimmed to `autoload`, `colors`, `ftplugin`, `import`, `indent`, `pack`, `plugin`, `syntax` and the startup scripts (`defaults.vim`, `filetype.vim`, ...); no help files, no test or generator scripts, no executables | about 16 MB |
+| `share/terminfo` | compiled entries for `xterm-256color`, `xterm`, `xterm-color`, `screen-256color`, `screen`, `tmux-256color`, `tmux`, `vt100`, `vt220`, `ansi`, `linux`, `dumb`, from ncurses 6.6 `misc/terminfo.src` | about 60 KB |
+
+`IOSSystemShell` sets `VIM` and `VIMRUNTIME` to `share/vim`, `TERMINFO` to `share/terminfo`,
+and `COLORTERM=truecolor` next to `TERM` when colours are on. The curses library itself is
+iOS's `libncurses` (linked from the SDK; the SDK has no headers, so
+`scripts/native/vim/include/curses.h` declares the termcap functions vim uses).
 
 Every framework has a device slice (arm64) and a simulator slice (arm64, x86_64), the install
 name `@rpath/<name>.framework/<name>` that `commandDictionary.plist` and the other frameworks
@@ -30,13 +47,21 @@ dropped: the app does not build for Catalyst.
 | curl 8.24.0 | `https://curl.se/download/curl-8.24.0.tar.xz` | `fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174` | PGP, Daniel Stenberg `27EDEAF22F3ABCEB50DB9A125CC908FDB71E12C2` |
 | libarchive 3.8.11 | `https://github.com/libarchive/libarchive/releases/download/v3.8.11/libarchive-3.8.11.tar.xz` | `a3dc0872b1b39da34dc18ef1b944f0f11ffd37425d70ae04be679279f1cf43d2` | PGP, Martin Matuška `659C84C0E23EA1FA97E0B58CC040B508D63D2B36` |
 | ios_system 3.0.6 binaries | `https://github.com/holzschu/ios_system/releases/download/v3.0.6/<name>.xcframework.zip` | as pinned in `scripts/build-native.sh` (same as the former `Package.swift` checksums) | none upstream |
+| OpenSSH 10.6p2 | `https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.6p2.tar.gz` | `9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b` | PGP, Damien Miller `7168B983815A5EEF59A4ADFD2A3F414E736060BA` |
+| Lua 5.4.9 | `https://www.lua.org/ftp/lua-5.4.9.tar.gz` | `2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6` (as listed on lua.org) | none upstream; the sources are identical to the `v5.4.9` tag of `github.com/lua/lua` |
+| Vim 9.2.1523 (and xxd) | `https://github.com/vim/vim/archive/refs/tags/v9.2.1523.tar.gz` | `2a207975b99147ef7f0d40bf149cea582d10359b8caf9551dde3889760e048cf` | the tag object `08e0c193d1c9` is signed (GitHub reports it verified); the archive hash pins the content. Commit `70af076f9522`, 2026-12-14 |
+| ncurses 6.6 (terminfo only) | `https://ftp.gnu.org/gnu/ncurses/ncurses-6.6.tar.gz` | `355b4cbbed880b0381a04c46617b7656e362585d52e9cf84a67e2009b749ff11` | PGP, Thomas E. Dickey `19882D92DDA4C400C22C0D56CC2AF4472167BE03` (also in the GNU keyring) |
 | ios_system 3.0.6 source, for reference | `https://github.com/holzschu/ios_system/archive/refs/tags/v3.0.6.tar.gz` | `f1274857b3edd5748dc15b2647e3951353fe7a5b35ac038e30d525f7c1f8be3e` | none |
 
 The public keys are in `scripts/native/keys/`. The script verifies each signature in a
 throw-away GnuPG home and accepts it only when the primary key fingerprint matches the pinned
 one. Any hash or signature mismatch stops the build.
 
-GitHub generates the libssh2 commit archive on request and does not promise that its bytes
+Lua 5.4.9 is the current release; 5.4.8, the version first planned, was superseded by it.
+Vim's build date is the tag's commit time (`SOURCE_DATE_EPOCH`) and the compiler line it
+prints names no build-machine path, so two builds of the same pins give the same `:version`.
+
+GitHub generates the libssh2 and Vim archives on request and does not promise that its bytes
 stay the same. If they ever change, the hash no longer matches and the build stops; it never
 builds unverified content. To recover, check the new archive's contents against the commit
 (for example against a `git archive` of a verified clone) and update the pinned hash.
@@ -53,6 +78,10 @@ Counts are as of 2026-12-15, from OSV (`api.osv.dev/v1/query`) and NVD (CVE API 
 | curl | 8.1.2. NVD: 41, OSV: 61, including CVE-2023-38545 (SOCKS5 heap overflow) and CVE-2023-38546. | 8.24.0. OSV: 0, NVD: 0. |
 | libarchive (inside `tar`) | 2.8.3 (2010). NVD: 47, 19 high (for example CVE-2016-1541, CVE-2019-18408, CVE-2021-31566, CVE-2024-48615, CVE-2025-5914). | 3.8.11. OSV: 0, NVD: 0. |
 | ios_system, files, shell, text, awk | 3.0.6, ports of Apple's BSD commands. OSV: 0; no NVD product. | Unchanged. |
+| OpenSSH | Not shipped. ios_system's `ssh_cmd` is OpenSSH 8.5 against the OpenSSL 1.1 API and does not load with OpenSSL 3. | 10.6p2, the current portable release. OSV (commit `d449e662`, tag `V_10_6_P2`): 0. NVD (`virtualMatchString` 10.6:p2): 2 matches, CVE-2016-0777 and CVE-2016-0778, whose configurations list only 5.x to 7.1; neither applies. |
+| Lua | Not shipped (a-Shell's lua is not in ios_system 3.0.6). | 5.4.9, the current release. OSV (commit `312b9ef`, tag `v5.4.9`): 0. NVD: 10 matches, all for named older versions (5.1 to 5.4.3, for example CVE-2020-15888 in 5.4.0, CVE-2021-44647 in 5.4.3); none applies. |
+| Vim, xxd | Not shipped. The ios_system/a-Shell fork is Vim 8.2.5172 (June 2022). OSV (commit `c19f1a34`, tag `v8.2.5172`): 137. | 9.2.1523, the latest tag. OSV (commit `70af076f`): 0. NVD: 14 matches, all for named older versions (5.0 to 9.1.0000, for example CVE-2023-3896 in 9.0.1367, CVE-2025-9389 in 9.1.0000); none applies. Vim takes many patches a week; security fixes land as new patch numbers, so update the pin regularly. |
+| ncurses terminfo | Not shipped. | 6.6. Only the compiled terminal descriptions are bundled (data, read by iOS's own `libncurses`); NVD: 0. |
 
 The libssh2 snapshot reports itself as `1.11.2_DEV` (`libssh2_version()`, the SSH banner),
 a version that has no release. Scanners that match by version (NVD CPE, SBOM tools reading
@@ -128,6 +157,9 @@ that is not listed there does not exist for the app, even when its code is in a 
 | `shell` | `basename`, `date`, `dirname`, `echo`, `env`, `export`, `find`, `printenv`, `pwd`, `realpath`, `setenv`, `sleep`, `tee`, `uname`, `unsetenv`, `whoami`, `xargs` |
 | `text` | `cat`, `diff`, `ed`, `egrep`, `fgrep`, `grep`, `head`, `md5`, `say`, `sed`, `sort`, `tail`, `tr`, `uniq`, `wc` |
 | `awk`, `curl_ios`, `tar` | `awk`, `curl`, `tar` |
+| `ssh`, `scp`, `sftp`, `ssh_keygen` | `ssh`, `scp`, `sftp`, `ssh-keygen` |
+| `lua`, `luac` | `lua`, `luac` |
+| `vim`, `xxd` | `vim`, `vi`, `view`, `xxd` |
 
 Commands the app no longer lists:
 
@@ -138,6 +170,61 @@ Commands the app no longer lists:
 | `uptime` | Prints how long the device has been up, from the boot time (`sysctl` `kern.boottime`): the data the SystemBootTime category protects, whose reasons forbid sending it off-device. |
 | `alias`, `unalias` | ios_system keeps aliases in one table for the whole process, not per session, so `alias curl='curl -k'` would change every later curl run. |
 | `chown`, `id` | ios_system keeps them for side-loading only (`ios_system.m`: "chgrp, chown, df, id, w"; `extraCommandsDictionary.plist`). |
+
+## Programs that expect a process of their own
+
+The OpenSSH clients, `luac` and `vim` keep their state in globals and call `exit()`, `fork()`
+and `signal()` like any Unix program. They run through `scripts/native/ios_program.c` and
+the force-included `ios_program.h`:
+
+- Fresh data for every run: the entry point copies the framework's `__data`, `__bss` and
+  `__common` back from a snapshot taken before the first run, and allows one run of a
+  framework at a time (a second fails at once with a message). The build fails when such a
+  framework has static initializers. Memory a run leaks stays allocated.
+- `exit()`, `_exit()` and `abort()` end the run, never the thread or the app.
+- No child processes: `fork`, `vfork`, `daemon`, the `exec` family, `posix_spawn`, `system`
+  and `popen` fail with `ENOSYS`. ProxyCommand, LocalCommand, `Match exec`,
+  KnownHostsCommand, ssh-askpass, `scp` local copies, `sftp !cmd`, `scp -S`/`sftp -S`/`-D`,
+  and vim's `:!`, `system()`, filters and `:make` all fail closed.
+- scp and sftp carry their protocol over an in-process ssh (`dusk_spawn`,
+  `scripts/native/openssh/spawn_ssh.c`); only `ssh` can be started that way.
+- No process-wide signal handlers or signals: `signal()`/`sigaction()` install nothing,
+  `kill()`/`raise()` reach only in-process children; `setitimer()` is unavailable (vim's
+  timers and regexp timeout are off).
+- `closefrom()` does nothing; `fclose()` on the run's standard streams only flushes them.
+- `getpwuid()` reports `HOME` (the workspace) as the home directory: keys, `known_hosts`
+  and `config` are in `HOME/.ssh`, vim reads `HOME/.vimrc`.
+- OpenSSH reads no system configuration (`--sysconfdir=/var/empty/ssh`) and is built
+  without PAM, Kerberos, PKCS#11, security keys and `ldns`. `log.c` and `misc.c` use the
+  run's streams instead of descriptors 0 to 2 (`patches/openssh-10.6p2-ios.patch`). The
+  private `___progname` symbol, a past App Store rejection, is not referenced.
+- vim (`scripts/native/vim/vim_ios.h`, `patches/vim-9.2.1523-ios.patch`) maps descriptors
+  0 to 2 to the command's streams for `read`, `isatty`, `ioctl`, `tcgetattr`/`tcsetattr`
+  and `fstat`, never closes or `dup`s the app's descriptors, and skips `task_policy_set`.
+  It is configured without Perl, Python, Ruby, Lua, Tcl, MzScheme, GUI, X11, channels,
+  the terminal window, NLS, sound, libsodium, cscope, `dlopen` and `pkg-config` probing. `:version` and the
+  intro say the build is modified, as section II.3 of the Vim license asks; every change is
+  bundled as `App/Resources/Licenses/license-vim-changes.txt` (section II.2.c), which the
+  build rewrites whenever the patch, the headers or `build_vim` change.
+- xxd keeps its state in thread-local variables (the patch makes them `__thread`) and is
+  built with `DUSK_THREAD_DATA`: no snapshot, no lock, so `xxd f | xxd -r` runs two at once.
+  Duskcode uses xxd under its MIT option, not GPL-2.0.
+
+Lua does not go through `ios_program.c`: each run creates its own `lua_State`, so any
+number of runs can overlap (`scripts/native/lua`). `os.execute()` reports that there is no
+shell, `io.popen()` fails, `require` loads no C modules (`dlopen` is off) and `os.tmpname()`
+creates files in `TMPDIR`. `ios_kill()` reaches a run through the SIGINT handler that
+ios_system calls, which sets an "interrupted!" hook on every running state. Thread
+cancellation is disabled during a run except for a moment every million VM instructions:
+a cancel inside `NSLog` or a stdio write leaves their locks taken and aborts the app
+(`_os_unfair_lock_corruption_abort` was reproduced).
+
+Known limit: `IOSSystemShell` calls `ios_kill()` from a timer thread, but ios_system keeps
+the current session in a thread-local variable, so the call finds no command and a
+command that runs too long is not stopped (`luaStopsAtTheTimeout` is disabled for this).
+The fix belongs to the shell: kill from the thread that holds the session, or pass the
+session explicitly. Interactive vim needs a terminal with a pty and window size, which the
+SwiftTerm work brings; until then it works with `-es`/`-Es` scripts and pipes.
 
 ## Isolation between requests
 
@@ -158,7 +245,7 @@ so `IOSSystemShell` (with `ProcessBaseline`) starts and ends each request in the
 | Signal handlers | no | Commands from the bundled frameworks install handlers (bsdtar `SIGINFO` and `SIGUSR1`, others through `signal`/`sigaction`); ios_system sets `SIGSEGV`, `SIGBUS` and `SIGPIPE` again for every command. The handlers are code in the app's own frameworks and iOS sends the app no terminal signals; restoring them could race with a command of the previous request that is still being stopped. |
 | Resource limits | no | No listed command calls `setrlimit`; ios_system itself raises `RLIMIT_NOFILE` when descriptors run low. |
 | Open descriptors | no | A command that is stopped before it closes a file leaks the descriptor until the app exits. It gives no access a command does not already have: every command can open any file of the app container. |
-| Files | no | The workspace, `Documents`, `Library` and `tmp` persist by design. Of the files that change behaviour, curl's `.curlrc` is no longer read (see above); `HOME/.ssh/known_hosts` still decides which SSH host keys `scp://`/`sftp://` accept, and a command can add a key there. |
+| Files | no | The workspace, `Documents`, `Library` and `tmp` persist by design. Of the files that change behaviour, curl's `.curlrc` is no longer read (see above); `HOME/.ssh/known_hosts` still decides which SSH host keys `scp://`/`sftp://` and the OpenSSH clients accept, and a command can add a key there. `HOME/.ssh/config` and `HOME/.vimrc` are read by every later `ssh`/`scp`/`sftp` and `vim` run; whatever in them would start a program fails closed, but a planted `config` can still change hosts, users, keys and host-key checking. Vim reads modelines (`modelineexpr` stays off). |
 
 All of this assumes the request's commands have ended. A thread cannot be killed, so a
 command that outlives its request would change the process under later ones. The shell
@@ -196,6 +283,8 @@ commands that print disk space or boot time are removed (see Commands).
 | `files`, `shell`, `text` | FileTimestamp: C617.1; DiskSpace: 85F4.1 (see below) |
 | `awk`, `libssh2` | none |
 | `openssl`, `curl_ios`, `tar` | FileTimestamp: C617.1 |
+| `ssh`, `scp`, `sftp`, `ssh_keygen`, `vim` | FileTimestamp: C617.1 |
+| `lua`, `luac`, `xxd` | none |
 
 C617.1 covers timestamps, sizes and other metadata of files in the app container, which is
 where the workspace is. A command can also list readable system paths such as `/usr/lib`,
@@ -217,7 +306,8 @@ tracking-domain and collected-data lists are empty.
 
 OpenSSL is on Apple's list of commonly used third-party SDKs. For an app that uses a listed
 SDK as a binary dependency, App Store Connect requires the SDK's privacy manifest and a
-signature on it. curl, libssh2, libarchive and ios_system are not on the list.
+signature on it. curl, libssh2, libarchive, OpenSSH, Lua, Vim and ios_system are not on
+the list.
 
 The xcframeworks this script produces are unsigned. To sign them with your own identity,
 which is what Apple expects when you build an SDK yourself:
@@ -238,6 +328,10 @@ framework.
    fingerprint against a second source.
 3. Refresh the patches if they no longer apply, run `scripts/build-native.sh --force`, then
    update the tables above.
+4. Update the version in `App/About/OpenSourceComponent.swift` and, if the license text
+   changed, its file in `App/Resources/Licenses/`. A Vim update rewrites
+   `license-vim-changes.txt`: commit it with the new pin. For Vim also update
+   `VIM_SOURCE_DATE_EPOCH` to the tag's commit time.
 
 ## Python
 
