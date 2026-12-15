@@ -289,6 +289,13 @@
 		<string>v:f:r:</string>
 		<string>no</string>
 	</array>
+	<key>scp</key>
+	<array>
+		<string>scp.framework/scp</string>
+		<string>scp_main</string>
+		<string>12346ABCTdfOpqRrstvD:F:J:M:P:S:c:i:l:o:X:</string>
+		<string>file</string>
+	</array>
 	<key>sed</key>
 	<array>
 		<string>text.framework/text</string>
@@ -302,6 +309,13 @@
 		<string>setenv_main</string>
 		<string></string>
 		<string>no</string>
+	</array>
+	<key>sftp</key>
+	<array>
+		<string>sftp.framework/sftp</string>
+		<string>sftp_main</string>
+		<string>1246AafhNpqrvCc:D:i:l:o:s:S:b:B:F:J:P:R:X:</string>
+		<string>file</string>
 	</array>
 	<key>sh</key>
 	<array>
@@ -322,6 +336,20 @@
 		<string>text.framework/text</string>
 		<string>sort_main</string>
 		<string>bcCdfghik:Mmno:RrsS:t:T:uVz</string>
+		<string>file</string>
+	</array>
+	<key>ssh</key>
+	<array>
+		<string>ssh.framework/ssh</string>
+		<string>ssh_main</string>
+		<string>1246ACGKMNTVXYZafgknqstvxyB:D:E:F:I:J:L:O:P:Q:R:S:W:b:c:e:i:l:m:o:p:w:</string>
+		<string>no</string>
+	</array>
+	<key>ssh-keygen</key>
+	<array>
+		<string>ssh_keygen.framework/ssh_keygen</string>
+		<string>sshkeygen_main</string>
+		<string>ABHKLQUXceghiklopquvyC:D:E:F:I:M:N:O:P:R:V:Y:Z:a:b:f:g:m:n:r:s:t:w:z:</string>
 		<string>file</string>
 	</array>
 	<key>stat</key>

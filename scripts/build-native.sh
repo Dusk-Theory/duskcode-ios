@@ -3,6 +3,11 @@
 #
 #   scripts/build-native.sh           build, or do nothing when the output is up to date
 #   scripts/build-native.sh --force   build again even when it is up to date
+#   scripts/build-native.sh --only openssh,curl
+#                                     rebuild only these components (prebuilt, openssl,
+#                                     libssh2, curl, tar, openssh) and replace their
+#                                     frameworks; needs a full build in the same work
+#                                     directory first, and the next plain run builds all
 #
 # Output: Packages/IOSSystem/Frameworks/*.xcframework (git-ignored), each with an iOS device
 # slice (arm64) and a simulator slice (arm64, x86_64), and a PrivacyInfo.xcprivacy in every
@@ -18,6 +23,9 @@
 #     curl_ios and tar frameworks that ios_system loads by name (commandDictionary.plist);
 #   - the ios_system, files, shell, text and awk frameworks are the verified prebuilt
 #     release of ios_system v3.0.6 with a privacy manifest added;
+#   - the OpenSSH clients (ssh, scp, sftp, ssh-keygen) become one framework each, entered
+#     through scripts/native/ios_program.c: every run starts from fresh data, and nothing
+#     can start a local program (scripts/native/ios_program.h);
 #   - the curl tool's object files are checked for mutable state that is not thread-local;
 #   - the curl tool reads no default .curlrc, only a file given with -K/--config;
 #   - every framework binary is scanned for required-reason APIs, and the build fails when
@@ -60,6 +68,12 @@ LIBARCHIVE_SHA256=a3dc0872b1b39da34dc18ef1b944f0f11ffd37425d70ae04be679279f1cf43
 LIBARCHIVE_KEY=libarchive-martin-matuska.asc
 LIBARCHIVE_FPR=659C84C0E23EA1FA97E0B58CC040B508D63D2B36
 
+OPENSSH_VERSION=10.6p2
+OPENSSH_URL=https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-$OPENSSH_VERSION.tar.gz
+OPENSSH_SHA256=9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b
+OPENSSH_KEY=openssh-damien-miller.asc
+OPENSSH_FPR=7168B983815A5EEF59A4ADFD2A3F414E736060BA
+
 # Prebuilt ios_system v3.0.6 frameworks, repackaged with a privacy manifest. The hashes are
 # the SwiftPM checksums of the release assets.
 IOS_SYSTEM_RELEASE=https://github.com/holzschu/ios_system/releases/download/v3.0.6
@@ -86,11 +100,12 @@ privacy_reasons() {
         libssh2) echo "" ;;
         curl_ios) echo "FileTimestamp:C617.1" ;;
         tar) echo "FileTimestamp:C617.1" ;;
+        ssh | scp | sftp | ssh_keygen) echo "FileTimestamp:C617.1" ;;
         *) die "no privacy reasons for $1" ;;
     esac
 }
 
-FRAMEWORKS="ios_system files shell text awk openssl libssh2 curl_ios tar"
+FRAMEWORKS="ios_system files shell text awk openssl libssh2 curl_ios tar ssh scp sftp ssh_keygen"
 PLATFORMS="iphoneos iphonesimulator"
 
 # --- Setup -----------------------------------------------------------------------------------
@@ -114,12 +129,37 @@ case $WORK/ in
     "$ROOT"/*) die "DUSK_NATIVE_WORK must be outside the repository" ;;
 esac
 
-FORCE=0
-for arg in "$@"; do
-    case $arg in
-        --force) FORCE=1 ;;
-        *) die "unknown argument: $arg (use --force)" ;;
+COMPONENTS="prebuilt openssl libssh2 curl tar openssh"
+
+# The frameworks a component builds.
+component_frameworks() {
+    case $1 in
+        prebuilt) echo "$PREBUILT" ;;
+        openssl) echo openssl ;;
+        libssh2) echo libssh2 ;;
+        curl) echo curl_ios ;;
+        tar) echo tar ;;
+        openssh) echo ssh scp sftp ssh_keygen ;;
+        *) die "unknown component: $1 (one of: $COMPONENTS)" ;;
     esac
+}
+
+FORCE=0
+ONLY=""
+while [ $# -gt 0 ]; do
+    case $1 in
+        --force) FORCE=1 ;;
+        --only)
+            [ $# -ge 2 ] || die "--only needs a list of components"
+            ONLY=$(echo "$2" | tr ',' ' ')
+            shift
+            ;;
+        *) die "unknown argument: $1 (use --force or --only LIST)" ;;
+    esac
+    shift
+done
+for component in $ONLY; do
+    component_frameworks "$component" >/dev/null
 done
 
 for tool in xcrun xcodebuild cmake perl gpg shasum curl make lipo plutil; do
@@ -153,14 +193,18 @@ up_to_date() {
 }
 
 STAMP=$(inputs_hash) || die "cannot read the toolchain versions"
-if [ "$FORCE" = 0 ] && up_to_date; then
+if [ "$FORCE" = 0 ] && [ -z "$ONLY" ] && up_to_date; then
     log "Frameworks are up to date ($OUT)"
     exit 0
 fi
 
 mkdir -p "$WORK/downloads"
 BUILD=$WORK/build
-rm -rf "$BUILD"
+if [ -z "$ONLY" ]; then
+    rm -rf "$BUILD"
+elif [ ! -f "$BUILD/.complete" ]; then
+    die "--only needs a full build in $WORK first"
+fi
 mkdir -p "$BUILD"
 
 # --- Verified downloads ----------------------------------------------------------------------
@@ -610,6 +654,100 @@ build_tar() {
     done
 }
 
+# The objects of each OpenSSH client, as listed in the Makefile (SSHOBJS, SCP_OBJS,
+# SFTP_OBJS, SSHKEYGEN_OBJS); libssh.a and libopenbsd-compat.a come with every client.
+openssh_objects() {
+    case $1 in
+        ssh) echo ssh.o readconf.o clientloop.o sshtty.o sshconnect.o sshconnect2.o mux.o ssh-pkcs11.o ssh-sk-client.o ;;
+        scp) echo scp.o progressmeter.o sftp-common.o sftp-client.o sftp-glob.o ssherr-nolibcrypto.o ;;
+        sftp) echo sftp.o sftp-usergroup.o progressmeter.o sftp-common.o sftp-client.o sftp-glob.o ssherr-nolibcrypto.o ;;
+        ssh_keygen) echo ssh-keygen.o sshsig.o ssh-pkcs11.o ssh-sk-client.o ;;
+    esac
+}
+
+# The exported entry point of each client, as commandDictionary.plist names it.
+openssh_entry() {
+    case $1 in
+        ssh) echo ssh_main ;;
+        scp) echo scp_main ;;
+        sftp) echo sftp_main ;;
+        ssh_keygen) echo sshkeygen_main ;;
+    esac
+}
+
+# ssh, scp, sftp and ssh-keygen, each a framework of its own: ios_program.c gives every run
+# fresh data and allows one run of a framework at a time, so scp and sftp can run ssh
+# beside them. Built without PAM, Kerberos, libedit, PKCS#11 and security keys; nothing
+# can start a local program (ios_program.h, patches/openssh-*-ios.patch).
+build_openssh() {
+    local archive sdk arch src stage sdkroot compiler host name objs obj
+    archive=$(fetch "$OPENSSH_URL" "$OPENSSH_SHA256")
+    verify_signature "$archive" "$OPENSSH_URL.asc" "$OPENSSH_KEY" "$OPENSSH_FPR"
+    for sdk in $PLATFORMS; do
+        sdkroot=$(sdk_path "$sdk")
+        for arch in $(archs_of "$sdk"); do
+            log "OpenSSH $OPENSSH_VERSION ($sdk $arch)"
+            src=$BUILD/openssh-$sdk-$arch
+            stage=$BUILD/stage/$sdk-$arch
+            unpack "$archive" "$src"
+            (cd "$src" && patch -p1 --quiet <"$NATIVE/patches/openssh-$OPENSSH_VERSION-ios.patch") ||
+                die "OpenSSH patch does not apply"
+            compiler="$(xcrun --sdk "$sdk" -f clang) -target $(triple "$sdk" "$arch") -isysroot $sdkroot"
+            host=$arch-apple-darwin
+            [ "$arch" = arm64 ] && host=aarch64-apple-darwin
+            # Cross-compiling: answers for the checks configure cannot run. iOS has neither
+            # closefrom() nor a public __progname (the private ___progname symbol was a
+            # reason for an App Store rejection, ios_system #203): closefrom() is a no-op
+            # of ios_program.h, and __progname becomes the program's own dusk_progname.
+            (cd "$src" && ac_cv_libc_defines___progname=no ac_cv_func_closefrom=yes \
+                ac_cv_func_malloc_0_nonnull=yes ac_cv_func_realloc_0_nonnull=yes \
+                ac_cv_func_calloc_0_nonnull=yes \
+                CC="$compiler" CFLAGS="-O2 -ffile-prefix-map=$WORK=." \
+                ./configure --host="$host" --build="$(./config.guess)" \
+                --with-ssl-dir="$stage" --with-zlib="$sdkroot/usr" --without-zlib-version-check \
+                --without-pam --without-selinux --without-kerberos5 --without-libedit \
+                --without-ldns --disable-pkcs11 --disable-security-key --without-security-key-builtin \
+                --disable-lastlog --disable-utmp --disable-utmpx --disable-wtmp --disable-wtmpx \
+                --without-sandbox --with-privsep-path=/var/empty --sysconfdir=/var/empty/ssh \
+                >"$src.configure.log" 2>&1) || die "configure failed, see $src.configure.log"
+            # smult_curve25519_ref.c names a function select(), which the force-included
+            # headers declare; it does no I/O and builds without them.
+            # shellcheck disable=SC2046 # object names, split on purpose
+            (cd "$src" && make CC="$compiler" smult_curve25519_ref.o >"$src.build.log" 2>&1 &&
+                make -j"$JOBS" SSH_PROGRAM=ssh \
+                    CC="$compiler -include $NATIVE/ios_program.h -DDUSK_IOS -D__progname=dusk_progname -Dmain=dusk_program_main" \
+                    libssh.a openbsd-compat/libopenbsd-compat.a \
+                    $(for name in ssh scp sftp ssh_keygen; do openssh_objects "$name"; done | tr ' ' '\n' | sort -u) \
+                    >>"$src.build.log" 2>&1) || die "build failed, see $src.build.log"
+            cc "$sdk" "$arch" -c -O2 -fvisibility=hidden "-ffile-prefix-map=$WORK=." \
+                -o "$src/spawn_ssh.o" "$NATIVE/openssh/spawn_ssh.c" || die "compile failed: spawn_ssh.c"
+            for name in ssh scp sftp ssh_keygen; do
+                cc "$sdk" "$arch" -c -O2 -fvisibility=hidden "-ffile-prefix-map=$WORK=." \
+                    -DDUSK_ENTRY="$(openssh_entry "$name")" \
+                    -o "$src/ios_program-$name.o" "$NATIVE/ios_program.c" || die "compile failed: ios_program.c"
+                objs=$src/$name.objs
+                : >"$objs"
+                for obj in $(openssh_objects "$name") "ios_program-$name.o"; do
+                    echo "$src/$obj" >>"$objs"
+                done
+                case $name in scp | sftp) echo "$src/spawn_ssh.o" >>"$objs" ;; esac
+            done
+        done
+        # ssh first: scp and sftp link against it to run it in-process.
+        for name in ssh scp sftp ssh_keygen; do
+            local extra=()
+            case $name in scp | sftp) extra=(-framework ssh) ;; esac
+            link_dylib "$sdk" "$name" "$BUILD/$name-$sdk.dylib" \
+                -compatibility_version 1.0.0 -current_version 10.6.2 -Wl,-dead_strip \
+                "@objs:$BUILD/openssh-$sdk-@ARCH@/$name.objs" \
+                "$BUILD/openssh-$sdk-@ARCH@/libssh.a" "$BUILD/openssh-$sdk-@ARCH@/openbsd-compat/libopenbsd-compat.a" \
+                ${extra[@]+"${extra[@]}"} -framework openssl -framework ios_system -lz -lresolv \
+                "-Wl,-exported_symbol,_$(openssh_entry "$name")"
+            make_framework "$sdk" "$name" "$OPENSSH_VERSION" "$BUILD/$name-$sdk.dylib"
+        done
+    done
+}
+
 # --- Checks ----------------------------------------------------------------------------------
 
 # Required-reason API categories a binary uses, from Apple's list ("Describing use of
@@ -687,45 +825,110 @@ expect() { # expect DESCRIPTION COMMAND...: fail with DESCRIPTION when COMMAND f
     "$@" >/dev/null 2>&1 || die "check failed: $what"
 }
 
-check_outputs() {
-    local sdk dir
+# check_component COMPONENT: the built frameworks are the expected versions and link as
+# commandDictionary.plist and the other frameworks expect.
+check_component() {
+    local sdk dir name
     for sdk in $PLATFORMS; do
         dir=$BUILD/frameworks/$sdk
-        expect "OpenSSL $OPENSSL_VERSION ($sdk)" grep -aq "OpenSSL $OPENSSL_VERSION " "$dir/openssl.framework/openssl"
-        expect "no OpenSSL 1.x left ($sdk)" sh -c "! grep -aq 'OpenSSL 1\.' '$dir/openssl.framework/openssl'"
-        expect "libssh2 version ($sdk)" grep -aq "SSH-2.0-libssh2_$LIBSSH2_VERSION" "$dir/libssh2.framework/libssh2"
-        expect "libssh2 links the new OpenSSL ($sdk)" sh -c "otool -L '$dir/libssh2.framework/libssh2' | grep -q '@rpath/openssl.framework/openssl'"
-        expect "libcurl $CURL_VERSION ($sdk)" grep -aq "$CURL_VERSION" "$dir/curl_ios.framework/curl_ios"
-        expect "curl_ios links openssl, libssh2, ios_system ($sdk)" sh -c "
-            otool -L '$dir/curl_ios.framework/curl_ios' > '$BUILD/otool.txt' &&
-            grep -q '@rpath/openssl.framework/openssl' '$BUILD/otool.txt' &&
-            grep -q '@rpath/libssh2.framework/libssh2' '$BUILD/otool.txt' &&
-            grep -q '@rpath/ios_system.framework/ios_system' '$BUILD/otool.txt'"
-        expect "curl_ios exports curl_main ($sdk)" sh -c "nm -gU '$dir/curl_ios.framework/curl_ios' | grep -q ' _curl_main\$'"
-        expect "libarchive $LIBARCHIVE_VERSION ($sdk)" grep -aq "libarchive $LIBARCHIVE_VERSION" "$dir/tar.framework/tar"
-        expect "tar exports tar_main ($sdk)" sh -c "nm -gU '$dir/tar.framework/tar' | grep -q ' _tar_main\$'"
+        case $1 in
+            openssl)
+                expect "OpenSSL $OPENSSL_VERSION ($sdk)" grep -aq "OpenSSL $OPENSSL_VERSION " "$dir/openssl.framework/openssl"
+                expect "no OpenSSL 1.x left ($sdk)" sh -c "! grep -aq 'OpenSSL 1\.' '$dir/openssl.framework/openssl'"
+                ;;
+            libssh2)
+                expect "libssh2 version ($sdk)" grep -aq "SSH-2.0-libssh2_$LIBSSH2_VERSION" "$dir/libssh2.framework/libssh2"
+                expect "libssh2 links the new OpenSSL ($sdk)" links "$dir/libssh2.framework/libssh2" openssl
+                ;;
+            curl)
+                expect "libcurl $CURL_VERSION ($sdk)" grep -aq "$CURL_VERSION" "$dir/curl_ios.framework/curl_ios"
+                expect "curl_ios links openssl, libssh2, ios_system ($sdk)" links "$dir/curl_ios.framework/curl_ios" openssl libssh2 ios_system
+                expect "curl_ios exports curl_main ($sdk)" exports "$dir/curl_ios.framework/curl_ios" curl_main
+                ;;
+            tar)
+                expect "libarchive $LIBARCHIVE_VERSION ($sdk)" grep -aq "libarchive $LIBARCHIVE_VERSION" "$dir/tar.framework/tar"
+                expect "tar exports tar_main ($sdk)" exports "$dir/tar.framework/tar" tar_main
+                ;;
+            openssh)
+                expect "OpenSSH $OPENSSH_VERSION ($sdk)" grep -aq "OpenSSH_$OPENSSH_VERSION" "$dir/ssh.framework/ssh"
+                for name in ssh scp sftp ssh_keygen; do
+                    expect "$name links openssl, ios_system ($sdk)" links "$dir/$name.framework/$name" openssl ios_system
+                    expect "$name exports $(openssh_entry "$name") only ($sdk)" exports "$dir/$name.framework/$name" "$(openssh_entry "$name")"
+                    check_program "$dir/$name.framework/$name"
+                done
+                expect "scp and sftp run ssh in-process ($sdk)" sh -c "
+                    otool -L '$dir/scp.framework/scp' | grep -q '@rpath/ssh.framework/ssh' &&
+                    otool -L '$dir/sftp.framework/sftp' | grep -q '@rpath/ssh.framework/ssh'"
+                ;;
+        esac
     done
-    expect "device slices are arm64" sh -c "lipo -archs '$BUILD/frameworks/iphoneos/curl_ios.framework/curl_ios' | grep -qx arm64"
-    expect "simulator slices are arm64 and x86_64" sh -c "lipo -archs '$BUILD/frameworks/iphonesimulator/curl_ios.framework/curl_ios' | grep -qx 'x86_64 arm64'"
+    for name in $(component_frameworks "$1"); do
+        expect "$name: device slice is arm64" sh -c "lipo -archs '$BUILD/frameworks/iphoneos/$name.framework/$name' | grep -qx arm64"
+        expect "$name: simulator slice is arm64 and x86_64" sh -c "lipo -archs '$BUILD/frameworks/iphonesimulator/$name.framework/$name' | grep -qx 'x86_64 arm64'"
+    done
+}
+
+links() { # links BINARY FRAMEWORK...: BINARY loads each @rpath/FRAMEWORK.framework
+    local bin=$1 list framework
+    shift
+    list=$(otool -L "$bin") || return 1
+    for framework in "$@"; do
+        grep -q "@rpath/$framework.framework/$framework " <<<"$list" || return 1
+    done
+}
+
+exports() { # exports BINARY SYMBOL: SYMBOL is the only symbol BINARY exports
+    [ "$(nm -gUj "$1" | grep '^_' | sort -u)" = "_$2" ]
+}
+
+# A program that ios_program.c runs again and again: its data is restored from a snapshot
+# taken before the first run, which is sound only when no static initializer ran before it.
+check_program() {
+    local bin=$1
+    expect "$(basename "$bin"): no static initializers" sh -c "
+        ! otool -l '$bin' | grep -Eq 'sectname (__mod_init_func|__init_offsets)'"
+    expect "$(basename "$bin"): ios_program.c bookkeeping is in its own section" sh -c "
+        otool -l '$bin' | grep -q 'sectname __dusk_keep'"
+}
+
+# App Store Connect rejected an ios_system build whose binary used the private ___progname
+# symbol (ios_system #203): no framework may import or export it.
+check_no_progname() {
+    local sdk name
+    for sdk in $PLATFORMS; do
+        for name in $1; do
+            expect "$name does not use ___progname ($sdk)" sh -c "
+                ! nm -m '$(framework_dir "$sdk" "$name")/$name' | grep -q '___progname'"
+        done
+    done
 }
 
 # --- Main ------------------------------------------------------------------------------------
 
 log "Work directory: $WORK"
-prepare_prebuilt
-build_openssl
-build_libssh2
-build_curl
-build_tar
+selected() { [ -z "$ONLY" ] || case " $ONLY " in *" $1 "*) true ;; *) false ;; esac; }
+selected prebuilt && prepare_prebuilt
+selected openssl && build_openssl
+selected libssh2 && build_libssh2
+selected curl && build_curl
+selected tar && build_tar
+selected openssh && build_openssh
 
-for name in $FRAMEWORKS; do
+BUILT=""
+for component in $COMPONENTS; do
+    selected "$component" || continue
+    check_component "$component"
+    BUILT+=" $(component_frameworks "$component")"
+done
+for name in $BUILT; do
     check_privacy "$name"
 done
-check_outputs
+check_no_progname "$BUILT"
 
 STAGING=$BUILD/xcframeworks
+rm -rf "$STAGING"
 mkdir -p "$STAGING"
-for name in $FRAMEWORKS; do
+for name in $BUILT; do
     xcodebuild -create-xcframework \
         -framework "$(framework_dir iphoneos "$name")" \
         -framework "$(framework_dir iphonesimulator "$name")" \
@@ -736,8 +939,19 @@ for name in $FRAMEWORKS; do
     fi
 done
 
-rm -rf "$OUT"
-mkdir -p "$(dirname "$OUT")"
-mv "$STAGING" "$OUT"
-echo "$STAMP" >"$OUT/.stamp"
+if [ -z "$ONLY" ]; then
+    rm -rf "$OUT"
+    mkdir -p "$(dirname "$OUT")"
+    mv "$STAGING" "$OUT"
+    echo "$STAMP" >"$OUT/.stamp"
+    touch "$BUILD/.complete"
+else
+    # A partial build: the next plain run builds everything again.
+    rm -f "$OUT/.stamp"
+    mkdir -p "$OUT"
+    for name in $BUILT; do
+        rm -rf "${OUT:?}/$name.xcframework"
+        mv "$STAGING/$name.xcframework" "$OUT/"
+    done
+fi
 log "Frameworks are in $OUT"

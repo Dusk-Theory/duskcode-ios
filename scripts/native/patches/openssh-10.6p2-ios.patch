@@ -1,0 +1,202 @@
+Duskcode: the OpenSSH clients as threads of the app (ios_program.c, ios_program.h).
+
+- log.c: the run's stderr is fileno(thread_stderr), not a constant; -1 stands for it.
+- misc.c: sanitise_stdfd() leaves descriptors 0-2 alone (they belong to the app) and
+  stdfd_devnull() points the run's streams at /dev/null instead of replacing a descriptor
+  that other commands share.
+- scp.c, sftp.c: the ssh that carries the protocol runs in-process (dusk_spawn_ssh() in
+  openssh/spawn_ssh.c) instead of fork() and execvp(). Every other fork() fails closed
+  (ios_program.h): local copies through cp, `sftp !command`, ProxyCommand, LocalCommand,
+  `Match exec`, KnownHostsCommand, ssh-askpass.
+
+--- a/log.c
++++ b/log.c
+@@ -56,7 +56,13 @@
+ 
+ static LogLevel log_level = SYSLOG_LEVEL_INFO;
+ static int log_on_stderr = 1;
+-static int log_stderr_fd = STDERR_FILENO;
++#ifdef DUSK_IOS
++/* The run's stderr, fileno(thread_stderr), is not a constant: -1 stands for it. */
++#define LOG_STDERR -1
++#else
++#define LOG_STDERR STDERR_FILENO
++#endif
++static int log_stderr_fd = LOG_STDERR;
+ static int log_facility = LOG_AUTH;
+ static const char *argv0;
+ static log_handler_fn *log_handler;
+@@ -299,7 +305,7 @@
+ int
+ log_is_on_stderr(void)
+ {
+-	return log_on_stderr && log_stderr_fd == STDERR_FILENO;
++	return log_on_stderr && log_stderr_fd == LOG_STDERR;
+ }
+ 
+ /* redirect what would usually get written to stderr to specified file */
+@@ -309,9 +315,9 @@
+ 	int fd;
+ 
+ 	if (logfile == NULL) {
+-		if (log_stderr_fd != STDERR_FILENO) {
++		if (log_stderr_fd != LOG_STDERR) {
+ 			close(log_stderr_fd);
+-			log_stderr_fd = STDERR_FILENO;
++			log_stderr_fd = LOG_STDERR;
+ 		}
+ 		return;
+ 	}
+@@ -409,7 +415,8 @@
+ 		    (log_on_stderr > 1) ? progname : "",
+ 		    (log_on_stderr > 1) ? ": " : "",
+ 		    (int)sizeof msgbuf - 3, fmtbuf);
+-		(void)write(log_stderr_fd, msgbuf, strlen(msgbuf));
++		(void)write(log_stderr_fd == LOG_STDERR ? STDERR_FILENO :
++		    log_stderr_fd, msgbuf, strlen(msgbuf));
+ 	} else {
+ #if defined(HAVE_OPENLOG_R) && defined(SYSLOG_DATA_INIT)
+ 		openlog_r(progname, LOG_PID, log_facility, &sdata);
+--- a/misc.c
++++ b/misc.c
+@@ -1607,6 +1607,10 @@
+ void
+ sanitise_stdfd(void)
+ {
++#ifdef DUSK_IOS
++	/* The descriptors 0-2 belong to the app; the run has its own streams. */
++	return;
++#else
+ 	int nullfd, dupfd;
+ 
+ 	if ((nullfd = dupfd = open(_PATH_DEVNULL, O_RDWR)) == -1) {
+@@ -1625,6 +1629,7 @@
+ 	}
+ 	if (nullfd > STDERR_FILENO)
+ 		close(nullfd);
++#endif
+ }
+ 
+ char *
+@@ -2814,6 +2819,9 @@
+ int
+ stdfd_devnull(int do_stdin, int do_stdout, int do_stderr)
+ {
++#ifdef DUSK_IOS
++	return dusk_stdfd_devnull(do_stdin, do_stdout, do_stderr);
++#else
+ 	int devnull, ret = 0;
+ 
+ 	if ((devnull = open(_PATH_DEVNULL, O_RDWR)) == -1) {
+@@ -2830,6 +2838,7 @@
+ 	if (devnull > STDERR_FILENO)
+ 		close(devnull);
+ 	return ret;
++#endif
+ }
+ 
+ /*
+--- a/scp.c
++++ b/scp.c
+@@ -169,6 +169,11 @@
+ int sftp_glob(struct sftp_conn *, const char *, int,
+     int (*)(const char *, int), glob_t *); /* proto for sftp-glob.c */
+ 
++#ifdef DUSK_IOS
++/* Runs ssh in-process with the given stdin and stdout (spawn_ssh.c). */
++pid_t dusk_spawn_ssh(const char *, char *const [], int, int);
++#endif
++
+ static void
+ killchild(int signo)
+ {
+@@ -288,6 +293,28 @@
+ 	ssh_signal(SIGTTIN, suspchild);
+ 	ssh_signal(SIGTTOU, suspchild);
+ 
++#ifdef DUSK_IOS
++	replacearg(&args, 0, "%s", program);
++	if (port != -1) {
++		addargs(&args, "-p");
++		addargs(&args, "%d", port);
++	}
++	if (remuser != NULL) {
++		addargs(&args, "-l");
++		addargs(&args, "%s", remuser);
++	}
++	if (subsystem)
++		addargs(&args, "-s");
++	addargs(&args, "--");
++	addargs(&args, "%s", host);
++	addargs(&args, "%s", cmd);
++	*pid = dusk_spawn_ssh(program, args.list, sv[0], dup(sv[0]));
++	if (*pid == -1)
++		fatal("%s: %s", program, strerror(errno));
++	*fdin = sv[1];
++	*fdout = sv[1];
++	return 0;
++#endif
+ 	/* Fork a child to execute the command on the remote host using ssh. */
+ 	*pid = fork();
+ 	switch (*pid) {
+@@ -372,6 +399,24 @@
+ 	if (port == -1)
+ 		port = sshport;
+ 
++#ifdef DUSK_IOS
++	replacearg(&args, 0, "%s", ssh_program);
++	if (port != -1) {
++		addargs(&args, "-p");
++		addargs(&args, "%d", port);
++	}
++	if (remuser != NULL) {
++		addargs(&args, "-l");
++		addargs(&args, "%s", remuser);
++	}
++	addargs(&args, "-oBatchMode=yes");
++	addargs(&args, "--");
++	addargs(&args, "%s", host);
++	addargs(&args, "%s", cmd);
++	pid = dusk_spawn_ssh(ssh_program, args.list, dup(fdin), dup(fdout));
++	if (pid == -1)
++		fatal("%s: %s", ssh_program, strerror(errno));
++#else
+ 	/* Fork a child to execute the command on the remote host using ssh. */
+ 	pid = fork();
+ 	if (pid == 0) {
+@@ -400,6 +445,7 @@
+ 	} else if (pid == -1) {
+ 		fatal("fork: %s", strerror(errno));
+ 	}
++#endif
+ 	while (waitpid(pid, &status, 0) == -1)
+ 		if (errno != EINTR)
+ 			fatal("do_cmd2: waitpid: %s", strerror(errno));
+--- a/sftp.c	2026-12-15 20:48:16
++++ b/sftp.c	2026-12-15 20:48:16
+@@ -2427,6 +2427,11 @@
+ 	/* err == 1 signifies normal "quit" exit */
+ 	return (err >= 0 ? 0 : -1);
+ }
++
++#ifdef DUSK_IOS
++/* Runs ssh in-process with the given stdin and stdout (spawn_ssh.c). */
++pid_t dusk_spawn_ssh(const char *, char *const [], int, int);
++#endif
+ 
+ static void
+ connect_to_server(char *path, char **args, int *in, int *out)
+@@ -2452,6 +2457,13 @@
+ 	FD_CLOSEONEXEC(*in);
+ 	FD_CLOSEONEXEC(*out);
+ 
++#ifdef DUSK_IOS
++	if (c_in == c_out)
++		c_out = dup(c_in);
++	if ((sshpid = dusk_spawn_ssh(path, args, c_in, c_out)) == -1)
++		fatal("%s: %s", path, strerror(errno));
++	return;
++#endif
+ 	if ((sshpid = fork()) == -1)
+ 		fatal("fork: %s", strerror(errno));
+ 	else if (sshpid == 0) {
