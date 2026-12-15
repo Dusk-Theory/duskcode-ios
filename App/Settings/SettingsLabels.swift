@@ -31,6 +31,7 @@ extension SettingsPage {
         case .usage: uiString("page_usage", table: .settings)
         case .setup: uiString("page_setup", table: .setup)
         case .logs: uiString("page_logs", table: .logs)
+        case .licenses: uiString("page_licenses", table: .settings)
         }
     }
 
@@ -53,6 +54,7 @@ extension SettingsPage {
         case .usage: "gear_six"
         case .setup: "play"
         case .logs: "list"
+        case .licenses: "note_pencil"
         }
     }
 }
@@ -90,6 +92,7 @@ extension SettingRow {
         case .setupAgain: uiString("setup_again", table: .setup)
         case .integrity: uiString("integrity", table: .setup)
         case .logging: uiString("logs_row", table: .logs)
+        case .licenses: uiString("page_licenses", table: .settings)
         }
     }
 }

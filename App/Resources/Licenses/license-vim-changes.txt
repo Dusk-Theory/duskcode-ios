@@ -1,0 +1,1215 @@
+Vim 9.2.1523 as built for Duskcode: every change to the Vim sources and the code
+built into the vim framework with them. The changes are under the Vim license;
+the new files are under the MIT license of Duskcode. Upstream sources:
+https://github.com/vim/vim/archive/refs/tags/v9.2.1523.tar.gz
+
+===== scripts/build-native.sh: build_vim =====
+
+build_vim() {
+    local archive sdk arch src sdkroot compiler host wrap
+    archive=$(fetch "$VIM_URL" "$VIM_SHA256")
+    for sdk in $PLATFORMS; do
+        sdkroot=$(sdk_path "$sdk")
+        for arch in $(archs_of "$sdk"); do
+            log "vim $VIM_VERSION ($sdk $arch)"
+            src=$BUILD/vim-$sdk-$arch
+            unpack "$archive" "$src"
+            (cd "$src" && patch -p1 --quiet <"$NATIVE/patches/vim-$VIM_VERSION-ios.patch") ||
+                die "vim patch does not apply"
+            compiler="$(xcrun --sdk "$sdk" -f clang) -target $(triple "$sdk" "$arch") -isysroot $sdkroot"
+            host=$arch-apple-darwin
+            [ "$arch" = arm64 ] && host=aarch64-apple-darwin
+            # :version shows the compiler command; behind a wrapper named clang-ios it shows
+            # no paths of this machine.
+            wrap=$src/bin
+            mkdir -p "$wrap"
+            printf '#!/bin/sh\nexec %s -ffile-prefix-map=%s=. -I%s -include %s -DDUSK_IOS -Dmain=dusk_program_main "$@"\n' \
+                "$compiler" "$WORK" "$NATIVE/vim/include" "$NATIVE/vim/vim_ios.h" >"$wrap/clang-ios"
+            chmod +x "$wrap/clang-ios"
+            # Cross-compiling: answers for the checks configure cannot run. No dlopen():
+            # nothing loads code at run time. pkg-config is off so that no library of this
+            # Mac is found.
+            (cd "$src/src" && vim_cv_toupper_broken=no vim_cv_terminfo=yes vim_cv_tgetent=zero \
+                vim_cv_memmove_handles_overlap=yes vim_cv_tty_group=world vim_cv_tty_mode=0620 \
+                vim_cv_stat_ignores_slash=yes vim_cv_getcwd_broken=no vim_cv_uname_output=Darwin \
+                vim_cv_uname_r_output=25.0.0 vim_cv_uname_m_output="$arch" ac_cv_small_wchar_t=no \
+                ac_cv_func_dlopen=no ac_cv_lib_dl_dlopen=no ac_cv_header_dlfcn_h=no \
+                PKG_CONFIG=/usr/bin/false SOURCE_DATE_EPOCH=$VIM_SOURCE_DATE_EPOCH \
+                CC="$compiler" CFLAGS="-O2" \
+                ./configure --host="$host" --build="$(uname -m)-apple-darwin" \
+                --with-features=huge --with-tlib=ncurses --enable-multibyte \
+                --with-modified-by="Duskcode (iOS port)" --with-compiledby=Duskcode \
+                --disable-gui --without-x --without-wayland --disable-darwin --disable-smack \
+                --disable-selinux --disable-xattr --disable-xsmp --disable-xsmp-interact \
+                --disable-netbeans --disable-channel --disable-terminal --disable-canberra \
+                --disable-libsodium --disable-gpm --disable-sysmouse --disable-nls \
+                --disable-pixman --disable-hardcopy-pango --disable-autoservername --disable-cscope \
+                --disable-luainterp --disable-perlinterp --disable-pythoninterp \
+                --disable-python3interp --disable-tclinterp --disable-rubyinterp \
+                --disable-mzschemeinterp --without-local-dir \
+                >"$src.configure.log" 2>&1) || die "configure failed, see $src.configure.log"
+            (cd "$src/src" && PATH="$wrap:$PATH" make -j"$JOBS" -f Makefile -f "$NATIVE/vim/objects.mk" \
+                CC=clang-ios dusk-objects >"$src.build.log" 2>&1) || die "build failed, see $src.build.log"
+            (cd "$src/src" && PATH="$wrap:$PATH" clang-ios -c -O2 -o xxd.o xxd/xxd.c) ||
+                die "compile failed: xxd.c"
+            # xxd's state is thread-local (the patch): its runs need no snapshot.
+            cc "$sdk" "$arch" -c -O2 -fvisibility=hidden "-ffile-prefix-map=$WORK=." \
+                -DDUSK_ENTRY=vim_main -o "$src/ios_program-vim.o" "$NATIVE/ios_program.c" ||
+                die "compile failed: ios_program.c"
+            cc "$sdk" "$arch" -c -O2 -fvisibility=hidden "-ffile-prefix-map=$WORK=." \
+                -DDUSK_ENTRY=xxd_main -DDUSK_THREAD_DATA -o "$src/ios_program-xxd.o" "$NATIVE/ios_program.c" ||
+                die "compile failed: ios_program.c"
+        done
+        link_dylib "$sdk" vim "$BUILD/vim-$sdk.dylib" \
+            -compatibility_version 9.2.0 -current_version 9.2.0 -Wl,-dead_strip \
+            "@objs:$BUILD/vim-$sdk-@ARCH@/src/objects.list" "$BUILD/vim-$sdk-@ARCH@/ios_program-vim.o" \
+            -framework ios_system -lncurses -liconv -lm -Wl,-exported_symbol,_vim_main
+        make_framework "$sdk" vim "$VIM_VERSION" "$BUILD/vim-$sdk.dylib"
+        link_dylib "$sdk" xxd "$BUILD/xxd-$sdk.dylib" \
+            -compatibility_version 9.2.0 -current_version 9.2.0 -Wl,-dead_strip \
+            "$BUILD/vim-$sdk-@ARCH@/src/xxd.o" "$BUILD/vim-$sdk-@ARCH@/ios_program-xxd.o" \
+            -framework ios_system -Wl,-exported_symbol,_xxd_main
+        make_framework "$sdk" xxd "$VIM_VERSION" "$BUILD/xxd-$sdk.dylib"
+    done
+    vim_runtime "$BUILD/vim-iphoneos-arm64/runtime" "$BUILD/share/vim"
+    build_terminfo "$BUILD/share/terminfo"
+    write_vim_changes
+}
+
+===== scripts/native/patches/vim-9.2.1523-ios.patch =====
+
+Duskcode: vim as a thread of the app (ios_program.c, vim/vim_ios.h). Vim license,
+section II.2.c: this patch, vim/vim_ios.h and vim/include/curses.h are all the changes,
+and the app ships them with vim (App/Resources/Licenses).
+
+- main.c, ui.c, fileio.c: vim reads its keys from the command's stdin, or its stderr after
+  `vim -`, instead of descriptor 0, and never closes or replaces 0: descriptors 0-2 are the
+  app's.
+- os_unix.c: the scheduling policy of the process is the system's, not vim's.
+- version.c: :version and the intro screen say that this vim is modified (section II.3).
+- xxd/xxd.c (MIT or GPL-2.0, at the user's choice; used under MIT): the state of a run is
+  thread-local, so that several xxd commands run at once (`xxd f | xxd -r`).
+
+--- a/src/fileio.c
++++ b/src/fileio.c
+@@ -2479,7 +2479,11 @@
+ #endif
+     vim_free(buffer);
+ 
+-#ifdef HAVE_DUP
++#ifdef DUSK_IOS
++    // Descriptor 0 is the app's: read keys from the command's stderr.
++    if (read_stdin)
++	read_cmd_fd = STDERR_FILENO;
++#elif defined(HAVE_DUP)
+     if (read_stdin)
+     {
+ 	// Use stderr for stdin, makes shell commands work.
+--- a/src/main.c
++++ b/src/main.c
+@@ -106,6 +106,9 @@
+      * NameBuff.  Thus emsg2() cannot be called!
+      */
+     mch_early_init();
++#  ifdef DUSK_IOS
++    read_cmd_fd = STDIN_FILENO;	// the command's stdin, not the app's
++#  endif
+ 
+ #  ifdef MSWIN
+     /*
+@@ -2251,7 +2254,11 @@
+ 		    if (parmp->edit_type != EDIT_NONE)
+ 			mainerr(ME_TOO_MANY_ARGS, (char_u *)argv[0]);
+ 		    parmp->edit_type = EDIT_STDIN;
++#  ifdef DUSK_IOS
++		    read_cmd_fd = STDERR_FILENO;
++#  else
+ 		    read_cmd_fd = 2;	// read from stderr instead of stdin
++#  endif
+ 		}
+ 		argv_idx = -1;		// skip to next argument
+ 		break;
+--- a/src/os_unix.c
++++ b/src/os_unix.c
+@@ -3559,7 +3559,7 @@
+      * Inform the macOS scheduler that Vim renders UI, and so shouldn’t have its
+      * threads’ quality of service classes clamped.
+      */
+-#ifdef MACOS_X
++#if defined(MACOS_X) && !defined(DUSK_IOS)  // the app's policy is the system's
+ # ifdef MAC_OS_X_VERSION_10_7
+     integer_t policy = TASK_DEFAULT_APPLICATION;
+     task_policy_set(mach_task_self(), TASK_CATEGORY_POLICY, &policy, 1);
+--- a/src/ui.c
++++ b/src/ui.c
+@@ -1038,7 +1038,12 @@
+ 	 * If reading stdin results in an error, continue reading stderr.
+ 	 * This helps when using "foo | xargs vim".
+ 	 */
++#  ifdef DUSK_IOS
++	if (!did_read_something && !isatty(read_cmd_fd)
++					       && read_cmd_fd == STDIN_FILENO)
++#  else
+ 	if (!did_read_something && !isatty(read_cmd_fd) && read_cmd_fd == 0)
++#  endif
+ 	{
+ 	    int m = cur_tmode;
+ 
+@@ -1046,7 +1051,10 @@
+ 	    // back to cooked mode, use another descriptor and set the mode to
+ 	    // what it was.
+ 	    settmode(TMODE_COOK);
+-#  ifdef HAVE_DUP
++#  ifdef DUSK_IOS
++	    // Descriptor 0 is the app's: read from the command's stderr.
++	    read_cmd_fd = STDERR_FILENO;
++#  elif defined(HAVE_DUP)
+ 	    // Use stderr for stdin, also works for shell commands.
+ 	    close(0);
+ 	    vim_ignored = dup(2);
+--- a/src/version.c
++++ b/src/version.c
+@@ -3799,6 +3799,9 @@
+ static char *(extra_patches[]) =
+ {   /* Add your patch description below this line */
+ /**/
++#ifdef DUSK_IOS
++    "Duskcode iOS port (open-source licenses in the app)",
++#endif
+     NULL
+ };
+ 
+@@ -4030,7 +4033,9 @@
+ #  endif
+ # endif
+ #endif
+-#if defined(MACOS_X)
++#if defined(DUSK_IOS)
++    msg_puts(_("\niOS version, an ios_system command in Duskcode"));
++#elif defined(MACOS_X)
+ # if defined(MACOS_X_DARWIN)
+     msg_puts(_("\nmacOS version"));
+ # else
+--- a/src/xxd/xxd.c
++++ b/src/xxd/xxd.c
+@@ -242,8 +242,16 @@
+     + COLS         /* ASCII dump */ \
+     + 2)           /* "\n\0" */
+ 
+-char hexxa[] = "0123456789abcdef0123456789ABCDEF", *hexx = hexxa;
++#ifdef DUSK_IOS
++/* Several runs at a time on threads of one process (`xxd f | xxd -r`): each has its own. */
++# define XXD_STATE __thread
++#else
++# define XXD_STATE
++#endif
+ 
++char hexxa[] = "0123456789abcdef0123456789ABCDEF";
++XXD_STATE char *hexx = hexxa;
++
+ /* the different hextypes known by this program: */
+ #define HEX_NORMAL         0x00 /* no flags set */
+ #define HEX_POSTSCRIPT     0x01
+@@ -273,7 +281,7 @@
+ #define COLOR_BLUE '4'
+ #define COLOR_WHITE '7'
+ 
+-static char *pname;
++static XXD_STATE char *pname;
+ 
+   static void
+ exit_with_usage(void)
+@@ -547,7 +555,7 @@
+   static void
+ print_colored_line(FILE *fp, char *l, char *colors)
+ {
+-  static char l_colored[LLEN+1];
++  static XXD_STATE char l_colored[LLEN+1];
+ 
+   if (colors)
+     {
+@@ -601,9 +609,9 @@
+   static void
+ xxdline(FILE *fp, char *l, char *colors, int nz)
+ {
+-  static char z[LLEN_NO_COLOR+1];
+-  static char z_colors[LLEN_NO_COLOR+1];
+-  static signed char zero_seen = 0;
++  static XXD_STATE char z[LLEN_NO_COLOR+1];
++  static XXD_STATE char z_colors[LLEN_NO_COLOR+1];
++  static XXD_STATE signed char zero_seen = 0;
+ 
+   if (!nz && zero_seen == 1)
+     {
+@@ -754,8 +762,8 @@
+   int grplen;		/* total chars per octet group excluding colors */
+   long length = -1, n = 0, seekoff = 0;
+   unsigned long displayoff = 0;
+-  static char l[LLEN_NO_COLOR+1];  /* static because it may be too big for stack */
+-  static char colors[LLEN_NO_COLOR+1]; /* color array */
++  static XXD_STATE char l[LLEN_NO_COLOR+1];  /* static because it may be too big for stack */
++  static XXD_STATE char colors[LLEN_NO_COLOR+1]; /* color array */
+   char *pp;
+   char *varname = NULL;
+   int addrlen = 9;
+
+===== scripts/native/vim/vim_ios.h =====
+
+/*
+ * Force-included (`-include`) into every source file of vim and xxd, after nothing else:
+ * it includes ios_program.h, which makes them ios_system commands entered through
+ * ios_program.c (fresh data per run, one run at a time, no child processes or signals).
+ *
+ * vim talks to its terminal through the descriptors 0, 1 and 2, which in the app belong
+ * to the app. ios_command.h already sends write() on them to the command's own streams;
+ * here the other calls that take a descriptor do the same, and the patch
+ * (patches/vim-*-ios.patch) makes read_cmd_fd, the descriptor vim reads its keys from,
+ * the command's stdin instead of 0 and never closes or replaces 0.
+ *
+ * The system headers come first: their declarations must be seen before the macros rename
+ * the functions they declare.
+ */
+#ifndef DUSK_VIM_IOS_H
+#define DUSK_VIM_IOS_H
+
+#include <fcntl.h>
+#include <sys/ioctl.h>
+#include <sys/stat.h>
+#include <termios.h>
+
+#include "../ios_program.h"
+
+/* The command's own descriptor for 0, 1 or 2; any other descriptor as it is. */
+static inline int dusk_fd(int fd) {
+    switch (fd) {
+    case 0: return fileno(thread_stdin);
+    case 1: return fileno(thread_stdout);
+    case 2: return fileno(thread_stderr);
+    default: return fd;
+    }
+}
+
+#define read(fd, buffer, size) read(dusk_fd(fd), buffer, size)
+#define isatty(fd) isatty(dusk_fd(fd))
+#define ttyname(fd) ttyname(dusk_fd(fd))
+#define ioctl(fd, ...) ioctl(dusk_fd(fd), __VA_ARGS__)
+#define tcgetattr(fd, t) tcgetattr(dusk_fd(fd), t)
+#define tcsetattr(fd, action, t) tcsetattr(dusk_fd(fd), action, t)
+#define fstat(fd, s) fstat(dusk_fd(fd), s)
+
+#endif /* DUSK_VIM_IOS_H */
+
+===== scripts/native/vim/include/curses.h =====
+
+/*
+ * The iOS SDK has libncurses but not its headers. vim (os_mac.h) includes <curses.h> for
+ * the termcap functions, the only part of curses it uses; these are their declarations
+ * as in ncurses' termcap.h. The variables ospeed, PC, UP and BC are declared by vim
+ * itself (OSPEED_EXTERN, UP_BC_PC_EXTERN).
+ */
+#ifndef DUSK_CURSES_H
+#define DUSK_CURSES_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+extern int tgetent(char *buffer, const char *name);
+extern int tgetflag(const char *id);
+extern int tgetnum(const char *id);
+extern char *tgetstr(const char *id, char **area);
+extern char *tgoto(const char *capability, int column, int row);
+extern int tputs(const char *string, int lines, int (*put)(int));
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* DUSK_CURSES_H */
+
+===== scripts/native/vim/objects.mk =====
+
+# Added to vim's src/Makefile by build-native.sh (make -f Makefile -f objects.mk):
+# compiles vim's object files and lists them, one absolute path per line, in objects.list
+# for the framework's link, instead of linking a vim executable.
+dusk-objects: $(OBJ) objects/version.o
+	@printf '$(CURDIR)/%s\n' $(OBJ) >objects.list
+
+===== scripts/native/ios_program.h =====
+
+/*
+ * Force-included (`-include`) into every source file of a program that build-native.sh
+ * turns into an ios_system command with ios_program.c: the OpenSSH clients and vim.
+ *
+ * These programs are written for a process of their own. In the app they run as a thread
+ * of the app's process, so on top of ios_command.h:
+ *
+ *   - exit(), _exit() and abort() end the run (ios_program.c), never the thread or the app;
+ *   - there are no child processes: fork(), vfork(), daemon(), the exec family,
+ *     posix_spawn(), system() and popen() fail with ENOSYS, so whatever would run a local
+ *     program (ProxyCommand, LocalCommand, `Match exec`, ssh-askpass, vim's `:!`) fails
+ *     closed;
+ *   - no process-wide signal handlers and no signals: signal() and sigaction() install
+ *     nothing, and kill(), killpg() and raise() reach only the program's own in-process
+ *     children (dusk_spawn), never the app;
+ *   - interval timers are not available (a SIGALRM without a handler ends the app);
+ *   - closefrom() does nothing: the descriptors above stderr belong to the app;
+ *   - fclose() on the command's stdin, stdout or stderr only flushes it: ios_system closes
+ *     them after the command (xxd closes its output, for one);
+ *   - getpwuid() reports HOME as the home directory of the current user, so `~` and the
+ *     default paths (~/.ssh, ~/.vimrc) are under the workspace.
+ *
+ * The system headers come first: their declarations must be seen before the macros rename
+ * the functions they declare.
+ */
+#ifndef DUSK_IOS_PROGRAM_H
+#define DUSK_IOS_PROGRAM_H
+
+#include <pwd.h>
+#include <signal.h>
+#include <sys/wait.h>
+
+#include "ios_command.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+struct itimerval; /* <sys/time.h> would declare select(), a name some sources reuse */
+
+/* Ending the program: unwinds to the entry point of the run (ios_program.c). */
+extern void dusk_exit(int status) __dead2;
+extern void dusk_abort(void) __dead2;
+
+/* Child processes: never. */
+extern pid_t dusk_fork(void);
+extern int dusk_daemon(int nochdir, int noclose);
+extern int dusk_exec(void);
+extern int dusk_posix_spawn(void);
+extern int dusk_system(const char *command);
+extern FILE *dusk_popen(const char *command, const char *mode);
+
+/* In-process children (dusk_spawn) and signals. */
+extern pid_t dusk_spawn(int (*entry)(int, char **), char *const argv[], int in_fd, int out_fd);
+extern pid_t dusk_waitpid(pid_t pid, int *status, int options);
+extern int dusk_kill(pid_t pid, int sig);
+extern int dusk_raise(int sig);
+extern sig_t dusk_signal(int sig, sig_t handler);
+extern int dusk_sigaction(int sig, const struct sigaction *act, struct sigaction *old);
+extern int dusk_setitimer(int which, const struct itimerval *value, struct itimerval *old);
+extern unsigned int dusk_alarm(unsigned int seconds);
+
+/* Standard streams of the run, descriptors and the user database. */
+extern int dusk_stdfd_devnull(int do_stdin, int do_stdout, int do_stderr);
+extern void dusk_closefrom(int lowfd);
+extern int dusk_fclose(FILE *stream);
+extern struct passwd *dusk_getpwuid(uid_t uid);
+
+#ifdef __cplusplus
+}
+#endif
+
+#undef exit
+#undef _exit
+#undef abort
+#define exit dusk_exit
+#define _exit dusk_exit
+#define _Exit dusk_exit
+#define abort() dusk_abort()
+
+#undef execv
+#undef execvp
+#undef execve
+#undef system
+#undef popen
+#undef pclose
+#define fork dusk_fork
+#define vfork dusk_fork
+#define daemon dusk_daemon
+#define execl(...) dusk_exec()
+#define execlp(...) dusk_exec()
+#define execle(...) dusk_exec()
+#define execv(...) dusk_exec()
+#define execvp(...) dusk_exec()
+#define execve(...) dusk_exec()
+#define execvP(...) dusk_exec()
+#define posix_spawn(...) dusk_posix_spawn()
+#define posix_spawnp(...) dusk_posix_spawn()
+#define system dusk_system
+#define popen dusk_popen
+#define pclose fclose
+
+#undef kill
+#undef killpg
+#undef signal
+#define waitpid dusk_waitpid
+#define kill dusk_kill
+#define killpg dusk_kill
+#define raise dusk_raise
+#define signal dusk_signal
+#define sigaction(sig, act, old) dusk_sigaction(sig, act, old)
+#define setitimer dusk_setitimer
+#define alarm dusk_alarm
+
+#define closefrom(fd) dusk_closefrom(fd)
+#define fclose(stream) dusk_fclose(stream)
+#define getpwuid dusk_getpwuid
+
+#endif /* DUSK_IOS_PROGRAM_H */
+
+===== scripts/native/ios_program.c =====
+
+/*
+ * The entry point of a program that ios_system runs as a command more than once in the
+ * same process (the OpenSSH clients, vim), and the replacements that ios_program.h maps
+ * their process calls to. build-native.sh compiles this file into the program's framework
+ * with DUSK_ENTRY set to the exported entry point (ssh_main, vim_main, ...); the program's
+ * own main() is renamed to dusk_program_main().
+ *
+ * Fresh state for every run. These programs keep their state in global and static
+ * variables and expect them to start from their initial values, as in a new process.
+ * ios_system loads a framework once and calls its entry point again for every command, so
+ * before each run the entry point copies the framework's writable data (__data, __bss and
+ * __common of its __DATA segments) back from a snapshot taken before the first run. The
+ * snapshot holds what dyld left after loading: the initial values with pointers already
+ * rebased. build-native.sh checks that the framework has no static initializers, which
+ * could otherwise leave pointers to memory that a later run frees. The bookkeeping of this
+ * file lives in its own section (__DATA,__dusk_keep) and in thread-local storage, which the
+ * restore does not touch. Memory a run allocated and did not free is not reclaimed.
+ *
+ * One run at a time. Two runs of the same framework would share its data, so a second
+ * command started while one is running fails at once with a message (waiting could
+ * deadlock a pipeline). The lock is released when the run returns, calls exit(), or is
+ * cancelled by ios_kill() (pthread_cancel). A program whose state the build has made
+ * thread-local (xxd) is compiled with DUSK_THREAD_DATA: no snapshot and no lock, any number
+ * of runs at a time.
+ *
+ * The standard streams of a run belong to ios_system, which closes them after the command:
+ * fclose() on one of them only flushes it.
+ *
+ * In-process children. scp and sftp start ssh to carry their protocol: dusk_spawn() runs
+ * an entry point on a new thread with the given descriptors as its stdin and stdout, and
+ * dusk_waitpid() and dusk_kill() (cancellation) work on the pid it returns. A run that
+ * ends cancels the children it has not waited for.
+ */
+#include <dlfcn.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <mach-o/getsect.h>
+#include <mach-o/loader.h>
+#include <pthread.h>
+#include <pwd.h>
+#include <setjmp.h>
+#include <signal.h>
+#include <stdatomic.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/param.h>
+#include <sys/time.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+#ifndef DUSK_ENTRY
+#error "DUSK_ENTRY must name the exported entry point"
+#endif
+
+/* Exported by ios_system.framework. */
+extern __thread FILE *thread_stdin;
+extern __thread FILE *thread_stdout;
+extern __thread FILE *thread_stderr;
+extern void ios_exit(int status) __dead2;
+extern char *ios_getenv(const char *name);
+
+int dusk_program_main(int argc, char **argv);
+int DUSK_ENTRY(int argc, char **argv) __attribute__((visibility("default")));
+
+#define KEEP __attribute__((section("__DATA,__dusk_keep")))
+#define MAX_CHILDREN 4
+#define CHILD_STACK (4 * 1024 * 1024)
+#define FIRST_CHILD_PID 0x40000000
+
+static KEEP atomic_int next_child_pid = FIRST_CHILD_PID;
+
+/* --- Fresh data for every run -------------------------------------------------------- */
+
+#ifndef DUSK_THREAD_DATA
+struct region {
+    void *address;
+    unsigned long size;
+    void *initial;
+};
+
+static KEEP struct region regions[16];
+static KEEP int region_count = -1; /* -1 until the snapshot is taken */
+static KEEP atomic_flag busy = ATOMIC_FLAG_INIT;
+
+/* The writable data of this framework: __data, __bss and __common of every __DATA*
+ * segment except __DATA_CONST (read-only after dyld's fixups). */
+static int find_regions(void) {
+    Dl_info info;
+    if (dladdr((const void *)&DUSK_ENTRY, &info) == 0 || info.dli_fbase == NULL)
+        return -1;
+    const struct mach_header_64 *header = info.dli_fbase;
+    const struct load_command *command = (const void *)(header + 1);
+    int count = 0;
+    for (uint32_t i = 0; i < header->ncmds; i++) {
+        if (command->cmd == LC_SEGMENT_64) {
+            const struct segment_command_64 *segment = (const void *)command;
+            if (strncmp(segment->segname, "__DATA", 6) == 0 &&
+                strcmp(segment->segname, "__DATA_CONST") != 0) {
+                const struct section_64 *section = (const void *)(segment + 1);
+                for (uint32_t s = 0; s < segment->nsects; s++, section++) {
+                    if (strcmp(section->sectname, "__data") != 0 &&
+                        strcmp(section->sectname, "__bss") != 0 &&
+                        strcmp(section->sectname, "__common") != 0)
+                        continue;
+                    unsigned long size = 0;
+                    uint8_t *address = getsectiondata(header, segment->segname, section->sectname, &size);
+                    if (address == NULL || count == (int)(sizeof regions / sizeof regions[0]))
+                        return -1;
+                    regions[count].address = address;
+                    regions[count].size = size;
+                    count++;
+                }
+            }
+        }
+        command = (const void *)((const char *)command + command->cmdsize);
+    }
+    return count;
+}
+
+static int snapshot_or_restore(void) {
+    if (region_count < 0) {
+        int count = find_regions();
+        if (count < 0)
+            return -1;
+        for (int i = 0; i < count; i++) {
+            regions[i].initial = malloc(regions[i].size ? regions[i].size : 1);
+            if (regions[i].initial == NULL)
+                return -1;
+            memcpy(regions[i].initial, regions[i].address, regions[i].size);
+        }
+        region_count = count;
+        return 0;
+    }
+    for (int i = 0; i < region_count; i++)
+        memcpy(regions[i].address, regions[i].initial, regions[i].size);
+    return 0;
+}
+
+/* The framework's data for a new run: fails while another run holds it. */
+static bool take_data(const char *name) {
+    if (atomic_flag_test_and_set(&busy)) {
+        fprintf(thread_stderr, "%s: another %s command is still running (they run one at a time)\n",
+                name, name);
+        return false;
+    }
+    if (snapshot_or_restore() != 0) {
+        fprintf(thread_stderr, "%s: cannot prepare a fresh run\n", name);
+        atomic_flag_clear(&busy);
+        return false;
+    }
+    return true;
+}
+
+static void release_data(void) {
+    atomic_flag_clear(&busy);
+}
+#else
+/* DUSK_THREAD_DATA: every run has its own data already. */
+static bool take_data(const char *name) {
+    (void)name;
+    return true;
+}
+
+static void release_data(void) {}
+#endif
+
+/* --- Runs ------------------------------------------------------------------------------- */
+
+struct child {
+    pthread_t thread;
+    pid_t pid;
+    int (*entry)(int, char **);
+    int argc;
+    char **argv;
+    FILE *in, *out, *err;
+    pthread_mutex_t lock;
+    pthread_cond_t finished;
+    bool done;
+    bool abandoned;
+    int wait_status;
+};
+
+struct run {
+    jmp_buf exit_jump;
+    int status;
+    FILE *in, *out, *err;       /* the thread's streams when the run started */
+    FILE *devnull[3];           /* opened by dusk_stdfd_devnull */
+    struct child *children[MAX_CHILDREN];
+};
+
+static __thread struct run *current;
+
+static void abandon_children(struct run *run);
+
+static void finish(void *argument) {
+    struct run *run = argument;
+    if (thread_stdout != NULL)
+        fflush(thread_stdout);
+    if (thread_stderr != NULL)
+        fflush(thread_stderr);
+    abandon_children(run);
+    thread_stdin = run->in;
+    thread_stdout = run->out;
+    thread_stderr = run->err;
+    for (int i = 0; i < 3; i++)
+        if (run->devnull[i] != NULL)
+            fclose(run->devnull[i]);
+    current = NULL;
+    release_data();
+}
+
+int DUSK_ENTRY(int argc, char **argv) {
+    const char *name = argc > 0 && argv[0] != NULL ? argv[0] : "command";
+    if (!take_data(name))
+        return 1;
+    struct run run = {.in = thread_stdin, .out = thread_stdout, .err = thread_stderr};
+    volatile int status = 0;
+    current = &run;
+    pthread_cleanup_push(finish, &run);
+    if (setjmp(run.exit_jump) == 0)
+        status = dusk_program_main(argc, argv);
+    else
+        status = run.status;
+    pthread_cleanup_pop(1);
+    return status;
+}
+
+void dusk_exit(int status) {
+    struct run *run = current;
+    if (run == NULL)
+        ios_exit(status);
+    run->status = status;
+    longjmp(run->exit_jump, 1);
+}
+
+void dusk_abort(void) {
+    if (thread_stderr != NULL)
+        fputs("abort\n", thread_stderr);
+    dusk_exit(128 + SIGABRT);
+}
+
+/* --- No child processes ---------------------------------------------------------------- */
+
+pid_t dusk_fork(void) {
+    errno = ENOSYS;
+    return -1;
+}
+
+int dusk_daemon(int nochdir, int noclose) {
+    (void)nochdir;
+    (void)noclose;
+    errno = ENOSYS;
+    return -1;
+}
+
+int dusk_exec(void) {
+    errno = ENOSYS;
+    return -1;
+}
+
+int dusk_posix_spawn(void) {
+    return ENOSYS;
+}
+
+int dusk_system(const char *command) {
+    /* system(NULL) asks whether a shell exists: it does not. */
+    if (command == NULL)
+        return 0;
+    errno = ENOSYS;
+    return -1;
+}
+
+FILE *dusk_popen(const char *command, const char *mode) {
+    (void)command;
+    (void)mode;
+    errno = ENOSYS;
+    return NULL;
+}
+
+/* --- In-process children --------------------------------------------------------------- */
+
+static void free_child(struct child *child) {
+    if (child->argv != NULL)
+        for (int i = 0; i < child->argc; i++)
+            free(child->argv[i]);
+    free(child->argv);
+    if (child->in != NULL)
+        fclose(child->in);
+    if (child->out != NULL)
+        fclose(child->out);
+    if (child->err != NULL)
+        fclose(child->err);
+    pthread_mutex_destroy(&child->lock);
+    pthread_cond_destroy(&child->finished);
+    free(child);
+}
+
+static void child_finished(void *argument) {
+    struct child *child = argument;
+    /* Closing its ends tells the parent that the child is gone (EOF, EPIPE). */
+    fclose(child->in);
+    fclose(child->out);
+    fclose(child->err);
+    child->in = child->out = child->err = NULL;
+    pthread_mutex_lock(&child->lock);
+    child->done = true;
+    bool abandoned = child->abandoned;
+    pthread_cond_broadcast(&child->finished);
+    pthread_mutex_unlock(&child->lock);
+    if (abandoned)
+        free_child(child);
+}
+
+static void *child_main(void *argument) {
+    struct child *child = argument;
+    thread_stdin = child->in;
+    thread_stdout = child->out;
+    thread_stderr = child->err;
+    /* getopt() state is process-wide; the parent has finished parsing its options. */
+    optind = 1;
+    optreset = 1;
+    child->wait_status = SIGTERM; /* as if killed, until the entry point returns */
+    pthread_cleanup_push(child_finished, child);
+    int status = child->entry(child->argc, child->argv);
+    child->wait_status = (status & 0xff) << 8;
+    pthread_cleanup_pop(1);
+    return NULL;
+}
+
+/* A FILE on the descriptor, which it takes over, or on a duplicate of it; unbuffered for
+ * output. A descriptor it takes over is closed on failure. */
+static FILE *stream(int fd, const char *mode, bool duplicate) {
+    if (fd < 0)
+        return NULL;
+    if (duplicate && (fd = dup(fd)) < 0)
+        return NULL;
+    /* A write to a closed pipe returns EPIPE instead of raising SIGPIPE. */
+    fcntl(fd, F_SETNOSIGPIPE, 1);
+    FILE *file = fdopen(fd, mode);
+    if (file == NULL) {
+        close(fd);
+        return NULL;
+    }
+    if (mode[0] == 'w')
+        setvbuf(file, NULL, _IONBF, 0);
+    return file;
+}
+
+pid_t dusk_spawn(int (*entry)(int, char **), char *const argv[], int in_fd, int out_fd) {
+    struct run *run = current;
+    int slot = -1;
+    for (int i = 0; run != NULL && i < MAX_CHILDREN; i++)
+        if (run->children[i] == NULL) {
+            slot = i;
+            break;
+        }
+    struct child *child = slot < 0 ? NULL : calloc(1, sizeof *child);
+    if (child == NULL) {
+        close(in_fd);
+        close(out_fd);
+        errno = EAGAIN;
+        return -1;
+    }
+    pthread_mutex_init(&child->lock, NULL);
+    pthread_cond_init(&child->finished, NULL);
+    child->in = stream(in_fd, "r", false);
+    child->out = stream(out_fd, "w", false);
+    child->err = stream(thread_stderr != NULL ? fileno(thread_stderr) : -1, "w", true);
+    while (argv[child->argc] != NULL)
+        child->argc++;
+    child->argv = calloc((size_t)child->argc + 1, sizeof(char *));
+    bool ready = child->in != NULL && child->out != NULL && child->err != NULL && child->argv != NULL;
+    for (int i = 0; ready && i < child->argc; i++)
+        ready = (child->argv[i] = strdup(argv[i])) != NULL;
+    if (!ready) {
+        free_child(child);
+        errno = EAGAIN;
+        return -1;
+    }
+    child->entry = entry;
+    child->pid = atomic_fetch_add(&next_child_pid, 1);
+
+    pthread_attr_t attributes;
+    pthread_attr_init(&attributes);
+    pthread_attr_setstacksize(&attributes, CHILD_STACK);
+    pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED);
+    int error = pthread_create(&child->thread, &attributes, child_main, child);
+    pthread_attr_destroy(&attributes);
+    if (error != 0) {
+        free_child(child);
+        errno = error;
+        return -1;
+    }
+    run->children[slot] = child;
+    return child->pid;
+}
+
+static int find_child(struct run *run, pid_t pid) {
+    if (run == NULL)
+        return -1;
+    for (int i = 0; i < MAX_CHILDREN; i++) {
+        struct child *child = run->children[i];
+        if (child != NULL && (pid == -1 || child->pid == pid))
+            return i;
+    }
+    return -1;
+}
+
+pid_t dusk_waitpid(pid_t pid, int *status, int options) {
+    struct run *run = current;
+    int slot = find_child(run, pid);
+    if (slot < 0) {
+        errno = ECHILD;
+        return -1;
+    }
+    struct child *child = run->children[slot];
+    pthread_mutex_lock(&child->lock);
+    if (!child->done && (options & WNOHANG)) {
+        pthread_mutex_unlock(&child->lock);
+        return 0;
+    }
+    while (!child->done)
+        pthread_cond_wait(&child->finished, &child->lock);
+    pthread_mutex_unlock(&child->lock);
+    pid_t found = child->pid;
+    if (status != NULL)
+        *status = child->wait_status;
+    run->children[slot] = NULL;
+    free_child(child);
+    return found;
+}
+
+/* Cancels the children the run has not waited for and gives them a moment to end; one
+ * that is still running then frees itself when it ends. */
+static void abandon_children(struct run *run) {
+    for (int i = 0; i < MAX_CHILDREN; i++) {
+        struct child *child = run->children[i];
+        if (child == NULL)
+            continue;
+        run->children[i] = NULL;
+        pthread_mutex_lock(&child->lock);
+        if (!child->done) {
+            pthread_cancel(child->thread);
+            struct timespec deadline;
+            clock_gettime(CLOCK_REALTIME, &deadline);
+            deadline.tv_sec += 5;
+            while (!child->done &&
+                   pthread_cond_timedwait(&child->finished, &child->lock, &deadline) != ETIMEDOUT)
+                ;
+        }
+        bool done = child->done;
+        child->abandoned = !done;
+        pthread_mutex_unlock(&child->lock);
+        if (done)
+            free_child(child);
+    }
+}
+
+int dusk_kill(pid_t pid, int sig) {
+    int slot = find_child(current, pid);
+    if (pid <= 0 || pid == getpid() || slot < 0) {
+        /* Never the app, a process group or another process. */
+        errno = pid > 0 && pid != getpid() ? ESRCH : EPERM;
+        return -1;
+    }
+    switch (sig) {
+    case 0:
+    case SIGSTOP:
+    case SIGTSTP:
+    case SIGTTIN:
+    case SIGTTOU:
+    case SIGCONT:
+    case SIGWINCH:
+    case SIGCHLD:
+    case SIGINFO:
+        return 0;
+    default: {
+        struct child *child = current->children[slot];
+        pthread_mutex_lock(&child->lock);
+        if (!child->done)
+            pthread_cancel(child->thread);
+        pthread_mutex_unlock(&child->lock);
+        return 0;
+    }
+    }
+}
+
+/* --- Signals ----------------------------------------------------------------------------- */
+
+int dusk_raise(int sig) {
+    switch (sig) {
+    case SIGHUP:
+    case SIGINT:
+    case SIGQUIT:
+    case SIGTERM:
+    case SIGKILL:
+    case SIGABRT:
+        dusk_exit(128 + sig);
+    default:
+        return 0; /* stop, continue, window size: nothing to do in the app */
+    }
+}
+
+sig_t dusk_signal(int sig, sig_t handler) {
+    (void)sig;
+    (void)handler;
+    return SIG_DFL;
+}
+
+int dusk_sigaction(int sig, const struct sigaction *act, struct sigaction *old) {
+    (void)sig;
+    (void)act;
+    if (old != NULL) {
+        memset(old, 0, sizeof *old);
+        old->sa_handler = SIG_DFL;
+    }
+    return 0;
+}
+
+int dusk_setitimer(int which, const struct itimerval *value, struct itimerval *old) {
+    (void)which;
+    (void)value;
+    if (old != NULL)
+        memset(old, 0, sizeof *old);
+    errno = ENOSYS;
+    return -1;
+}
+
+unsigned int dusk_alarm(unsigned int seconds) {
+    (void)seconds;
+    return 0;
+}
+
+/* --- Streams, descriptors, user -------------------------------------------------------- */
+
+/* The program wants its stdin, stdout or stderr on /dev/null: point the run's stream
+ * there instead of replacing a descriptor that the app shares with other commands. */
+int dusk_stdfd_devnull(int do_stdin, int do_stdout, int do_stderr) {
+    struct run *run = current;
+    int wanted[3] = {do_stdin, do_stdout, do_stderr};
+    for (int i = 0; i < 3; i++) {
+        if (!wanted[i])
+            continue;
+        if (run == NULL)
+            return -1;
+        if (run->devnull[i] == NULL && (run->devnull[i] = fopen("/dev/null", i == 0 ? "r" : "w")) == NULL)
+            return -1;
+        switch (i) {
+        case 0: thread_stdin = run->devnull[i]; break;
+        case 1: thread_stdout = run->devnull[i]; break;
+        default: thread_stderr = run->devnull[i]; break;
+        }
+    }
+    return 0;
+}
+
+/* fclose() of the program: the run's standard streams, and the /dev/null ones that
+ * dusk_stdfd_devnull() put in their place, stay open for ios_system and finish(). */
+int dusk_fclose(FILE *stream) {
+    struct run *run = current;
+    if (stream == NULL) {
+        errno = EBADF;
+        return EOF;
+    }
+    bool standard = stream == thread_stdin || stream == thread_stdout || stream == thread_stderr;
+    if (run != NULL) {
+        standard = standard || stream == run->in || stream == run->out || stream == run->err;
+        for (int i = 0; i < 3; i++)
+            standard = standard || stream == run->devnull[i];
+    }
+    if (!standard)
+        return fclose(stream);
+    return stream == thread_stdin || (run != NULL && stream == run->in) ? 0 : fflush(stream);
+}
+
+void dusk_closefrom(int lowfd) {
+    (void)lowfd;
+}
+
+struct user {
+    struct passwd entry;
+    char buffer[2048];
+    char home[MAXPATHLEN];
+};
+
+static __thread struct user user;
+
+struct passwd *dusk_getpwuid(uid_t uid) {
+    struct passwd *found = NULL;
+    if (getpwuid_r(uid, &user.entry, user.buffer, sizeof user.buffer, &found) != 0 || found == NULL) {
+        if (uid != getuid())
+            return NULL;
+        memset(&user.entry, 0, sizeof user.entry);
+        user.entry.pw_name = "mobile";
+        user.entry.pw_passwd = "*";
+        user.entry.pw_uid = uid;
+        user.entry.pw_gid = getgid();
+        user.entry.pw_gecos = "";
+        user.entry.pw_shell = "/bin/sh";
+    }
+    const char *home = ios_getenv("HOME");
+    if (uid == getuid() && home != NULL && *home != '\0' && strlen(home) < sizeof user.home) {
+        strcpy(user.home, home);
+        user.entry.pw_dir = user.home;
+    }
+    return &user.entry;
+}
+
+===== scripts/native/ios_command.h =====
+
+/*
+ * Force-included (`-include`) into the front-end sources of a command (the curl tool,
+ * bsdtar) that build-native.sh compiles for ios_system.
+ *
+ * A command runs on a thread of the app, so it must not end the process, touch the app's
+ * standard streams or change the process environment behind ios_system's back. These macros
+ * route those calls to ios_system, as ios_system's ios_error.h does for its own ports
+ * (https://github.com/holzschu/ios_system, BSD-3-Clause); the declarations match the
+ * functions that ios_system.framework v3.0.6 exports.
+ *
+ * The system headers come first: their declarations must be seen before the macros rename
+ * the functions they declare.
+ */
+#ifndef DUSK_IOS_COMMAND_H
+#define DUSK_IOS_COMMAND_H
+
+#include <pthread.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/types.h>
+#include <unistd.h>
+#include <wchar.h>
+#include <wctype.h>
+
+#include "ios_stdio.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+extern void ios_exit(int status) __dead2;
+extern char *ios_getenv(const char *name);
+extern int ios_setenv(const char *name, const char *value, int overwrite);
+extern int ios_unsetenv(const char *name);
+extern int ios_putenv(char *string);
+extern sig_t ios_signal(int sig, sig_t handler);
+extern int ios_killpid(pid_t pid, int sig);
+extern FILE *ios_popen(const char *command, const char *type);
+extern int ios_system(const char *command);
+extern int ios_execv(const char *path, char *const argv[]);
+extern int ios_execve(const char *path, char *const argv[], char **envp);
+extern int ios_dup2(int from, int to);
+extern int ios_fchdir(int fd);
+extern ssize_t ios_write(int fd, const void *buf, size_t count);
+extern size_t ios_fwrite(const void *ptr, size_t size, size_t count, FILE *stream);
+extern int ios_puts(const char *s);
+extern int ios_fputs(const char *s, FILE *stream);
+extern int ios_fputc(int c, FILE *stream);
+extern int ios_putw(int w, FILE *stream);
+extern int ios_fflush(FILE *stream);
+
+#ifdef __cplusplus
+}
+#endif
+
+/* Ending the command ends its thread, never the app. */
+#define exit ios_exit
+#define _exit ios_exit
+#define abort() ios_exit(1)
+
+/* The environment of the ios_system session. */
+#define getenv ios_getenv
+#define setenv ios_setenv
+#define unsetenv ios_unsetenv
+#define putenv ios_putenv
+
+/* Processes and signals are simulated by ios_system. */
+#define signal ios_signal
+#define kill ios_killpid
+#define killpg ios_killpid
+#define popen ios_popen
+#define pclose fclose
+#define system ios_system
+#define execv ios_execv
+#define execvp ios_execv
+#define execve ios_execve
+#define dup2 ios_dup2
+#define fchdir ios_fchdir
+
+/* Output through the command's own streams. */
+#define write ios_write
+#define fwrite ios_fwrite
+#define puts ios_puts
+#define fputs ios_fputs
+#define fputc ios_fputc
+#define putw ios_putw
+#define fflush ios_fflush
+#define putchar(c) fputc(c, thread_stdout)
+#define getchar() fgetc(thread_stdin)
+#undef printf
+#define printf(...) fprintf(thread_stdout, ##__VA_ARGS__)
+
+#undef STDIN_FILENO
+#undef STDOUT_FILENO
+#undef STDERR_FILENO
+#define STDIN_FILENO fileno(thread_stdin)
+#define STDOUT_FILENO fileno(thread_stdout)
+#define STDERR_FILENO fileno(thread_stderr)
+
+#endif /* DUSK_IOS_COMMAND_H */
+
+===== scripts/native/ios_stdio.h =====
+
+/*
+ * Force-included (`-include`) into every library source file that build-native.sh compiles
+ * for ios_system (libcurl, libarchive).
+ *
+ * ios_system runs each command on a thread of the app's process. The process-wide stdin,
+ * stdout and stderr belong to the app; a command's own streams are the thread-locals that
+ * ios_system sets up (thread_stdin, thread_stdout, thread_stderr). Pointing the standard
+ * names at them is what ios_system's own ports do file by file.
+ */
+#ifndef DUSK_IOS_STDIO_H
+#define DUSK_IOS_STDIO_H
+
+#include <stdio.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Exported by ios_system.framework. */
+extern __thread FILE *thread_stdin;
+extern __thread FILE *thread_stdout;
+extern __thread FILE *thread_stderr;
+
+#ifdef __cplusplus
+}
+#endif
+
+#undef stdin
+#undef stdout
+#undef stderr
+#define stdin thread_stdin
+#define stdout thread_stdout
+#define stderr thread_stderr
+
+#endif /* DUSK_IOS_STDIO_H */

@@ -69,6 +69,7 @@ swift-markdown, поэтому собирается и тестируется н
 
 ```text
 App/                                       1
+  About/                                   2
   Activity/                                3
   Artifacts/                               2
   Attachments/                             4
@@ -105,6 +106,9 @@ App/                                       1
 ```
 
 - `DuskCodeApp.swift` — точка входа `@main`: создаёт `ChatViewModel` и корневой экран.
+- `About/` — страница «Лицензии открытого ПО» в настройках: всё встроенное в приложение ПО
+  с версией и лицензией, полный текст лицензии из `Resources/Licenses/`. Не здесь: сборка
+  этих компонентов (`scripts/build-native.sh`, `Packages/IOSSystem/NATIVE.md`).
 - `Activity/` — что агент сделал за ход: строка «Работал N» с шагами и файлами под ответом
   и изменённые файлы шага и всего чата (`Page.changes`). Не здесь: построение diff (ядро, `Changes/`).
 - `Artifacts/` — лист «Артефакты»: файлы папки чата и проекта сеткой с фильтром по виду,
@@ -236,7 +240,10 @@ App/                                       1
   чатами (выдвижная слева или боковая панель),
   `Page` (перечень листов), `Sheet` (их содержимое), клавиатура.
 - `Resources/` — значки и цвета (`Assets.xcassets`), строки по таблицам
-  (`Strings/<Area>.xcstrings`, en и ru), `commandDictionary.plist` для ios_system.
+  (`Strings/<Area>.xcstrings`, en и ru), `commandDictionary.plist` для ios_system, тексты
+  лицензий (`Licenses/license-<компонент>.txt`; `license-vim-changes.txt` пишет
+  `scripts/build-native.sh`). Среда vim и terminfo собираются в
+  `Packages/IOSSystem/Frameworks/share` и попадают в приложение папкой `share`.
 
 ### DuskCore
 

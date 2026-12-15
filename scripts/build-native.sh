@@ -906,6 +906,42 @@ build_vim() {
     done
     vim_runtime "$BUILD/vim-iphoneos-arm64/runtime" "$BUILD/share/vim"
     build_terminfo "$BUILD/share/terminfo"
+    write_vim_changes
+}
+
+# Vim license II.2.c: every copy of the modified vim comes with all its changes. The app
+# ships them as App/Resources/Licenses/license-vim-changes.txt (the licenses page), which this
+# keeps equal to the patch, the headers and code built into vim, and the build function.
+VIM_CHANGES="patches/vim-$VIM_VERSION-ios.patch vim/vim_ios.h vim/include/curses.h vim/objects.mk
+    ios_program.h ios_program.c ios_command.h ios_stdio.h"
+write_vim_changes() {
+    local target=$ROOT/App/Resources/Licenses/license-vim-changes.txt text file
+    text=$(
+        printf 'Vim %s as built for Duskcode: every change to the Vim sources and the code
+' "$VIM_VERSION"
+        printf 'built into the vim framework with them. The changes are under the Vim license;
+'
+        printf 'the new files are under the MIT license of Duskcode. Upstream sources:
+%s
+' "$VIM_URL"
+        printf '
+===== scripts/build-native.sh: build_vim =====
+
+'
+        awk '/^build_vim\(\) \{$/ { on = 1 } on { print } on && /^}$/ { exit }' "$ROOT/scripts/build-native.sh"
+        for file in $VIM_CHANGES; do
+            printf '
+===== scripts/native/%s =====
+
+' "$file"
+            cat "$NATIVE/$file"
+        done
+    )
+    if [ ! -f "$target" ] || [ "$(cat "$target")" != "$text" ]; then
+        printf '%s
+' "$text" >"$target"
+        log "Updated ${target#"$ROOT"/}: commit it with the change"
+    fi
 }
 
 # The vim runtime files the app bundles (VIMRUNTIME): syntax, filetype and indent plugins,

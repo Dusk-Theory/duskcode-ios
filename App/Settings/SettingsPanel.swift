@@ -154,6 +154,7 @@ struct SettingsPanel: View {
             case .notifications, .usage: form(page) { SystemPage(page: page) }
             case .setup: form(page) { SetupSettingsPage(vm: vm) }
             case .logs: form(page) { LogsPage() }
+            case .licenses: form(page) { LicensesPage() }
             }
         }
         .navigationTitle(page.title)

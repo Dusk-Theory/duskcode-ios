@@ -1159,6 +1159,74 @@
         }
       }
     },
+    "license_missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The license text is missing from this build."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В этой сборке нет текста лицензии."
+          }
+        }
+      }
+    },
+    "licenses_app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приложение"
+          }
+        }
+      }
+    },
+    "licenses_shell" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built-in shell"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Встроенная оболочка"
+          }
+        }
+      }
+    },
+    "licenses_shell_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The commands of the built-in shell are built from these projects. Vim is modified to run inside the app; the full list of changes is under Vim: changes for Duskcode."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Команды встроенной оболочки собраны из этих проектов. Vim изменён, чтобы работать внутри приложения; полный список изменений — в пункте «Vim: changes for Duskcode»."
+          }
+        }
+      }
+    },
     "limits" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1614,6 +1682,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Чат"
+          }
+        }
+      }
+    },
+    "page_licenses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open-source licenses"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Лицензии открытого ПО"
           }
         }
       }

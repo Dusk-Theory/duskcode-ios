@@ -8,6 +8,7 @@ import Testing
     #expect(SettingRow.keys.matches("keychain", title: "Keys") && !SettingRow.keys.matches("", title: "Keys"))
     #expect(SettingRow.allCases.filter { $0.matches("vibration", title: "") } == [.haptics])
     #expect(SettingRow.haptics.page == .appearance)
+    #expect(SettingRow.allCases.filter { $0.matches("open source", title: "") } == [.licenses])
     #expect(SettingsPage.owner(of: .invalidTimeout) == .limits && SettingsPage.owner(of: .httpsRequired) == .models)
     #expect(SettingsPage.owner(of: .busy) == nil)
 }

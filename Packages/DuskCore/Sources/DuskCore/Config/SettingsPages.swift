@@ -18,7 +18,7 @@ public enum SettingsGroup: String, CaseIterable, Sendable {
 public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
     case models, tools, connectors, prompt, chat, skills, agents, scheduled
     case approvals, limits, secrets
-    case appearance, language, notifications, usage, logs, setup
+    case appearance, language, notifications, usage, logs, setup, licenses
 
     public var id: String { rawValue }
 
@@ -26,7 +26,7 @@ public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
         switch self {
         case .models, .tools, .connectors, .prompt, .chat, .skills, .agents, .scheduled: .agent
         case .approvals, .limits, .secrets: .safety
-        case .appearance, .language, .notifications, .usage, .logs, .setup: .app
+        case .appearance, .language, .notifications, .usage, .logs, .setup, .licenses: .app
         }
     }
 
@@ -64,6 +64,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
     case background
     case setupAgain, integrity
     case logging
+    case licenses
 
     public var id: String { rawValue }
 
@@ -86,6 +87,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .background: .usage
         case .setupAgain, .integrity: .setup
         case .logging: .logs
+        case .licenses: .licenses
         }
     }
 
@@ -122,6 +124,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .setupAgain: "setup onboarding welcome first run again"
         case .integrity: "jailbreak integrity device modified"
         case .logging: "logs logging diagnostics errors crash report journal"
+        case .licenses: "licenses open source third party notices legal copyright credits about"
         }
     }
 
