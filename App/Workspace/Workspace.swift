@@ -90,7 +90,7 @@ struct Workspace: View {
 
     private func chat(_ s: Snapshot) -> some View {
         VStack(spacing: 0) {
-            Header(s: s, usage: vm.estimate ?? s.usage, mode: vm.commands.mode(for: s), menu: toggleChats, show: { show($0) },
+            Header(s: s, mode: vm.commands.mode(for: s), menu: toggleChats, show: { show($0) },
                    act: perform)
             Dusk.line.frame(height: 1)
             VStack(spacing: 0) {
