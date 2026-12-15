@@ -19,7 +19,7 @@ struct ModelsPage: View {
                 Button { vm.execute(.selectProvider(id: profile.id)) } label: {
                     ProviderRow(profile: profile, active: s.remote && profile.id == s.settings.provider)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable(.row))
                 .contextMenu {
                     Button(uiString("edit", table: .settings)) { editing = profile }
                     Button(uiString("forget_provider", table: .settings), role: .destructive) { forgetting = profile }

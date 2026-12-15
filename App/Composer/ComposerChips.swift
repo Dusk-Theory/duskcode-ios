@@ -71,8 +71,9 @@ struct Chip: View {
             .frame(minHeight: 32)
             .contentShape(Capsule())
             .frame(minHeight: 44)
+            .motion(Motion.snappy, value: label)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable())
         .duskHover()
     }
 }

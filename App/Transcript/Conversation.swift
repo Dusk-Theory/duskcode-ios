@@ -53,7 +53,7 @@ struct Conversation: View {
                         if let date = day.date { DaySeparator(date: date) }
                     }
                 }
-                if generating { LiveAnswer(s: s, vm: vm) }
+                if generating { LiveAnswer(s: s, vm: vm).arrives(vm.turnStarted.map { -$0.timeIntervalSinceNow < 2 } ?? false) }
                 Color.clear.frame(height: 4).id(Self.bottom)
             }
             .padding(.horizontal, 16)
@@ -96,13 +96,13 @@ struct Conversation: View {
             navigation.target = nil
             follow = false
             // After this transcript's own first scroll to the end.
-            Task { @MainActor in withAnimation { proxy.scrollTo(target, anchor: .center) } }
+            Task { @MainActor in withMotion(Motion.smooth) { proxy.scrollTo(target, anchor: .center) } }
         }
         .overlay(alignment: .bottomTrailing) {
             ZStack {
                 if !follow, !atEnd { latest(proxy) }
             }
-            .animation(.easeOut(duration: 0.15), value: follow || atEnd)
+            .motion(Motion.snappy, value: follow || atEnd)
         }
     }
 
@@ -112,7 +112,7 @@ struct Conversation: View {
         return ActionButton("arrow_down", label: uiString("jump_latest", table: .chat)) {
             follow = true
             seen = s.messages.count
-            withAnimation { proxy.scrollTo(Self.bottom, anchor: .bottom) }
+            withMotion(Motion.smooth) { proxy.scrollTo(Self.bottom, anchor: .bottom) }
         }
         .background(Dusk.raised, in: Circle())
         .overlay(Circle().strokeBorder(Dusk.line, lineWidth: 1))
@@ -125,13 +125,15 @@ struct Conversation: View {
                     .foregroundStyle(Dusk.onAccent)
                     .padding(.horizontal, 5)
                     .frame(minWidth: 18, minHeight: 18)
+                    .contentTransition(.numericText())
+                    .motion(Motion.snappy, value: unread)
                     .background(Dusk.amber, in: Capsule())
                     .offset(x: 4, y: -4)
                     .accessibilityLabel(uiString("unread", table: .chat, unread))
             }
         }
         .padding(12)
-        .transition(.opacity.combined(with: .scale(scale: 0.8)))
+        .entrance(.pop)
     }
 
     /// The content moved or changed size. `frame` is the content in the scroll view's space:

@@ -45,7 +45,7 @@ struct NewChatButton: View, Equatable {
             act(.new)
         }
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable(.icon))
         .duskHover()
         .accessibilityLabel(uiString("new_chat", table: .chat))
         .accessibilityIdentifier("newChat")
@@ -93,7 +93,7 @@ struct ChatMenu: View, Equatable {
                 .contentShape(Rectangle())
         }
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable(.icon))
         .duskHover()
         .accessibilityLabel(uiString("chat_actions", table: .chat))
         .accessibilityIdentifier("chatMore")

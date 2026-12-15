@@ -53,7 +53,7 @@ struct Sheet: View {
                             .frame(width: 44, height: 32)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable(.icon))
                     .keyboardShortcut(.cancelAction)
                     .accessibilityLabel(uiString("close", table: .common))
                 }

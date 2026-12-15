@@ -33,11 +33,11 @@ struct TurnActivity: View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 Haptics.play(.tap)
-                withAnimation(.easeOut(duration: 0.18)) { open.toggle() }
+                withMotion(Motion.smooth) { open.toggle() }
             } label: {
                 header
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable(.row))
             .duskHover()
             .accessibilityIdentifier("workedFor")
             if !open, !files.isEmpty { FileChips(files: files) }
@@ -55,9 +55,12 @@ struct TurnActivity: View {
                 Image("mark").resizable().frame(width: 18 * zoom, height: 18 * zoom).accessibilityHidden(true)
             }
             TimelineView(.periodic(from: .now, by: running ? 1 : 3600)) { context in
-                Text(title(at: context.date))
+                let title = title(at: context.date)
+                Text(title)
                     .font(Dusk.text(14 * zoom, .medium))
                     .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .motion(Motion.snappy, value: title)
                     .foregroundStyle(running ? Dusk.iris : Dusk.secondary)
                     .lineLimit(1)
             }
@@ -107,7 +110,7 @@ struct TurnActivity: View {
                 SheetRule()
                 Button {
                     Haptics.play(.tap)
-                    withAnimation(.easeOut(duration: 0.18)) { open = false }
+                    withMotion(Motion.smooth) { open = false }
                 } label: {
                     HStack(spacing: 6) {
                         Glyph("caret_down", size: 13, color: Dusk.muted).rotationEffect(.degrees(180))
@@ -117,14 +120,14 @@ struct TurnActivity: View {
                     .frame(maxWidth: .infinity, minHeight: 40)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable(.row))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Dusk.surface)
         .clipShape(.rounded(.large))
         .overlay(RoundedRectangle.rounded(.large).strokeBorder(Dusk.line, lineWidth: 1))
-        .transition(.opacity)
+        .entrance(.rise)
     }
 }
 

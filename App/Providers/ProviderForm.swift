@@ -119,7 +119,7 @@ struct ProviderForm: View {
                 if model.id == profile.model { Glyph("check", size: 16, color: Dusk.amber) }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable(.row))
         .contextMenu {
             Button(uiString(hidden ? "show_model" : "hide_model", table: .settings)) {
                 if hidden { profile.hidden.removeAll { $0 == model.id } } else { profile.hidden.append(model.id) }

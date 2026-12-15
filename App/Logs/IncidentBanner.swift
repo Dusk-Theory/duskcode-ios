@@ -30,7 +30,7 @@ struct IncidentBanner: View {
                             .foregroundStyle(Dusk.muted)
                     }
                     .font(Dusk.text(14, .medium))
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable())
                     .padding(.top, 2)
                 }
                 Spacer(minLength: 0)
@@ -41,6 +41,7 @@ struct IncidentBanner: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .accessibilityElement(children: .contain)
+            .entrance(.rise)
             .onAppear { Haptics.play(.error) }
             .sheet(isPresented: $logs) {
                 LogsSheet { logs = false }

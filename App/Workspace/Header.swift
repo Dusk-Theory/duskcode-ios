@@ -38,7 +38,7 @@ struct Header: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rounded(.medium))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable(.row))
             .duskHover()
             .accessibilityIdentifier("chatMenu")
             NewChatButton(act: act).equatable()

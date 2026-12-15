@@ -23,13 +23,15 @@ struct ContextRing: View {
                 Text(meter.label)
                     .font(Dusk.text(meter.label.count > 2 ? 8 : 10, .semibold))
                     .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .motion(Motion.snappy, value: meter.label)
                     .foregroundStyle(Dusk.muted)
             }
             .frame(width: 30, height: 30)
             .frame(width: 44, height: 44)
             .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable(.icon))
         .duskHover()
         .onAppear { breath = true }
         .accessibilityLabel(uiString("context", table: .common))

@@ -13,6 +13,7 @@ struct MessageRow: View {
         VStack(alignment: .leading, spacing: 0) {
             if item.user {
                 Bubble(item: item, url: vm.sourceURL)
+                    .arrives(sentDate(message).map { -$0.timeIntervalSinceNow < 2 } ?? false)
                     .messageMenu(message, s: s, vm: vm)
                     .swipeToQuote { vm.quote(message.content) }
                 if !item.steps.isEmpty {
@@ -145,7 +146,7 @@ private struct SwipeToQuote: ViewModifier {
                             Haptics.play(.tap)
                             quote()
                         }
-                        withAnimation(.spring(duration: 0.25)) { offset = 0 }
+                        withMotion(Motion.pressUp) { offset = 0 }
                     }
             )
             .haptic(trigger: offset <= -reach) { _, past in past ? .threshold : nil }

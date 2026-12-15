@@ -54,14 +54,14 @@ struct AttachmentStrip: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable())
             Button {
                 Haptics.play(.destructive)
                 remove(attachment)
             } label: {
                 Glyph("x", size: 12, color: Dusk.muted).frame(width: 28, height: 28).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable(.icon))
             .accessibilityLabel(uiString("remove", table: .composer))
         }
         .padding(.leading, 6)

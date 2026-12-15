@@ -28,7 +28,7 @@ struct ArtifactsPage: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 160), spacing: 10)], spacing: 12) {
                         ForEach(shown) { artifact in
                             Button { open(artifact) } label: { ArtifactTile(artifact: artifact) }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.pressable())
                                 .contextMenu { menu(artifact) }
                         }
                     }
@@ -78,7 +78,7 @@ struct ArtifactsPage: View {
                 .frame(minHeight: 34)
                 .background(selected ? Dusk.amber : Dusk.raised, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable())
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 

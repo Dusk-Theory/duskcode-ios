@@ -231,7 +231,9 @@ struct ChatList: View {
 
     private func toggle(_ project: Int64) {
         Haptics.play(.select)
-        if folded.contains(project) { folded.remove(project) } else { folded.insert(project) }
+        withMotion(Motion.smooth) {
+            if folded.contains(project) { folded.remove(project) } else { folded.insert(project) }
+        }
     }
 
     private func deleteHint(_ chat: Chat) -> String {

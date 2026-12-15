@@ -37,6 +37,7 @@ struct Composer: View {
             if !outbox.isEmpty {
                 OutboxList(items: outbox.items, edit: editQueued, sendNow: sendNow,
                            remove: { _ = store.remove($0, chat: chat) })
+                    .entrance(.rise)
             }
             HStack(alignment: .bottom, spacing: 6) {
                 if side { historyButton.padding(.bottom, under ? 46 : 2).frame(width: 44) }
@@ -55,8 +56,8 @@ struct Composer: View {
             }
             .padding(EdgeInsets(top: 4, leading: side ? 6 : 12, bottom: keyboard ? 4 : 6, trailing: side ? 6 : 12))
         }
-        .animation(.easeOut(duration: 0.18), value: keyboard)
-        .animation(.easeOut(duration: 0.18), value: outbox.items.count)
+        .motion(Motion.smooth, value: keyboard)
+        .motion(Motion.smooth, value: outbox.items.count)
         .sheet(isPresented: $history) { HistorySheet(s: s) }
         .attachmentPickers($picking, vm: vm)
         .onChange(of: vm.draft) { _, text in store.setText(text, chat: chat) }
@@ -79,8 +80,12 @@ struct Composer: View {
         return VStack(spacing: 0) {
             if !vm.attachments.isEmpty || vm.attaching > 0 {
                 AttachmentStrip(attachments: vm.attachments, pending: vm.attaching, url: vm.sourceURL, remove: vm.detach)
+                    .entrance(.rise)
             }
-            if !pastes.isEmpty { PasteChips(pastes: pastes) { store.removePaste(at: $0, chat: chat) } }
+            if !pastes.isEmpty {
+                PasteChips(pastes: pastes) { store.removePaste(at: $0, chat: chat) }
+                    .entrance(.rise)
+            }
             field
             HStack(spacing: 2) {
                 ComposerPlus(attach: { picking = $0 }, paste: pasteClipboard, examples: { show(.prompts) })
@@ -94,6 +99,7 @@ struct Composer: View {
             }
             .padding(.horizontal, 4)
             .padding(.bottom, 4)
+            .motion(Motion.snappy, value: busy)
         }
         .background(Dusk.surface, in: shape)
         .overlay(shape.strokeBorder(focused ? Dusk.amber.opacity(0.5) : Dusk.ink.opacity(0.14), lineWidth: 1))
@@ -102,10 +108,13 @@ struct Composer: View {
             if !suggestions.isEmpty {
                 SuggestionMenu(items: suggestions, choose: choose)
                     .alignmentGuide(.top) { $0[.bottom] + 6 }
-                    .transition(.opacity)
+                    .entrance(.pop)
             }
         }
-        .animation(.easeOut(duration: 0.18), value: focused)
+        .motion(Motion.snappy, value: focused)
+        .motion(Motion.snappy, value: suggestions.isEmpty)
+        .motion(Motion.smooth, value: vm.attachments.count + vm.attaching + pastes.count)
+        .motion(Motion.smooth, value: height)
     }
 
     private var field: some View {
@@ -163,7 +172,7 @@ struct Composer: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable(.icon))
             .duskHover()
             .accessibilityLabel(uiString("message_history", table: .chat))
             .accessibilityIdentifier("history")
@@ -185,7 +194,8 @@ struct Composer: View {
                     .frame(width: 40, height: 44)
                     .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable(.icon))
+            .entrance(.pop)
             .accessibilityLabel(uiString("stop", table: .common))
         }
         Button {
@@ -200,17 +210,22 @@ struct Composer: View {
                 Circle().fill(typed || busy ? Dusk.amber : Dusk.raised).frame(width: 36, height: 36)
                 if busy, !typed {
                     RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Dusk.onAccent).frame(width: 13, height: 13)
+                        .entrance(.pop)
                 } else {
                     Glyph("arrow_up", size: 20, color: typed ? Dusk.onAccent : Dusk.muted)
+                        .entrance(.pop)
                     if busy {
                         Glyph(symbol: "clock.fill", size: 10, color: Dusk.onAccent).offset(x: 11, y: 11)
+                            .entrance(.pop)
                     }
                 }
             }
             .frame(width: 44, height: 44)
             .contentShape(Circle())
+            .motion(Motion.snappy, value: typed)
+            .motion(Motion.snappy, value: busy)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable(.icon))
         .disabled(!typed && !busy)
         .accessibilityLabel(busy && typed ? uiString("queue", table: .composer)
             : uiString(busy ? "stop" : "send", table: .common))

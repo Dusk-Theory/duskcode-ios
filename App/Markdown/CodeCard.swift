@@ -43,7 +43,7 @@ struct CodeCard: View, Equatable {
             HStack(spacing: 0) {
                 Button {
                     Haptics.play(.tap)
-                    open.toggle()
+                    withMotion(Motion.smooth) { open.toggle() }
                 } label: {
                     HStack(spacing: 5) {
                         Glyph(open ? "caret_down" : "caret_right", size: 15, color: Dusk.muted)
@@ -55,7 +55,7 @@ struct CodeCard: View, Equatable {
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable(.row))
                 if !streaming, shells.contains(language.lowercased()),
                    !code.isBlank, code.count <= Limits.command {
                     ActionButton("play", label: uiString("run_block", table: .chat), tint: console.busy ? Dusk.muted : Dusk.mint) {

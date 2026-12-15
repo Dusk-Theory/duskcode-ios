@@ -26,7 +26,7 @@ private struct FilePatch: View {
         let kind = file.kind == "added" ? "file_added" : file.kind == "deleted" ? "file_deleted" : "file_modified"
         Button {
             Haptics.play(.tap)
-            expanded.toggle()
+            withMotion(Motion.smooth) { expanded.toggle() }
         } label: {
             HStack(spacing: 6) {
                 Glyph(expanded ? "caret_down" : "caret_right", size: 14, color: Dusk.secondary)
@@ -46,7 +46,7 @@ private struct FilePatch: View {
             .padding(.vertical, 10)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable(.row))
         .onChange(of: file.patch) { full = false }
         if expanded {
             let lines = Self.lines(file.patch)

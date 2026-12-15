@@ -24,7 +24,7 @@ struct AttachmentGallery: View {
                                 missing
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable())
                         .accessibilityLabel(picture.name)
                     }
                 }
@@ -41,7 +41,7 @@ struct AttachmentGallery: View {
                     .padding(6)
                     .background(Dusk.raised.opacity(0.7), in: .rounded(.medium))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable())
                 .disabled(url(file) == nil)
             }
         }

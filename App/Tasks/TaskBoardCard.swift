@@ -37,7 +37,8 @@ struct TaskBoardCard: View {
                 .padding(.bottom, 4)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable(.row))
+            .entrance(.rise)
             .duskHover()
             .accessibilityLabel(uiString("tasks", table: .activity))
         }

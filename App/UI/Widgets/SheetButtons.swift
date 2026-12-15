@@ -51,7 +51,7 @@ struct SheetLink: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable())
     }
 }
 
@@ -81,6 +81,6 @@ struct SheetButton: View {
                 .background(isEnabled ? Dusk.amber : Dusk.ink.opacity(0.12), in: Capsule())
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable())
     }
 }

@@ -23,7 +23,7 @@ struct StepRow: View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 Haptics.play(.tap)
-                open.toggle()
+                withMotion(Motion.smooth) { open.toggle() }
             } label: {
                 HStack(spacing: 8) {
                     Glyph(open ? "caret_down" : "caret_right", size: 14, color: Dusk.muted)
@@ -43,7 +43,7 @@ struct StepRow: View {
                 .padding(.vertical, 10)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable(.row))
             if open {
                 if !step.path.isEmpty {
                     Text(step.path).font(Dusk.text(13 * zoom)).foregroundStyle(Dusk.secondary).padding(.bottom, 2)

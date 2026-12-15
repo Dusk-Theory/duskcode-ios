@@ -27,7 +27,7 @@ struct MessageActions: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable(.icon))
             .accessibilityLabel(uiString("quote", table: .chat))
             Spacer(minLength: 0)
         }

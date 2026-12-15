@@ -95,7 +95,7 @@ App/                                       1
     Screen/                                5
   Transcript/                              8
   UI/                                      0
-    Feel/                                  1
+    Feel/                                  3
     Theme/                                 4
     Widgets/                               8
   Workspace/                               9
@@ -203,7 +203,10 @@ App/                                       1
   `UI/Feel/` — как приложение ощущается: вибрация (`Haptics`: словарь моментов `Haptic` —
   нажатие, выбор, отправка, конец ответа, ошибка… — с одним откликом на каждый, порог в 40 мс
   и переключатель «Вибрация» в Appearance, `.haptic(_:trigger:)`, `.toggleStyle(.haptic)`).
-  Новый отклик — новый случай `Haptic`, а не генератор UIKit в экране.
+  Новый отклик — новый случай `Haptic`, а не генератор UIKit в экране. Движение (`Motion`:
+  пружины `snappy`, `smooth`, `panel`, `.motion(_:value:)`, `withMotion`, `.entrance(.rise/.pop)`,
+  `.arrives(_:)`; под Reduce Motion всё становится короткой прозрачностью) и нажатие
+  (`PressableStyle`, `.buttonStyle(.pressable(.row/.icon))`: кнопка проседает и пружинит).
 - `Workspace/` — корневой экран: шапка, меню чата, история чатов с папками и временными
   чатами (выдвижная слева или боковая панель),
   `Page` (перечень листов), `Sheet` (их содержимое), клавиатура.

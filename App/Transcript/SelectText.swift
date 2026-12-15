@@ -17,7 +17,7 @@ struct SelectText: View {
                 Button { dismiss() } label: {
                     Glyph("x", size: 18, color: Dusk.muted).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable(.icon))
                 .keyboardShortcut(.cancelAction)
                 .accessibilityLabel(uiString("close", table: .common))
             }

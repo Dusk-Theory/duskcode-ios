@@ -74,7 +74,7 @@ struct MessageIndex: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable())
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -113,7 +113,7 @@ struct HistorySheet: View {
                     Button { dismiss() } label: {
                         Glyph("x", size: 18, color: Dusk.muted).frame(width: 44, height: 32).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable(.icon))
                     .keyboardShortcut(.cancelAction)
                     .accessibilityLabel(uiString("close", table: .common))
                 }

@@ -50,8 +50,9 @@ struct SheetOption: View {
             .background(selected ? Dusk.amber.opacity(0.12) : hovered ? Dusk.ink.opacity(0.05) : .clear,
                         in: .rounded(.medium))
             .contentShape(.rounded(.medium))
+            .motion(Motion.snappy, value: selected)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable(.row))
         .onHover { hovered = $0 }
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -95,11 +96,14 @@ struct SheetRule: View {
     }
 }
 
-/// One choice out of a few, side by side. `current` may be -1 for none.
+/// One choice out of a few, side by side. `current` may be -1 for none. The selection's
+/// pill slides to the new choice.
 struct SheetSegment: View {
     let labels: [String]
     let current: Int
     let choose: (Int) -> Void
+
+    @Namespace private var pill
 
     var body: some View {
         HStack(spacing: 0) {
@@ -116,14 +120,20 @@ struct SheetSegment: View {
                         .minimumScaleFactor(0.8)
                         .padding(.horizontal, 4)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(selected ? Dusk.raised : .clear, in: .rounded(.small))
+                        .background {
+                            if selected {
+                                RoundedRectangle.rounded(.small).fill(Dusk.raised)
+                                    .matchedGeometryEffect(id: "pill", in: pill)
+                            }
+                        }
                         .contentShape(.rounded(.small))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable())
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .padding(4)
         .background(Dusk.panel, in: .rounded(.medium))
+        .motion(Motion.snappy, value: current)
     }
 }

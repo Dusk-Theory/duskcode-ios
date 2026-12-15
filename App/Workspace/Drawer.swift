@@ -42,7 +42,7 @@ struct SlidingDrawer<Content: View, Menu: View>: View {
     }
 
     private var settling: Animation {
-        reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.3, dampingFraction: 0.9)
+        reduceMotion ? Motion.still : Motion.panel
     }
 
     /// The chat behind: a light dim over a material, which blurs without re-rendering the

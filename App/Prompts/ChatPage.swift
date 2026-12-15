@@ -51,7 +51,7 @@ struct ChatPage: View {
                         Text(prompt.text).font(Dusk.text(13)).foregroundStyle(Dusk.muted).lineLimit(2)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable(.row))
                 .swipeActions {
                     if !prompt.builtIn {
                         Button(uiString("delete", table: .common), role: .destructive) { delete(prompt) }

@@ -67,7 +67,7 @@ struct SuggestionMenu: View {
                     .background(index == 0 ? Dusk.amber.opacity(0.10) : .clear, in: .rounded(.small))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable(.row))
             }
         }
         .padding(4)
@@ -131,7 +131,7 @@ struct PasteChips: View {
                         } label: {
                             Glyph("x", size: 12, color: Dusk.muted).frame(width: 28, height: 28).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable(.icon))
                         .accessibilityLabel(uiString("remove", table: .composer))
                     }
                     .padding(.leading, 10)
@@ -179,6 +179,7 @@ struct OutboxList: View {
                 }
                 .padding(.leading, 12)
                 .background(Dusk.surface.opacity(0.9), in: .rounded(.medium))
+                .entrance(.rise)
             }
         }
         .padding(.horizontal, 12)

@@ -47,7 +47,7 @@ struct Workspace: View {
         .watchKeyboard()
         .onChange(of: width) { drawer = false }
         .background { shortcuts }
-        .overlay { commandDialog }
+        .overlay { commandDialog.motion(Motion.panel, value: asking) }
         // The question is drawn over the workspace, so an open sheet makes way for it.
         .onChange(of: asking) { if asking { show(nil) } }
         // A tapped run notification shows the chat, not whatever covered it, unless that
@@ -102,8 +102,11 @@ struct Workspace: View {
                    act: perform)
             Dusk.line.frame(height: 1)
             if find.open {
-                FindBar(find: find, messages: s.messages)
-                Dusk.line.frame(height: 1)
+                VStack(spacing: 0) {
+                    FindBar(find: find, messages: s.messages)
+                    Dusk.line.frame(height: 1)
+                }
+                .entrance(.rise)
             }
             VStack(spacing: 0) {
                 ZoomChat(saved: s.settings.zoom, save: { vm.execute(.zoom(percent: $0)) }) {
@@ -129,9 +132,10 @@ struct Workspace: View {
                         .padding(.vertical, 6)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable(.row))
                     .duskHover()
                     .accessibilityLabel(uiString("terminal", table: .common))
+                    .entrance(.rise)
                 }
                 TaskBoardCard(tasks: s.tasks ?? []) { show(.tasks) }
                 AwayCard(s: s, vm: vm)
@@ -141,6 +145,8 @@ struct Workspace: View {
             .frame(maxWidth: .infinity)
         }
         .background(Dusk.sky.ignoresSafeArea())
+        .motion(Motion.smooth, value: find.open)
+        .motion(Motion.smooth, value: s.command?.id)
         .onChange(of: s.active) { find.close() }
         .terminalHost(open: $terminal, vm: vm, show: { show($0) })
     }
@@ -165,7 +171,7 @@ struct Workspace: View {
     private func toggleChats() {
         hideKeyboard()
         if width == .regular {
-            withAnimation { columns = columns == .detailOnly ? .all : .detailOnly }
+            withMotion(Motion.panel) { columns = columns == .detailOnly ? .all : .detailOnly }
         } else {
             drawer = true
         }

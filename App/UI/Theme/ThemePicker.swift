@@ -49,8 +49,9 @@ struct ThemePicker: View {
             .frame(minHeight: 52)
             .background(selected ? Dusk.amber.opacity(0.12) : .clear, in: .rounded(.medium))
             .contentShape(.rounded(.medium))
+            .motion(Motion.snappy, value: selected)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable(.row))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 

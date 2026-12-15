@@ -52,8 +52,9 @@ struct ChatRow: View {
             .background(selected ? Dusk.amber.opacity(0.12) : hovered ? Dusk.ink.opacity(0.05) : .clear,
                         in: .rounded(.medium))
             .contentShape(.rounded(.medium))
+            .motion(Motion.snappy, value: selected)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable(.row))
         .onHover { hovered = $0 }
         .accessibilityAddTraits(selected ? .isSelected : [])
         .contextMenu { actions }
@@ -129,7 +130,7 @@ struct ProjectRow: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable(.row))
             .accessibilityValue(uiString(folded ? "folded" : "unfolded", table: .chat))
             ActionButton("plus", label: uiString("new_chat_in", table: .chat, project.name), tint: Dusk.secondary) { start(false) }
             ActionButton(temporaryOpen ? "temporary_fill" : "temporary", label: uiString("new_temporary_chat_in", table: .chat, project.name), tint: Dusk.secondary) {
@@ -149,7 +150,7 @@ struct ProjectRow: View {
                     .contentShape(Rectangle())
             }
             .menuStyle(.button)
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable(.icon))
             .accessibilityLabel(uiString("project_actions", table: .chat, project.name))
         }
     }

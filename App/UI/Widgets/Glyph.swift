@@ -55,7 +55,7 @@ struct ActionButton: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable(.icon))
         .duskHover()
         .accessibilityLabel(label)
     }

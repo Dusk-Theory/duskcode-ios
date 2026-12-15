@@ -14,7 +14,7 @@ struct MCPSection: View {
         Section {
             ForEach(s.settings.mcp) { server in
                 Button { editing = server } label: { row(server) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable(.row))
             }
             if s.settings.mcp.count < MCPServer.limit {
                 Button(uiString("mcp_add", table: .connectors)) {

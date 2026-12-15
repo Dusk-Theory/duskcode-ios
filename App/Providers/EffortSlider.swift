@@ -38,7 +38,7 @@ struct EffortSlider: View {
                 Button { choose(Settings.defaultEffort) } label: {
                     Glyph("x", size: 14, color: Dusk.muted).frame(width: 44, height: 44)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable(.icon))
                 .disabled(effort == Settings.defaultEffort)
                 .opacity(effort == Settings.defaultEffort ? 0.35 : 1)
                 .accessibilityLabel(uiString("effort_reset", table: .settings))
@@ -68,6 +68,7 @@ struct EffortSlider: View {
                 }
             }
             .padding(.horizontal, 12)
+            .motion(Motion.snappy, value: shown)
             .accessibilityHidden(true)
         }
         .padding(.horizontal, 6)

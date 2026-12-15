@@ -40,6 +40,8 @@ struct FindBar: View {
             Text(counter)
                 .font(Dusk.text(13))
                 .monospacedDigit()
+                .contentTransition(.numericText())
+                .motion(Motion.snappy, value: counter)
                 .foregroundStyle(Dusk.muted)
                 .lineLimit(1)
                 .fixedSize()

@@ -14,7 +14,7 @@ struct MessageHits: View {
             Section {
                 ForEach(hits) { hit in
                     Button { open(hit) } label: { row(hit) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable(.row))
                         .duskHover()
                         .listRowInsets(EdgeInsets(top: 1, leading: 0, bottom: 1, trailing: 0))
                         .listRowSeparator(.hidden)

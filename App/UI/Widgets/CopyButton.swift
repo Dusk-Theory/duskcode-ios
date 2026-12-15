@@ -14,6 +14,7 @@ struct CopyButton: View {
             #endif
             copied = true
         }
+        .motion(Motion.snappy, value: copied)
         .task(id: copied) {
             guard copied else { return }
             try? await Task.sleep(for: .milliseconds(1400))

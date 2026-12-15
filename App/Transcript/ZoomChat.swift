@@ -39,11 +39,12 @@ struct ZoomChat<Content: View>: View {
                         .background(Dusk.raised, in: Capsule())
                         .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
                         .padding(.top, 12)
-                        .transition(.opacity)
+                        .contentTransition(.numericText())
+                        .entrance(.pop)
                         .accessibilityIdentifier("zoom")
                 }
             }
-            .animation(.easeOut(duration: 0.15), value: label)
+            .motion(Motion.snappy, value: label)
             .onChange(of: saved) { _, value in
                 if base == nil { percent = Double(value) }
             }
