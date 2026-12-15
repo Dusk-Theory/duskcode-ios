@@ -62,8 +62,8 @@ struct Workspace: View {
                     .foregroundStyle(Dusk.ink)
             }
         }
-        .alert(uiString("error"), isPresented: Binding(get: { vm.error != nil }, set: { if !$0 { dismissError() } })) {
-            Button(vm.state == nil ? uiString("retry") : uiString("close")) { dismissError() }
+        .alert(uiString("error", table: .common), isPresented: Binding(get: { vm.error != nil }, set: { if !$0 { dismissError() } })) {
+            Button(vm.state == nil ? uiString("retry", table: .chat) : uiString("close", table: .common)) { dismissError() }
         } message: {
             Text(diagnostic(vm.error ?? ""))
         }
@@ -111,7 +111,7 @@ struct Workspace: View {
                     }
                     .buttonStyle(.plain)
                     .duskHover()
-                    .accessibilityLabel(uiString("terminal"))
+                    .accessibilityLabel(uiString("terminal", table: .common))
                 }
                 Composer(vm: vm, s: s, show: { show($0) })
             }
@@ -152,7 +152,7 @@ struct Workspace: View {
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(.cancelAction)
-                .accessibilityLabel(uiString("close_menu"))
+                .accessibilityLabel(uiString("close_menu", table: .chat))
                 .transition(.opacity)
                 HStack(spacing: 0) {
                     chats(s, closable: true)
@@ -207,13 +207,13 @@ struct Workspace: View {
     /// ⌘N new chat, ⌘F search chats, ⌘, settings. ⌘↩ belongs to the send button.
     private var shortcuts: some View {
         Group {
-            Button(uiString("new_chat")) {
+            Button(uiString("new_chat", table: .chat)) {
                 guard vm.state != nil else { return }
                 drawer = false
                 vm.execute(.new)
             }
             .keyboardShortcut("n", modifiers: .command)
-            Button(uiString("search")) {
+            Button(uiString("search", table: .chat)) {
                 guard vm.state != nil else { return }
                 search = true
                 if width == .regular {
@@ -224,7 +224,7 @@ struct Workspace: View {
                 }
             }
             .keyboardShortcut("f", modifiers: .command)
-            Button(uiString("settings")) {
+            Button(uiString("settings", table: .common)) {
                 if vm.state != nil { show(.settings) }
             }
             .keyboardShortcut(",", modifiers: .command)
@@ -244,7 +244,7 @@ private struct Header: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ActionButton("list", label: uiString("chat_list"), action: menu)
+            ActionButton("list", label: uiString("chat_list", table: .chat), action: menu)
             Button {
                 show(.chat)
             } label: {
@@ -269,7 +269,7 @@ private struct Header: View {
             .duskHover()
             .accessibilityIdentifier("chatMenu")
             if !s.messages.isEmpty {
-                ActionButton("magnifying_glass", label: uiString("navigator"), tint: Dusk.secondary) { show(.navigator) }
+                ActionButton("magnifying_glass", label: uiString("navigator", table: .chat), tint: Dusk.secondary) { show(.navigator) }
             }
             ring
         }
@@ -280,11 +280,11 @@ private struct Header: View {
     /// Permission mode and environment, or how the provider is connected, then the project.
     private var status: String {
         let base = if s.remote, s.settings.terminalTool, mode != .ask {
-            uiString(mode.title) + (s.shell ? " · a-Shell" : " · iOS")
+            uiString(mode.title, table: .terminal) + (s.shell ? " · a-Shell" : " · iOS")
         } else if s.remote {
-            uiString("https")
+            uiString("https", table: .chat)
         } else {
-            uiString("no_server")
+            uiString("no_server", table: .chat)
         }
         return base + (s.project.map { " · " + $0.name } ?? "")
     }
@@ -327,7 +327,7 @@ private struct Header: View {
         }
         .buttonStyle(.plain)
         .duskHover()
-        .accessibilityLabel(uiString("context"))
+        .accessibilityLabel(uiString("context", table: .common))
         .accessibilityValue(label)
     }
 }
@@ -360,27 +360,27 @@ private struct ChatList: View {
             HStack {
                 Brand()
                 Spacer()
-                if closable { ActionButton("x", label: uiString("close_menu"), action: close) }
+                if closable { ActionButton("x", label: uiString("close_menu", table: .chat), action: close) }
             }
             .frame(minHeight: 44)
             .padding(EdgeInsets(top: 6, leading: 8, bottom: 12, trailing: 0))
-            SheetOption(icon: "plus", title: uiString("new_chat"), color: Dusk.amber) {
+            SheetOption(icon: "plus", title: uiString("new_chat", table: .chat), color: Dusk.amber) {
                 filter = ""
                 select(.new)
             }
             .duskHover()
             .accessibilityIdentifier("newChat")
-            SheetOption(icon: "folder", title: uiString("projects"), hint: s.project?.name) { open(.projects) }
+            SheetOption(icon: "folder", title: uiString("projects", table: .common), hint: s.project?.name) { open(.projects) }
                 .duskHover()
                 .accessibilityIdentifier("projects")
             field
             if !s.projects.isEmpty { projects }
-            SheetSection(uiString("recent"))
+            SheetSection(uiString("recent", table: .chat))
             ScrollView {
                 LazyVStack(spacing: 0) {
                     let chats = chats
                     if chats.isEmpty {
-                        Text(uiString("no_chats"))
+                        Text(uiString("no_chats", table: .chat))
                             .font(Dusk.text(16))
                             .foregroundStyle(Dusk.muted)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -388,9 +388,9 @@ private struct ChatList: View {
                     }
                     ForEach(chats) { chat in
                         SheetOption(title: chat.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                        ? uiString("new_chat") : chat.title,
+                                        ? uiString("new_chat", table: .chat) : chat.title,
                                     selected: chat.id == s.active,
-                                    hint: s.generating == chat.id ? uiString("generating") : s.project(for: chat.id)?.name) {
+                                    hint: s.generating == chat.id ? uiString("generating", table: .chat) : s.project(for: chat.id)?.name) {
                             filter = ""
                             select(.select(id: chat.id))
                         }
@@ -400,9 +400,9 @@ private struct ChatList: View {
             }
             .scrollDismissesKeyboard(.interactively)
             Dusk.line.frame(height: 1)
-            SheetOption(icon: "terminal_window", title: uiString("terminal")) { open(.terminal) }
+            SheetOption(icon: "terminal_window", title: uiString("terminal", table: .common)) { open(.terminal) }
                 .duskHover()
-            SheetOption(icon: "gear_six", title: uiString("settings")) { open(.settings) }
+            SheetOption(icon: "gear_six", title: uiString("settings", table: .common)) { open(.settings) }
                 .duskHover()
         }
         .padding(.horizontal, 14)
@@ -413,13 +413,13 @@ private struct ChatList: View {
     private var field: some View {
         HStack(spacing: 10) {
             Glyph("magnifying_glass", size: 19, color: Dusk.muted)
-            TextField("", text: $filter, prompt: Text(uiString("search")).foregroundStyle(Dusk.muted))
+            TextField("", text: $filter, prompt: Text(uiString("search", table: .chat)).foregroundStyle(Dusk.muted))
                 .font(Dusk.text(15))
                 .foregroundStyle(Dusk.ink)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
                 .focused($searching)
-                .accessibilityLabel(uiString("search"))
+                .accessibilityLabel(uiString("search", table: .chat))
         }
         .padding(12)
         .background(Dusk.surface, in: RoundedRectangle(cornerRadius: 12))
@@ -430,7 +430,7 @@ private struct ChatList: View {
     private var projects: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 6) {
-                chip(uiString("all_messages"), nil)
+                chip(uiString("all_messages", table: .chat), nil)
                 ForEach(s.projects) { project in chip(project.name, project.id) }
             }
             .padding(.vertical, 2)

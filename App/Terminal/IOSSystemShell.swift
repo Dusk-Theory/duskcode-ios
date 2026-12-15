@@ -192,7 +192,7 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
     }
 
     private func failure(_ message: String, _ start: DispatchTime) -> ShellOutput {
-        ShellOutput(stdout: "", stderr: message, text: uiString("execution_error", message), code: nil,
+        ShellOutput(stdout: "", stderr: message, text: uiString("execution_error", table: .terminal, message), code: nil,
                     elapsed: Self.milliseconds(since: start))
     }
 
@@ -282,9 +282,9 @@ final class ShellRun: @unchecked Sendable {
             let text = String(decoding: merged, as: UTF8.self)
             switch _reason {
             case .timeout:
-                return ShellOutput(stdout: out, stderr: err, text: uiString("timed_out", text), code: nil, elapsed: elapsed)
+                return ShellOutput(stdout: out, stderr: err, text: uiString("timed_out", table: .terminal, text), code: nil, elapsed: elapsed)
             case .capped:
-                return ShellOutput(stdout: out, stderr: err, text: uiString("output_capped", capped ?? text),
+                return ShellOutput(stdout: out, stderr: err, text: uiString("output_capped", table: .terminal, capped ?? text),
                                    code: nil, elapsed: elapsed)
             case .cancelled, .none:
                 return ShellOutput(stdout: out, stderr: err, text: text, code: status, elapsed: elapsed)

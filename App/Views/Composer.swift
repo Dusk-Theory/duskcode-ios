@@ -47,7 +47,7 @@ struct Composer: View {
             .buttonStyle(.plain)
             .disabled(!enabled)
             .keyboardShortcut(.return, modifiers: .command)
-            .accessibilityLabel(uiString(busy ? "stop" : "send"))
+            .accessibilityLabel(uiString(busy ? "stop" : "send", table: .common))
         }
         .padding(compact ? 2 : 6)
         .background(Dusk.surface, in: shape)
@@ -80,11 +80,11 @@ struct Composer: View {
                     .focused($focused)
                     .padding(.vertical, 6)
                     .accessibilityIdentifier("draft")
-                    .accessibilityLabel(uiString("ask_code"))
+                    .accessibilityLabel(uiString("ask_code", table: .composer))
             }
             .overlay(alignment: .topLeading) {
                 if draft.isEmpty {
-                    Text(uiString("ask_code"))
+                    Text(uiString("ask_code", table: .composer))
                         .font(Dusk.text(16))
                         .foregroundStyle(Dusk.muted)
                         .padding(.leading, 5)
@@ -97,9 +97,9 @@ struct Composer: View {
 
     private var pickers: some View {
         HStack(spacing: 0) {
-            ActionButton("plus", label: uiString("examples"), tint: Dusk.secondary) { show(.prompts) }
+            ActionButton("plus", label: uiString("examples", table: .composer), tint: Dusk.secondary) { show(.prompts) }
             picker("cpu", s.model) { show(s.remote ? .model : .provider) }
-            picker("gauge", s.settings.effort.prefix(1).uppercased() + s.settings.effort.dropFirst()) { show(.effort) }
+            picker("gauge", effortTitle(s.settings.effort)) { show(.effort) }
         }
         .padding(.trailing, 48)
     }

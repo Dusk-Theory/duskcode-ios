@@ -280,13 +280,13 @@ private struct CodeCard: View, Equatable {
                 .buttonStyle(.plain)
                 if !streaming, shells.contains(language.lowercased()),
                    !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, code.count <= 8192 {
-                    ActionButton("play", label: uiString("run_block"), tint: console.busy ? Dusk.muted : Dusk.mint) {
+                    ActionButton("play", label: uiString("run_block", table: .chat), tint: console.busy ? Dusk.muted : Dusk.mint) {
                         confirm = true
                     }
                     .disabled(console.busy)
                 }
-                ActionButton("wrap", label: uiString("wrap"), tint: wrap ? Dusk.amber : Dusk.muted) { wrapped = !wrap }
-                CopyButton(text: code, label: uiString("copy_code"))
+                ActionButton("wrap", label: uiString("wrap", table: .settings), tint: wrap ? Dusk.amber : Dusk.muted) { wrapped = !wrap }
+                CopyButton(text: code, label: uiString("copy_code", table: .chat))
             }
             .padding(.leading, 8)
             .background(Dusk.surface)
@@ -305,7 +305,7 @@ private struct CodeCard: View, Equatable {
             }
             if running, console.busy {
                 ProgressView().progressViewStyle(.linear).tint(Dusk.amber)
-                Button(uiString(termux ? "stop_waiting" : "stop")) { console.cancel() }
+                Button(termux ? uiString("stop_waiting", table: .terminal) : uiString("stop", table: .common)) { console.cancel() }
                     .font(Dusk.text(14, .medium))
                     .padding(.horizontal, 14)
                     .frame(minHeight: 44)
@@ -328,11 +328,11 @@ private struct CodeCard: View, Equatable {
         .background(Dusk.panel)
         .clipShape(shape)
         .overlay(shape.strokeBorder(Dusk.line, lineWidth: 1))
-        .alert(uiString("run_question"), isPresented: $confirm) {
-            Button(uiString("cancel"), role: .cancel) {}
-            Button(uiString("run")) { run(code) }
+        .alert(uiString("run_question", table: .terminal), isPresented: $confirm) {
+            Button(uiString("cancel", table: .common), role: .cancel) {}
+            Button(uiString("run", table: .common)) { run(code) }
         } message: {
-            Text([termux ? "a-Shell" : "iOS · sh", project?.path, "", code, "", uiString("review_command")]
+            Text([termux ? "a-Shell" : "iOS · sh", project?.path, "", code, "", uiString("review_command", table: .terminal)]
                 .compactMap { $0 }.joined(separator: "\n"))
         }
     }

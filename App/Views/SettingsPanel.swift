@@ -21,18 +21,18 @@ struct Models: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SheetLink(uiString("load_models"), action: load)
+            SheetLink(uiString("load_models", table: .settings), action: load)
                 .disabled(loading || endpoint.isBlank)
             if !status.isEmpty { Hint(diagnostic(status)) }
             if !choices.isEmpty {
                 if choices.count > 6 {
-                    SheetField(label: uiString("find_model"), value: $query, code: true)
+                    SheetField(label: uiString("find_model", table: .settings), value: $query, code: true)
                 }
                 let found = choices.filter { query.isEmpty || $0.id.localizedCaseInsensitiveContains(query) }
                 BoundedScroll(maxHeight: 220) {
                     LazyVStack(spacing: 0) {
                         ForEach(found) { model in
-                            SheetOption(icon: "cpu", title: model.id, hint: model.limit.map { uiString("model_window", $0) }) {
+                            SheetOption(icon: "cpu", title: model.id, hint: model.limit.map { uiString("model_window", table: .settings, $0) }) {
                                 select(model.id)
                                 reset()
                             }
@@ -57,13 +57,13 @@ struct Models: View {
     private func load() {
         request?.cancel()
         loading = true
-        status = uiString("checking")
+        status = uiString("checking", table: .settings)
         request = Task {
             do {
                 let found = try await vm.models(endpoint: endpoint, key: key)
                 guard !Task.isCancelled else { return }
                 choices = found
-                status = uiString("models_count", found.count)
+                status = uiString("models_count", table: .settings, found.count)
             } catch is CancellationError {
                 return
             } catch {
@@ -84,18 +84,18 @@ private struct AShellAccess: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if available == false {
-                Hint(uiString("termux_missing"))
-                SheetLink(uiString("get_ashell")) { open("https://apps.apple.com/app/a-shell/id1473805438") }
+                Hint(uiString("ashell_missing", table: .settings))
+                SheetLink(uiString("get_ashell", table: .settings)) { open("https://apps.apple.com/app/a-shell/id1473805438") }
             } else {
-                Hint(uiString("termux_setup", AShellShortcut.shortcutName))
+                Hint(uiString("ashell_setup", table: .settings, AShellShortcut.shortcutName))
                 Text(AShellShortcut.shortcutName)
                     .font(Dusk.mono(14))
                     .foregroundStyle(Dusk.mint)
                     .textSelection(.enabled)
                     .padding(.horizontal, 6)
                 HStack(spacing: 0) {
-                    SheetLink(uiString("open_shortcuts")) { open("shortcuts://") }
-                    SheetLink(uiString("open_ashell")) { open("ashell:") }
+                    SheetLink(uiString("open_shortcuts", table: .settings)) { open("shortcuts://") }
+                    SheetLink(uiString("open_ashell", table: .settings)) { open("ashell:") }
                 }
             }
         }
@@ -151,7 +151,7 @@ struct SettingsPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(Self.sections.enumerated()), id: \.offset) { index, section in
-                SheetOption(icon: section.icon, title: uiString(section.title),
+                SheetOption(icon: section.icon, title: uiString(section.title, table: .settings),
                             color: expanded == index ? Dusk.amber : Dusk.ink, hint: hint(index)) {
                     withAnimation(.easeOut(duration: 0.2)) { expanded = expanded == index ? -1 : index }
                 }
@@ -190,94 +190,94 @@ struct SettingsPanel: View {
 
     private func hint(_ index: Int) -> String {
         switch index {
-        case 0: uiString("chat_zoom", prefs.zoom)
-        case 1: remote ? (prefs.remoteModel.isEmpty ? "Chat Completions" : prefs.remoteModel) : uiString("disconnected")
-        case 2: prefs.prompt.isEmpty ? uiString("disabled") : uiString("characters", prefs.prompt.count)
-        case 3: uiString("auto_context")
-        default: environment(prefs.termux) + (prefs.terminalTool ? " · " + uiString(vm.commands.mode.title) : uiString("manual_suffix"))
+        case 0: uiString("chat_zoom", table: .settings, prefs.zoom)
+        case 1: remote ? (prefs.remoteModel.isEmpty ? "Chat Completions" : prefs.remoteModel) : uiString("disconnected", table: .settings)
+        case 2: prefs.prompt.isEmpty ? uiString("disabled", table: .settings) : uiPlural("characters", count: prefs.prompt.count, table: .settings)
+        case 3: uiString("auto_context", table: .settings)
+        default: environment(prefs.termux) + (prefs.terminalTool ? " · " + uiString(vm.commands.mode.title, table: .terminal) : uiString("manual_suffix", table: .settings))
         }
     }
 
     // MARK: Sections
 
     @ViewBuilder private var appearance: some View {
-        SheetSection(uiString("language"))
-        SheetSegment(labels: [uiString("system_language"), "English", uiString("language_ru")],
+        SheetSection(uiString("language", table: .settings))
+        SheetSegment(labels: [uiString("system_language", table: .settings), "English", uiString("language_ru", table: .settings)],
                      current: AppLanguage.tags.firstIndex(of: language) ?? 0) { language = AppLanguage.tags[$0] }
-        SheetSection(uiString("text_size"))
+        SheetSection(uiString("text_size", table: .settings))
         let presets = [82, 100, 125]
-        SheetSegment(labels: [uiString("small"), uiString("medium"), uiString("large")],
+        SheetSegment(labels: [uiString("small", table: .settings), uiString("medium", table: .settings), uiString("large", table: .settings)],
                      current: presets.firstIndex(of: prefs.zoom) ?? -1) { prefs.zoom = presets[$0] }
-        Text(uiString("sample_message"))
+        Text(uiString("sample_message", table: .settings))
             .font(Dusk.text(16 * CGFloat(prefs.zoom) / 100))
             .padding(10)
-        Hint(uiString("zoom_hint"))
-        SheetToggle(title: uiString("wrap"), enabled: $prefs.wrapCode)
+        Hint(uiString("zoom_hint", table: .settings))
+        SheetToggle(title: uiString("wrap", table: .settings), enabled: $prefs.wrapCode)
     }
 
     @ViewBuilder private var provider: some View {
-        SheetToggle(title: uiString("custom_provider"), enabled: $remote)
+        SheetToggle(title: uiString("custom_provider", table: .settings), enabled: $remote)
         if remote {
             SheetField(label: "Base URL · https://…/v1", value: Binding(get: { prefs.endpoint }, set: { text in
                 let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 if prefs.endpoint != trimmed { key = nil }
                 prefs.endpoint = trimmed
             }), kind: .url)
-            SheetField(label: uiString("model_id"), value: Binding(get: { prefs.remoteModel }, set: {
+            SheetField(label: uiString("model_id", table: .settings), value: Binding(get: { prefs.remoteModel }, set: {
                 prefs.remoteModel = $0.trimmingCharacters(in: .whitespacesAndNewlines)
             }), code: true)
-            SheetField(label: key == nil && s.hasKey && prefs.endpoint == s.settings.endpoint ? uiString("key_memory") : uiString("api_key"),
+            SheetField(label: key == nil && s.hasKey && prefs.endpoint == s.settings.endpoint ? uiString("key_memory", table: .settings) : uiString("api_key", table: .settings),
                        value: Binding(get: { key ?? "" }, set: { key = $0 }), kind: .secret)
-            SheetToggle(title: uiString("remember_provider"), enabled: $prefs.rememberProvider)
-            Hint(uiString(prefs.rememberProvider ? "key_stored" : "key_temporary"))
-            Hint(uiString("provider_disclosure"))
+            SheetToggle(title: uiString("remember_provider", table: .settings), enabled: $prefs.rememberProvider)
+            Hint(uiString(prefs.rememberProvider ? "key_stored" : "key_temporary", table: .settings))
+            Hint(uiString("provider_disclosure", table: .settings))
             Models(endpoint: prefs.endpoint, key: key, vm: vm) { prefs.remoteModel = $0 }
-            SheetToggle(title: uiString("stream"), enabled: $prefs.stream)
-            SheetToggle(title: uiString("send_effort"), enabled: $prefs.sendEffort)
+            SheetToggle(title: uiString("stream", table: .settings), enabled: $prefs.stream)
+            SheetToggle(title: uiString("send_effort", table: .settings), enabled: $prefs.sendEffort)
         } else {
-            Hint(uiString("offline_hint"))
+            Hint(uiString("offline_hint", table: .settings))
         }
     }
 
     @ViewBuilder private var prompt: some View {
-        SheetField(label: uiString("system_instruction"), value: $prefs.prompt, multiline: true)
-        Hint(uiString("prompt_scope"))
+        SheetField(label: uiString("system_instruction", table: .settings), value: $prefs.prompt, multiline: true)
+        Hint(uiString("prompt_scope", table: .settings))
     }
 
     @ViewBuilder private var limits: some View {
         let current = prefs.remoteModel == s.settings.remoteModel && prefs.endpoint == s.settings.endpoint
-        Hint(uiString("auto_limit") + (current ? prefs.windowDescription : uiString("after_save")))
-        SheetField(label: uiString("output_limit"), value: digits($output, 7), kind: .number)
-        Hint(uiString("server_wait", prefs.timeout))
+        Hint(uiString("auto_limit", table: .settings) + (current ? prefs.windowDescription : uiString("after_save", table: .settings)))
+        SheetField(label: uiString("output_limit", table: .settings), value: digits($output, 7), kind: .number)
+        Hint(uiString("server_wait", table: .settings, prefs.timeout))
         Slider(value: Binding(get: { Double(prefs.timeout) }, set: { prefs.timeout = Int($0) }), in: 5...600, step: 1)
             .padding(.horizontal, 6)
-            .accessibilityLabel(uiString("server_wait", prefs.timeout))
+            .accessibilityLabel(uiString("server_wait", table: .settings, prefs.timeout))
     }
 
     @ViewBuilder private var tools: some View {
         SheetSegment(labels: [environment(false), environment(true)], current: prefs.termux ? 1 : 0) { prefs.termux = $0 == 1 }
         if let project = s.project {
-            Hint(uiString("project_override", project.name, environment(s.shell)))
+            Hint(uiString("project_override", table: .settings, project.name, environment(s.shell)))
         }
         if prefs.termux || s.project?.termux == true {
             AShellAccess()
         } else {
-            Hint(uiString("android_shell"))
+            Hint(uiString("builtin_shell_hint", table: .settings))
         }
-        SheetToggle(title: uiString("allow_tools"), enabled: $prefs.terminalTool)
-        Hint(uiString("permissions_path"))
-        SheetField(label: uiString("command_budget"), value: digits($steps, 6), kind: .number)
+        SheetToggle(title: uiString("allow_tools", table: .settings), enabled: $prefs.terminalTool)
+        Hint(uiString("permissions_path", table: .settings))
+        SheetField(label: uiString("command_budget", table: .settings), value: digits($steps, 6), kind: .number)
         let presets = ["100", "500", "0"]
-        SheetSegment(labels: ["100", "500", uiString("no_limit")], current: presets.firstIndex(of: steps) ?? -1) { steps = presets[$0] }
-        Hint(uiString("command_budget_hint"))
-        SheetOption(icon: "gear_six", title: uiString("agent_channel"), hint: uiString("agent_hint")) {
+        SheetSegment(labels: ["100", "500", uiString("no_limit", table: .settings)], current: presets.firstIndex(of: steps) ?? -1) { steps = presets[$0] }
+        Hint(uiString("command_budget_hint", table: .settings))
+        SheetOption(icon: "gear_six", title: uiString("agent_channel", table: .background), hint: uiString("agent_hint", table: .settings)) {
             open(UIApplication.openNotificationSettingsURLString)
         }
-        Hint(uiString("command_wait", prefs.commandTimeout))
+        Hint(uiString("command_wait", table: .settings, prefs.commandTimeout))
         Slider(value: Binding(get: { Double(prefs.commandTimeout) }, set: { prefs.commandTimeout = Int($0) }), in: 1...300, step: 1)
             .padding(.horizontal, 6)
-            .accessibilityLabel(uiString("command_wait", prefs.commandTimeout))
-        SheetOption(icon: "cpu", title: uiString("agent_battery"), hint: uiString("agent_battery_hint")) {
+            .accessibilityLabel(uiString("command_wait", table: .settings, prefs.commandTimeout))
+        SheetOption(icon: "cpu", title: uiString("agent_battery", table: .settings), hint: uiString("agent_battery_hint", table: .settings)) {
             open(UIApplication.openSettingsURLString)
         }
     }

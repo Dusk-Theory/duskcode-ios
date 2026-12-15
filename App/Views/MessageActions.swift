@@ -13,14 +13,14 @@ struct MessageActions: View {
         let user = message.role == "user"
         HStack(spacing: 0) {
             if user { Spacer(minLength: 0) }
-            CopyButton(text: message.content, label: uiString(user ? "copy_message" : "copy_response"))
-            ActionButton("pin", label: uiString(message.pinned ? "unpin" : "pin"),
+            CopyButton(text: message.content, label: uiString(user ? "copy_message" : "copy_response", table: .chat))
+            ActionButton("pin", label: uiString(message.pinned ? "unpin" : "pin", table: .chat),
                          tint: message.pinned ? Dusk.amber : Dusk.muted) {
                 vm.execute(.pin(chat: s.active, id: message.id, pinned: !message.pinned))
             }
-            ActionButton("fork", label: uiString("fork"), tint: Dusk.muted) { fork = true }
+            ActionButton("fork", label: uiString("fork", table: .chat), tint: Dusk.muted) { fork = true }
             if user {
-                ActionButton("pencil", label: uiString("reuse"), tint: Dusk.muted) {
+                ActionButton("pencil", label: uiString("reuse", table: .chat), tint: Dusk.muted) {
                     vm.edit([vm.draft, message.content]
                         .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
                         .joined(separator: "\n"))
@@ -30,13 +30,13 @@ struct MessageActions: View {
             }
         }
         .padding(.bottom, 6)
-        .alert(uiString("fork"), isPresented: $fork) {
-            Button(uiString("cancel"), role: .cancel) {}
-            Button(uiString("create_branch")) {
-                vm.execute(.fork(chat: s.active, id: message.id, title: uiString("branch", String(s.title.prefix(60)))))
+        .alert(uiString("fork", table: .chat), isPresented: $fork) {
+            Button(uiString("cancel", table: .common), role: .cancel) {}
+            Button(uiString("create_branch", table: .chat)) {
+                vm.execute(.fork(chat: s.active, id: message.id, title: uiString("branch", table: .chat, String(s.title.prefix(60)))))
             }
         } message: {
-            Text(uiString("fork_hint"))
+            Text(uiString("fork_hint", table: .chat))
         }
     }
 }

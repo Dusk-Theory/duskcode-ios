@@ -87,7 +87,7 @@ final class AgentRuns {
             }
             let outcome = result
             finish()
-            if let outcome { notify(uiString(outcome)) }
+            if let outcome { notify(uiString(outcome, table: .background)) }
             return
         }
         lastChat = generating
@@ -160,13 +160,13 @@ final class AgentRuns {
         release()
         // The continued task, where there is one, keeps the run going on its own.
         guard progress?.id == id, continued == nil else { return }
-        if !visible { notify(uiString("agent_timeout")) }
+        if !visible { notify(uiString("agent_timeout", table: .background)) }
         stop(id: id, timeout: true)
     }
 
     private static func describe(_ run: RunProgress) -> String {
-        if run.step == 0 { return uiString("agent_working") }
-        return run.waiting ? uiString("agent_waiting", run.step) : uiString("agent_step", run.step)
+        if run.step == 0 { return uiString("agent_working", table: .background) }
+        return run.waiting ? uiString("agent_waiting", table: .background, run.step) : uiString("agent_step", table: .background, run.step)
     }
 
     // MARK: Continued processing (iOS 26)
@@ -182,8 +182,8 @@ final class AgentRuns {
         }
         guard Self.registered else { return }
         let request = BGContinuedProcessingTaskRequest(identifier: Self.taskIdentifier,
-                                                       title: uiString("agent_channel"),
-                                                       subtitle: uiString("agent_working"))
+                                                       title: uiString("agent_channel", table: .background),
+                                                       subtitle: uiString("agent_working", table: .background))
         request.strategy = .fail
         try? BGTaskScheduler.shared.submit(request)
         #endif
@@ -208,7 +208,7 @@ final class AgentRuns {
     private func continuedExpired(_ id: String) {
         completeContinued(success: false)
         guard progress?.id == id else { return }
-        if !visible { notify(uiString("agent_timeout")) }
+        if !visible { notify(uiString("agent_timeout", table: .background)) }
         stop(id: id, timeout: true)
     }
 
@@ -218,7 +218,7 @@ final class AgentRuns {
         // No total is known: approach the end without reaching it.
         let completed = Int64(1000 - 1000 / (1 + Double(ticks) / 40))
         if completed > task.progress.completedUnitCount { task.progress.completedUnitCount = min(999, completed) }
-        task.updateTitle(uiString("agent_channel"), subtitle: text)
+        task.updateTitle(uiString("agent_channel", table: .background), subtitle: text)
         #endif
     }
 
@@ -235,7 +235,7 @@ final class AgentRuns {
     // MARK: Notifications
 
     private func registerCategory() {
-        let stop = UNNotificationAction(identifier: Self.stopAction, title: uiString("stop"), options: [.destructive])
+        let stop = UNNotificationAction(identifier: Self.stopAction, title: uiString("stop", table: .common), options: [.destructive])
         let category = UNNotificationCategory(identifier: Self.category, actions: [stop], intentIdentifiers: [])
         UNUserNotificationCenter.current().setNotificationCategories([category])
     }
@@ -249,7 +249,7 @@ final class AgentRuns {
 
     private func post(_ identifier: String, _ text: String, run: String?, level: UNNotificationInterruptionLevel) {
         let content = UNMutableNotificationContent()
-        content.title = uiString("agent_channel")
+        content.title = uiString("agent_channel", table: .background)
         content.body = text
         content.threadIdentifier = "agent"
         content.interruptionLevel = level

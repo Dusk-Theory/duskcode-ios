@@ -78,7 +78,7 @@ struct Conversation: View {
         .overlay(alignment: .bottom) {
             ZStack {
                 if !follow, !atEnd {
-                    ActionButton("arrow_down", label: uiString("jump_latest")) {
+                    ActionButton("arrow_down", label: uiString("jump_latest", table: .chat)) {
                         follow = true
                         withAnimation { proxy.scrollTo(Self.bottom, anchor: .bottom) }
                     }
@@ -160,7 +160,7 @@ private struct LiveAnswer: View {
             if s.partial.isEmpty {
                 HStack(spacing: 10) {
                     ProgressView().controlSize(.small).tint(Dusk.iris)
-                    Text(uiString("responding", duration(elapsed)))
+                    Text(uiString("responding", table: .chat, duration(elapsed)))
                         .font(Dusk.text(14 * zoom))
                         .monospacedDigit()
                         .foregroundStyle(Dusk.muted)
@@ -204,11 +204,11 @@ private struct Welcome: View {
                 .resizable()
                 .frame(width: 52, height: 52)
                 .accessibilityHidden(true)
-            Text(uiString(greeting))
+            Text(uiString(greeting, table: .chat))
                 .font(Dusk.serifItalic(32 * zoom))
                 .lineSpacing(Dusk.lineGap(32, 40) * zoom)
                 .padding(.top, 20)
-            Text(uiString("welcome"))
+            Text(uiString("welcome", table: .chat))
                 .font(Dusk.text(14 * zoom))
                 .lineSpacing(Dusk.lineGap(14, 21) * zoom)
                 .foregroundStyle(Dusk.muted)
@@ -221,7 +221,7 @@ private struct Welcome: View {
 
 /// "12.3 s" under a minute, "2 min 05 s" above (strings `seconds` and `minutes`).
 func duration(_ ms: Int64) -> String {
-    ms < 60000 ? uiString("seconds", Int(ms / 1000), Int(ms / 100 % 10)) : uiString("minutes", Int(ms / 60000), Int(ms / 1000 % 60))
+    ms < 60000 ? uiString("seconds", table: .chat, Int(ms / 1000), Int(ms / 100 % 10)) : uiString("minutes", table: .chat, Int(ms / 60000), Int(ms / 1000 % 60))
 }
 
 /// The mark and how long the answer took, or is taking.
@@ -237,7 +237,7 @@ private struct Speaker: View {
                 .resizable()
                 .frame(width: 23, height: 23)
                 .accessibilityHidden(true)
-            Text(elapsed.map { uiString(running ? "responding" : "took", duration($0)) } ?? uiString("untimed"))
+            Text(elapsed.map { uiString(running ? "responding" : "took", table: .chat, duration($0)) } ?? uiString("untimed", table: .chat))
                 .font(Dusk.text(15 * zoom, .semibold))
                 .monospacedDigit()
                 .foregroundStyle(Dusk.iris)

@@ -19,9 +19,9 @@ struct MessageIndex: View {
             return (filter == 0 || filter == 1 && message.role == "user" || filter == 2 && message.pinned)
                 && (needle.isEmpty || message.content.range(of: needle, options: .caseInsensitive) != nil)
         }
-        SheetField(label: uiString("find_messages"), value: $query)
+        SheetField(label: uiString("find_messages", table: .chat), value: $query)
         HStack(spacing: 6) {
-            ForEach(Array([uiString("all_messages"), uiString("prompts_only"), uiString("pinned_count", pins)].enumerated()),
+            ForEach(Array([uiString("all_messages", table: .chat), uiString("prompts_only", table: .chat), uiString("pinned_count", table: .chat, pins)].enumerated()),
                     id: \.offset) { index, label in
                 let selected = filter == index
                 Button { filter = index } label: {
@@ -41,14 +41,14 @@ struct MessageIndex: View {
             }
             Spacer(minLength: 0)
         }
-        if matches.isEmpty { Hint(uiString("no_messages")) }
+        if matches.isEmpty { Hint(uiString("no_messages", table: .chat)) }
         LazyVStack(spacing: 0) {
             ForEach(matches, id: \.self) { index in
                 let message = s.messages[index]
                 let excerpt = Self.excerpt(message.content, around: needle)
                 SheetOption(icon: message.pinned ? "pin" : nil, title: excerpt,
                             color: message.pinned ? Dusk.amber : Dusk.ink,
-                            hint: (message.role == "user" ? uiString("you") : "Duskcode") + " · #\(index + 1)") {
+                            hint: (message.role == "user" ? uiString("you", table: .chat) : "Duskcode") + " · #\(index + 1)") {
                     jump(index)
                 }
             }

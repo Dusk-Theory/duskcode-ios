@@ -26,7 +26,7 @@ func diagnostic(_ message: String) -> String {
     let parts = message.dropFirst(5).split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
     let name = String(parts.first ?? "")
     guard let key = renamed[name] ?? (core.contains(name) ? "core_" + name : nil) else { return message }
-    return parts.count > 1 ? uiString(key, String(parts[1])) : uiString(key)
+    return parts.count > 1 ? uiString(key, table: .diagnostics, String(parts[1])) : uiString(key, table: .diagnostics)
 }
 
 // Preserve the metadata already stored by versions through 0.4.
@@ -37,16 +37,16 @@ private let oldStats = try? NSRegularExpression(pattern: #"^(.*) · (\d+) сим
 func messageDetail(_ detail: String) -> String {
     if detail.hasPrefix("dusk.meter:") {
         let parts = detail.split(separator: ":", maxSplits: 3, omittingEmptySubsequences: false).map(String.init)
-        if parts.count == 4 { return messageDetail(parts[3]) + "\n" + uiString("reported_usage", parts[1], parts[2]) }
+        if parts.count == 4 { return messageDetail(parts[3]) + "\n" + uiString("reported_usage", table: .diagnostics, parts[1], parts[2]) }
     }
-    if detail == "Остановлено" { return uiString("core_stopped") }
+    if detail == "Остановлено" { return uiString("core_stopped", table: .diagnostics) }
     if detail.hasPrefix("dusk.stats:") {
         let parts = detail.split(separator: ":", maxSplits: 3, omittingEmptySubsequences: false).map(String.init)
-        if parts.count == 4 { return uiString("stats", parts[3], parts[1], parts[2]) }
+        if parts.count == 4 { return uiString("stats", table: .diagnostics, parts[3], parts[1], parts[2]) }
     }
     let text = detail as NSString
     if let match = oldStats?.firstMatch(in: detail, range: NSRange(location: 0, length: text.length)), match.numberOfRanges == 4 {
-        return uiString("stats", text.substring(with: match.range(at: 1)), text.substring(with: match.range(at: 2)),
+        return uiString("stats", table: .diagnostics, text.substring(with: match.range(at: 1)), text.substring(with: match.range(at: 2)),
                         text.substring(with: match.range(at: 3)))
     }
     return diagnostic(detail)

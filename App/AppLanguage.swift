@@ -25,6 +25,13 @@ final class AppLanguage: @unchecked Sendable {
     /// The locale for `\.locale` and number formatting.
     var locale: Locale { tag.isEmpty ? .autoupdatingCurrent : Locale(identifier: tag) }
 
+    /// The locale whose plural rules match the strings shown: the chosen language, or the
+    /// localization iOS picked for the app. The device locale is not enough, as an English
+    /// device with Русский chosen here needs Russian plural forms.
+    fileprivate var pluralLocale: Locale {
+        Locale(identifier: tag.isEmpty ? Bundle.main.preferredLocalizations.first ?? "en" : tag)
+    }
+
     func apply(_ tag: String) {
         guard Self.tags.contains(tag), tag != self.tag else { return }
         UserDefaults.standard.set(tag, forKey: Self.key)
@@ -32,9 +39,9 @@ final class AppLanguage: @unchecked Sendable {
         self.tag = tag
     }
 
-    fileprivate func string(_ key: String) -> String {
+    fileprivate func string(_ key: String, table: StringTable) -> String {
         _ = tag
-        return bundle.localizedString(forKey: key, value: nil, table: nil)
+        return bundle.localizedString(forKey: key, value: nil, table: table.rawValue)
     }
 
     private static func bundle(for tag: String) -> Bundle {
@@ -44,23 +51,46 @@ final class AppLanguage: @unchecked Sendable {
     }
 }
 
-/// A string from Localizable.xcstrings in the chosen language. Keys are the Android resource
-/// names (`R.string.new_chat` is `uiString("new_chat")`). Every placeholder in the catalog
-/// is `%@` (`%1$@`, `%2$@`…) and every argument is inserted as its description, so numbers
-/// and text can be passed as they are. Unwrap optionals first.
-func uiString(_ key: String, _ arguments: Any...) -> String {
-    let format = AppLanguage.shared.string(key)
+/// The string catalogs in App/Resources/Strings, one per area of the app, so features add
+/// their strings without touching each other's files. A key lives in exactly one table.
+enum StringTable: String, Sendable {
+    case activity = "Activity"
+    case background = "Background"
+    case chat = "Chat"
+    case common = "Common"
+    case composer = "Composer"
+    case context = "Context"
+    case diagnostics = "Diagnostics"
+    case projects = "Projects"
+    case settings = "Settings"
+    case terminal = "Terminal"
+}
+
+/// A string of `table` in the chosen language. Most keys are the Android resource names
+/// (`R.string.new_chat` is `uiString("new_chat", table: .chat)`). Every placeholder is `%@`
+/// (`%1$@`, `%2$@`…) and every argument is inserted as its description, so numbers and text
+/// can be passed as they are. Unwrap optionals first. scripts/check-strings.py checks keys
+/// and placeholders.
+func uiString(_ key: String, table: StringTable, _ arguments: Any...) -> String {
+    let format = AppLanguage.shared.string(key, table: table)
     guard !arguments.isEmpty else { return format }
     return String(format: format, arguments: arguments.map { String(describing: $0) as NSString })
+}
+
+/// A string with plural forms (one, few, many, other) for `count`. Its only placeholder is
+/// `%lld`, the count.
+func uiPlural(_ key: String, count: Int, table: StringTable) -> String {
+    let language = AppLanguage.shared
+    return String(format: language.string(key, table: table), locale: language.pluralLocale, count)
 }
 
 extension Snapshot {
     /// Title of the active chat, or "New chat".
     var title: String {
         let title = chats.first { $0.id == active }?.title ?? ""
-        return title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? uiString("new_chat") : title
+        return title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? uiString("new_chat", table: .chat) : title
     }
 
     /// The connected model, or "Connect".
-    var model: String { remote ? settings.remoteModel : uiString("connect") }
+    var model: String { remote ? settings.remoteModel : uiString("connect", table: .chat) }
 }

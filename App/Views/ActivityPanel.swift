@@ -30,9 +30,9 @@ struct AgentActivity: View {
                             Glyph("terminal_window", size: 18, color: failed > 0 ? Dusk.amber : Dusk.mint)
                         }
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(uiString("agent_actions", count)).font(Dusk.text(14, .medium)).foregroundStyle(Dusk.ink)
+                            Text(uiString("agent_actions", table: .activity, count)).font(Dusk.text(14, .medium)).foregroundStyle(Dusk.ink)
                             if edits > 0 || failed > 0 {
-                                Text(failed > 0 ? uiString("action_summary", edits, failed) : uiString("edit_count", edits))
+                                Text(failed > 0 ? uiString("action_summary", table: .activity, edits, failed) : uiString("edit_count", table: .activity, edits))
                                     .font(Dusk.text(12))
                                     .foregroundStyle(failed > 0 ? Dusk.amber : Dusk.muted)
                             }
@@ -46,21 +46,22 @@ struct AgentActivity: View {
                 .buttonStyle(.plain)
                 if expanded {
                     if visible < steps.count {
-                        SheetLink(uiString("older_steps", steps.count - visible)) { visible += 12 }
+                        SheetLink(uiString("older_steps", table: .activity, steps.count - visible)) { visible += 12 }
                     }
                     ForEach(max(steps.count - visible, 0)..<steps.count, id: \.self) { index in
                         StepRow(index: index + 1, step: steps[index])
                     }
                 }
                 if let cmd {
-                    let status = console.reviewed?.id == cmd.id ? "review_pending" : console.runningTool ? "running" : "waiting_command"
-                    Text(uiString("step_position", cmd.step, cmd.position, cmd.batch))
+                    let status = console.reviewed?.id == cmd.id ? uiString("review_pending", table: .activity)
+                        : console.runningTool ? uiString("running", table: .common) : uiString("waiting_command", table: .activity)
+                    Text(uiString("step_position", table: .terminal, cmd.step, cmd.position, cmd.batch))
                         .font(Dusk.text(12))
                         .foregroundStyle(Dusk.muted)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 4)
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(uiString(status)).font(Dusk.text(13)).foregroundStyle(Dusk.iris)
+                        Text(status).font(Dusk.text(13)).foregroundStyle(Dusk.iris)
                         Text(cmd.text)
                             .font(Dusk.mono(13))
                             .foregroundStyle(Dusk.ink)
@@ -89,7 +90,7 @@ private struct StepRow: View {
 
     var body: some View {
         let report = step.report
-        let status = step.stopped ? uiString("core_stopped") : report.code.map { uiString("exit_code", $0) } ?? uiString("error")
+        let status = step.stopped ? uiString("core_stopped", table: .diagnostics) : report.code.map { uiString("exit_code", table: .activity, $0) } ?? uiString("error", table: .common)
         SheetRule()
         VStack(alignment: .leading, spacing: 0) {
             Button {
@@ -138,7 +139,7 @@ struct ChangesPanel: View {
             ForEach(Array(changes.files.enumerated()), id: \.offset) { _, file in
                 FilePatch(file: file)
             }
-            if changes.partial { Hint(uiString("diff_partial")) }
+            if changes.partial { Hint(uiString("diff_partial", table: .activity)) }
         }
     }
 }
@@ -162,7 +163,7 @@ private struct FilePatch: View {
                         .lineLimit(expanded ? 6 : 1)
                         .truncationMode(.middle)
                         .multilineTextAlignment(.leading)
-                    Text(uiString(kind)).font(Dusk.text(12)).foregroundStyle(Dusk.muted)
+                    Text(uiString(kind, table: .activity)).font(Dusk.text(12)).foregroundStyle(Dusk.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text("+\(file.added)").font(Dusk.text(13)).foregroundStyle(Dusk.mint)
@@ -177,8 +178,8 @@ private struct FilePatch: View {
             let lines = Self.lines(file.patch)
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Text("Diff").font(Dusk.text(14)).foregroundStyle(Dusk.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                    CopyButton(text: file.patch, label: uiString("copy_diff"))
+                    Text(uiString("diff", table: .activity)).font(Dusk.text(14)).foregroundStyle(Dusk.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                    CopyButton(text: file.patch, label: uiString("copy_diff", table: .activity))
                 }
                 .padding(.leading, 10)
                 BoundedScroll(maxHeight: 340) {
@@ -201,9 +202,9 @@ private struct FilePatch: View {
                     }
                 }
                 if lines.count > 14 {
-                    SheetLink(uiString(full ? "fold_diff" : "show_all")) { full.toggle() }
+                    SheetLink(uiString(full ? "fold_diff" : "show_all", table: .activity)) { full.toggle() }
                 }
-                if file.truncated { Hint(uiString("diff_truncated")) }
+                if file.truncated { Hint(uiString("diff_truncated", table: .activity)) }
             }
             .background(Dusk.panel)
             .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -236,9 +237,9 @@ struct ChangeHistory: View {
             guard let changes = step.element.report.changes else { return false }
             return !changes.files.isEmpty || changes.partial
         }.reversed())
-        Hint(uiString("changes_hint"))
+        Hint(uiString("changes_hint", table: .activity))
         if steps.isEmpty {
-            Hint(uiString("no_changes"))
+            Hint(uiString("no_changes", table: .activity))
         } else {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(steps, id: \.offset) { step in

@@ -50,8 +50,8 @@ struct TerminalPanel: View {
                     .textSelection(.enabled)
                     .padding(.horizontal, 6)
             }
-            Hint(uiString("shell_hint"))
-            SheetLink(uiString("check_files")) {
+            Hint(uiString("shell_hint", table: .terminal))
+            SheetLink(uiString("check_files", table: .terminal)) {
                 console.checkFiles(termux: s.shell, seconds: prefs.commandTimeout, root: s.root)
             }
             .disabled(console.busy)
@@ -78,15 +78,15 @@ struct TerminalPanel: View {
                     .padding(.horizontal, 6)
                     .padding(.bottom, 4)
             }
-            SheetField(label: uiString("command"), value: $console.draft, multiline: true, code: true,
+            SheetField(label: uiString("command", table: .terminal), value: $console.draft, multiline: true, code: true,
                        placeholder: "pwd && ls -la")
                 .onChange(of: console.draft) { _, text in
                     if text.count > 8192 { console.draft = String(text.prefix(8192)) }
                 }
             HStack {
-                SheetLink(uiString("environment"), action: settings)
+                SheetLink(uiString("environment", table: .terminal), action: settings)
                 Spacer()
-                SheetButton(!console.busy ? uiString("execute") : s.shell ? uiString("stop_waiting") : uiString("stop")) {
+                SheetButton(!console.busy ? uiString("execute", table: .terminal) : s.shell ? uiString("stop_waiting", table: .terminal) : uiString("stop", table: .common)) {
                     if console.runningTool {
                         stopTool()
                     } else if console.busy {
@@ -154,9 +154,9 @@ struct Approval: View {
         let console = vm.console
         let result = console.reviewed.flatMap { $0.id == cmd.id ? $0.execution : nil }
         DialogCard(
-            title: uiString(result == nil ? "run_question" : "send_question"),
-            dismiss: (uiString("end_request"), { vm.execute(.stop) }),
-            confirm: (console.busy ? uiString("running") : uiString(result == nil ? "run" : "send"), !console.busy, {
+            title: uiString(result == nil ? "run_question" : "send_question", table: .terminal),
+            dismiss: (uiString("end_request", table: .terminal), { vm.execute(.stop) }),
+            confirm: (console.busy ? uiString("running", table: .common) : uiString(result == nil ? "run" : "send", table: .common), !console.busy, {
                 if let result {
                     vm.execute(.toolResult(ToolResult(id: cmd.id, output: result.output)))
                 } else {
@@ -164,17 +164,17 @@ struct Approval: View {
                 }
             })
         ) {
-            Text(uiString(cmd.termux ? "termux_home" : "android_rights")).foregroundStyle(Dusk.amber)
+            Text(uiString(cmd.termux ? "ashell_home" : "shell_sandbox", table: .terminal)).foregroundStyle(Dusk.amber)
             if !cmd.root.isEmpty { Text(cmd.root).foregroundStyle(Dusk.mint) }
             Text(cmd.server).foregroundStyle(Dusk.secondary)
-            Text(uiString("step_position", cmd.step, cmd.position, cmd.batch)).foregroundStyle(Dusk.muted)
+            Text(uiString("step_position", table: .terminal, cmd.step, cmd.position, cmd.batch)).foregroundStyle(Dusk.muted)
             Output(cmd.text).padding(.top, 12)
             if let result {
-                Hint(uiString("review_output"))
+                Hint(uiString("review_output", table: .terminal))
                 Output(result.output)
                 if let changes = result.report.changes { ChangesPanel(changes: changes) }
             } else {
-                Hint(uiString("review_command"))
+                Hint(uiString("review_command", table: .terminal))
             }
         }
         .font(Dusk.text(15))
@@ -189,14 +189,14 @@ struct CommandCheckpoint: View {
 
     var body: some View {
         DialogCard(
-            title: uiString("paused"),
-            dismiss: (uiString("stop"), { vm.execute(.stop) }),
-            confirm: (uiString("resume_turn"), true, { vm.resume(cmd) })
+            title: uiString("paused", table: .terminal),
+            dismiss: (uiString("stop", table: .common), { vm.execute(.stop) }),
+            confirm: (uiString("resume_turn", table: .terminal), true, { vm.resume(cmd) })
         ) {
-            Text(uiString(reason.rawValue, cmd.step - 1))
-            Hint(uiString("step_position", cmd.step, cmd.position, cmd.batch))
+            Text(uiPlural(reason.rawValue, count: Int(cmd.step - 1), table: .terminal))
+            Hint(uiString("step_position", table: .terminal, cmd.step, cmd.position, cmd.batch))
             Output(cmd.text)
-            Hint(uiString("resume_hint"))
+            Hint(uiString("resume_hint", table: .terminal))
         }
         .font(Dusk.text(15))
     }

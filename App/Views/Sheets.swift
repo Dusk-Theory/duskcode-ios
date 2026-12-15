@@ -32,7 +32,7 @@ struct Sheet: View {
                     }
                     .buttonStyle(.plain)
                     .keyboardShortcut(.cancelAction)
-                    .accessibilityLabel(uiString("close"))
+                    .accessibilityLabel(uiString("close", table: .common))
                 }
                 .padding(.leading, 6)
                 .padding(.bottom, 16)
@@ -55,19 +55,19 @@ struct Sheet: View {
 
     private var title: String {
         switch page {
-        case .projects: uiString("projects")
-        case .changes: uiString("changes")
-        case .navigator: uiString("navigator")
-        case .model: uiString("model")
-        case .effort: uiString("effort")
-        case .context: uiString("context")
-        case .settings, .provider: uiString("settings")
+        case .projects: uiString("projects", table: .common)
+        case .changes: uiString("changes", table: .activity)
+        case .navigator: uiString("navigator", table: .chat)
+        case .model: uiString("model", table: .composer)
+        case .effort: uiString("effort", table: .composer)
+        case .context: uiString("context", table: .common)
+        case .settings, .provider: uiString("settings", table: .common)
         case .chat: s.title
-        case .rename: uiString("chat_title")
-        case .delete: uiString("delete_question")
-        case .prompts: uiString("examples")
-        case .terminal: uiString("terminal")
-        case .permissions: uiString("permissions")
+        case .rename: uiString("chat_title", table: .chat)
+        case .delete: uiString("delete_question", table: .chat)
+        case .prompts: uiString("examples", table: .composer)
+        case .terminal: uiString("terminal", table: .common)
+        case .permissions: uiString("permissions", table: .terminal)
         }
     }
 
@@ -84,7 +84,7 @@ struct Sheet: View {
     }
 
     private var permissions: some View {
-        SheetOption(icon: "terminal_window", title: uiString("permissions"), hint: uiString(vm.commands.mode.title)) {
+        SheetOption(icon: "terminal_window", title: uiString("permissions", table: .terminal), hint: uiString(vm.commands.mode.title, table: .terminal)) {
             show(.permissions)
         }
     }
@@ -106,17 +106,17 @@ struct Sheet: View {
                 }
             }
             SheetRule()
-            SheetOption(icon: "gear_six", title: uiString("setup_provider")) { show(.provider) }
+            SheetOption(icon: "gear_six", title: uiString("setup_provider", table: .composer)) { show(.provider) }
         case .effort:
             ForEach(Settings.efforts, id: \.self) { effort in
-                SheetOption(icon: "gauge", title: effort.prefix(1).uppercased() + effort.dropFirst(),
+                SheetOption(icon: "gauge", title: effortTitle(effort),
                             selected: s.settings.effort == effort) {
                     var settings = s.settings
                     settings.effort = effort
                     run(.configure(settings: settings, remote: s.remote, key: nil))
                 }
             }
-            if s.remote, !s.settings.sendEffort { Hint(uiString("effort_disabled")) }
+            if s.remote, !s.settings.sendEffort { Hint(uiString("effort_disabled", table: .composer)) }
         case .context:
             ContextPanel(s: s, vm: vm, run: run)
         case .projects:
@@ -131,30 +131,30 @@ struct Sheet: View {
             permissions
             TerminalPanel(s: s, console: vm.console, stopTool: { vm.execute(.stop) }) { show(.settings) }
         case .chat:
-            SheetOption(icon: "folder", title: uiString("projects"), hint: s.project?.name) { show(.projects) }
-            SheetOption(icon: "diff", title: uiString("changes")) { show(.changes) }
+            SheetOption(icon: "folder", title: uiString("projects", table: .common), hint: s.project?.name) { show(.projects) }
+            SheetOption(icon: "diff", title: uiString("changes", table: .activity)) { show(.changes) }
             if !s.messages.isEmpty {
-                SheetOption(icon: "magnifying_glass", title: uiString("navigator")) { show(.navigator) }
+                SheetOption(icon: "magnifying_glass", title: uiString("navigator", table: .chat)) { show(.navigator) }
             }
             permissions
-            SheetOption(icon: "pencil", title: uiString("rename")) { show(.rename) }
-            SheetOption(icon: "gear_six", title: uiString("settings")) { show(.settings) }
-            SheetOption(icon: "trash", title: uiString("delete"), color: Dusk.red) { show(.delete) }
+            SheetOption(icon: "pencil", title: uiString("rename", table: .chat)) { show(.rename) }
+            SheetOption(icon: "gear_six", title: uiString("settings", table: .common)) { show(.settings) }
+            SheetOption(icon: "trash", title: uiString("delete", table: .common), color: Dusk.red) { show(.delete) }
         case .rename:
             RenamePage(initial: s.title) { run(.rename(text: $0)) }
         case .delete:
-            Text(uiString("delete_hint", s.title))
+            Text(uiString("delete_hint", table: .chat, s.title))
                 .font(Dusk.text(16))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 6)
             HStack(spacing: 8) {
                 Spacer()
-                SheetLink(uiString("cancel")) { show(nil) }
-                SheetLink(uiString("delete_chat"), color: Dusk.red) { run(.delete) }
+                SheetLink(uiString("cancel", table: .common)) { show(nil) }
+                SheetLink(uiString("delete_chat", table: .chat), color: Dusk.red) { run(.delete) }
             }
             .padding(.top, 16)
         case .prompts:
-            ForEach([uiString("example_button"), uiString("example_plan"), uiString("example_pwd")], id: \.self) { text in
+            ForEach([uiString("example_button", table: .composer), uiString("example_plan", table: .composer), uiString("example_pwd", table: .composer)], id: \.self) { text in
                 SheetOption(icon: "terminal_window", title: text) {
                     vm.edit([vm.draft, text].filter { !$0.isBlank }.joined(separator: "\n"))
                     show(nil)
@@ -185,7 +185,7 @@ private struct RenamePage: View {
     }
 
     var body: some View {
-        SheetField(label: uiString("title"), value: Binding(get: { text }, set: { text = String($0.prefix(80)) }),
+        SheetField(label: uiString("title", table: .chat), value: Binding(get: { text }, set: { text = String($0.prefix(80)) }),
                    autofocus: true, submit: { if !text.isBlank { save(text) } })
         SaveButton(enabled: !text.isBlank) { save(text) }
     }
@@ -210,9 +210,21 @@ private func pretty(_ number: Int) -> String {
 extension Settings {
     /// Where the context window size came from, in words.
     var windowDescription: String {
-        if autoLimit <= 0 { return uiString("window_unknown") }
-        if limitSource == "family" { return uiString("window_estimate", pretty(autoLimit)) }
-        return uiString("server_limit", pretty(autoLimit))
+        if autoLimit <= 0 { return uiString("window_unknown", table: .context) }
+        if limitSource == "family" { return uiString("window_estimate", table: .context, pretty(autoLimit)) }
+        return uiString("server_limit", table: .context, pretty(autoLimit))
+    }
+}
+
+/// The name of a reasoning effort from `Settings.efforts`; an unknown value as it is.
+func effortTitle(_ effort: String) -> String {
+    switch effort {
+    case "low": uiString("effort_low", table: .composer)
+    case "medium": uiString("effort_medium", table: .composer)
+    case "high": uiString("effort_high", table: .composer)
+    case "xhigh": uiString("effort_xhigh", table: .composer)
+    case "max": uiString("effort_max", table: .composer)
+    default: effort
     }
 }
 
@@ -234,21 +246,21 @@ private struct ContextPanel: View {
         let usage = vm.estimate ?? s.usage
         let limit = s.settings.autoLimit
         let parts: [(label: String, count: Int, color: Color)] = [
-            (uiString("system_instruction"), usage.system, Dusk.amber),
-            (uiString("tools"), usage.tools, Dusk.mint),
+            (uiString("system_instruction", table: .settings), usage.system, Dusk.amber),
+            (uiString("tools", table: .context), usage.tools, Dusk.mint),
             ("MCP", usage.mcp, Dusk.muted),
-            (uiString("history"), usage.history, Dusk.iris),
-            (uiString("project_instructions"), usage.project, Dusk.mint),
-            (uiString("chat_notes"), usage.note, Dusk.amber),
-            (uiString("tool_results"), usage.live, Dusk.secondary),
-            (uiString("draft"), usage.draft, Dusk.red),
+            (uiString("history", table: .context), usage.history, Dusk.iris),
+            (uiString("project_instructions", table: .projects), usage.project, Dusk.mint),
+            (uiString("chat_notes", table: .context), usage.note, Dusk.amber),
+            (uiString("tool_results", table: .context), usage.live, Dusk.secondary),
+            (uiString("draft", table: .composer), usage.draft, Dusk.red),
         ]
         let total = usage.total
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             Text(pretty(total))
                 .font(Dusk.text(28, .semibold))
                 .foregroundStyle(limit > 0 && total > limit ? Dusk.red : Dusk.ink)
-            Text(limit > 0 ? uiString("tokens_limit", pretty(limit)) : uiString("tokens"))
+            Text(limit > 0 ? uiString("tokens_limit", table: .context, pretty(limit)) : uiString("tokens", table: .context))
                 .font(Dusk.text(16))
                 .foregroundStyle(Dusk.secondary)
         }
@@ -282,33 +294,33 @@ private struct ContextPanel: View {
         Hint(s.settings.windowDescription)
         if limit > 0 {
             let free = limit - total - usage.reserve
-            Text(uiString("tokens_available", pretty(free), pretty(usage.reserve)))
+            Text(uiString("tokens_available", table: .context, pretty(free), pretty(usage.reserve)))
                 .font(Dusk.text(14))
                 .foregroundStyle(free < 0 ? Dusk.red : Dusk.mint)
                 .padding(.horizontal, 6)
         }
-        Hint(uiString("context_selection", usage.omitted, usage.pinned))
-        if let meter = reported { Hint(uiString("reported_usage", meter.input, meter.output)) }
+        Hint(uiString("context_selection", table: .context, usage.omitted, usage.pinned))
+        if let meter = reported { Hint(uiString("reported_usage", table: .diagnostics, meter.input, meter.output)) }
 
-        SheetSection(uiString("context_history"))
+        SheetSection(uiString("context_history", table: .context))
         ForEach([0, 10, 3, -1], id: \.self) { turns in
-            SheetOption(title: turns == 0 ? uiString("all_history") : turns == -1 ? uiString("pins_only") : uiString("last_turns", turns),
+            SheetOption(title: turns == 0 ? uiString("all_history", table: .context) : turns == -1 ? uiString("pins_only", table: .context) : uiPlural("last_turns", count: turns, table: .context),
                         selected: policy.turns == turns) { policy.turns = turns }
         }
-        SheetToggle(title: uiString("auto_trim"),
+        SheetToggle(title: uiString("auto_trim", table: .context),
                     enabled: Binding(get: { policy.threshold > 0 }, set: { policy.threshold = $0 ? 85 : 0 }))
         if policy.threshold > 0 {
-            Hint(uiString("trim_at", policy.threshold))
+            Hint(uiString("trim_at", table: .context, policy.threshold))
             Slider(value: Binding(get: { Double(policy.threshold) }, set: { policy.threshold = Int($0) }), in: 50...95, step: 5)
                 .padding(.horizontal, 6)
-                .accessibilityLabel(uiString("auto_trim"))
+                .accessibilityLabel(uiString("auto_trim", table: .context))
         }
         ContextSummary(s: s, vm: vm, policy: policy) { policy = $0 }
-        SheetField(label: uiString("chat_notes"),
+        SheetField(label: uiString("chat_notes", table: .context),
                    value: Binding(get: { policy.note }, set: { policy.note = String($0.prefix(12000)) }), multiline: true)
-        Hint(uiString("context_policy_hint"))
+        Hint(uiString("context_policy_hint", table: .context))
         SaveButton(enabled: policy != s.policy) { run(.context(chat: s.active, policy: policy)) }
-        Hint(uiString("context_hint"))
+        Hint(uiString("context_hint", table: .context))
             .onChange(of: s.policy) { _, saved in policy = saved }
             .onChange(of: s.active) { policy = s.policy }
     }
@@ -517,7 +529,7 @@ struct SaveButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(uiString("save"))
+            Text(uiString("save", table: .common))
                 .font(Dusk.text(15, .medium))
                 .frame(maxWidth: .infinity, minHeight: 36)
         }

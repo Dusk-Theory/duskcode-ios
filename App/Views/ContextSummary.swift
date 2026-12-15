@@ -18,10 +18,10 @@ struct ContextSummary: View {
             VStack(alignment: .leading, spacing: 0) {
                 if requesting {
                     ProgressView().progressViewStyle(.linear).tint(Dusk.amber).padding(.horizontal, 6)
-                    Hint(uiString("summarizing"))
+                    Hint(uiString("summarizing", table: .context))
                 } else {
                     Button { confirm = true } label: {
-                        Text(uiString("summarize")).font(Dusk.text(14, .medium)).frame(minHeight: 28)
+                        Text(uiString("summarize", table: .context)).font(Dusk.text(14, .medium)).frame(minHeight: 28)
                     }
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
@@ -30,11 +30,11 @@ struct ContextSummary: View {
                     .padding(.vertical, 6)
                 }
                 if let preview = summary {
-                    SheetField(label: uiString("summary_preview"),
+                    SheetField(label: uiString("summary_preview", table: .context),
                                value: Binding(get: { preview }, set: { summary = String($0.prefix(12000)) }), multiline: true)
                     let combined = [policy.note, preview].filter { !$0.isBlank }.joined(separator: "\n\n")
-                    if combined.count > 12000 { Hint(uiString("notes_long")) }
-                    SheetLink(uiString("use_summary")) {
+                    if combined.count > 12000 { Hint(uiString("notes_long", table: .context)) }
+                    SheetLink(uiString("use_summary", table: .context)) {
                         var next = policy
                         next.turns = 3
                         next.note = combined
@@ -42,7 +42,7 @@ struct ContextSummary: View {
                         summary = nil
                     }
                     .disabled(preview.isBlank || combined.count > 12000)
-                    SheetLink(uiString("cancel")) { summary = nil }
+                    SheetLink(uiString("cancel", table: .common)) { summary = nil }
                 }
             }
             .task(id: requesting) {
@@ -52,15 +52,15 @@ struct ContextSummary: View {
                 } catch is CancellationError {
                 } catch {
                     let message = (error as? DuskError)?.code ?? error.localizedDescription
-                    vm.error = message.isEmpty ? uiString("request_failed") : message
+                    vm.error = message.isEmpty ? uiString("request_failed", table: .common) : message
                 }
                 requesting = false
             }
-            .alert(uiString("summarize"), isPresented: $confirm) {
-                Button(uiString("cancel"), role: .cancel) {}
-                Button(uiString("send")) { requesting = true }
+            .alert(uiString("summarize", table: .context), isPresented: $confirm) {
+                Button(uiString("cancel", table: .common), role: .cancel) {}
+                Button(uiString("send", table: .common)) { requesting = true }
             } message: {
-                Text(uiString("summary_consent", s.settings.endpoint))
+                Text(uiString("summary_consent", table: .context, s.settings.endpoint))
             }
         }
     }

@@ -21,22 +21,22 @@ struct Projects: View {
     var body: some View {
         let busy = s.generating != nil || vm.console.busy
         VStack(alignment: .leading, spacing: 0) {
-            if busy { Hint(uiString("projects_busy")) }
+            if busy { Hint(uiString("projects_busy", table: .projects)) }
             if let project = editor {
                 ProjectEditor(project: project, busy: busy, s: s, vm: vm, apply: apply,
                               cancel: { editor = nil }, forget: { forget = project })
                     .id(project.id)
             } else {
-                Hint(uiString("project_scope"))
-                SheetOption(icon: "plus", title: uiString("add_project"), color: Dusk.amber) {
+                Hint(uiString("project_scope", table: .projects))
+                SheetOption(icon: "plus", title: uiString("add_project", table: .projects), color: Dusk.amber) {
                     if !busy { editor = Project(id: 0, name: "", path: "", termux: s.settings.termux, note: "") }
                 }
                 .accessibilityIdentifier("addProject")
-                SheetOption(icon: "terminal_window", title: uiString("no_project"), selected: s.project == nil) {
+                SheetOption(icon: "terminal_window", title: uiString("no_project", table: .projects), selected: s.project == nil) {
                     if !busy { apply(.attach(chat: s.active, project: nil)) }
                 }
                 if s.projects.count > 6 {
-                    SheetField(label: uiString("find_project"), value: $query)
+                    SheetField(label: uiString("find_project", table: .projects), value: $query)
                 }
                 let found = s.projects.filter {
                     query.isBlank || $0.name.localizedCaseInsensitiveContains(query) || $0.path.localizedCaseInsensitiveContains(query)
@@ -47,20 +47,20 @@ struct Projects: View {
                                     hint: location(project.termux) + project.path) {
                             if !busy { apply(.attach(chat: s.active, project: project.id)) }
                         }
-                        ActionButton("pencil", label: uiString("edit_project"), tint: Dusk.secondary) { editor = project }
+                        ActionButton("pencil", label: uiString("edit_project", table: .projects), tint: Dusk.secondary) { editor = project }
                     }
                 }
                 SheetRule()
-                SheetOption(icon: "diff", title: uiString("changes")) { show(.changes) }
-                SheetOption(icon: "terminal_window", title: uiString("terminal")) { show(.terminal) }
+                SheetOption(icon: "diff", title: uiString("changes", table: .activity)) { show(.changes) }
+                SheetOption(icon: "terminal_window", title: uiString("terminal", table: .common)) { show(.terminal) }
             }
         }
-        .alert(uiString("forget_project"), isPresented: Binding(get: { forget != nil }, set: { if !$0 { forget = nil } }),
+        .alert(uiString("forget_project", table: .projects), isPresented: Binding(get: { forget != nil }, set: { if !$0 { forget = nil } }),
                presenting: forget) { project in
-            Button(uiString("cancel"), role: .cancel) {}
-            Button(uiString("forget_project"), role: .destructive) { apply(.forgetProject(id: project.id)) }
+            Button(uiString("cancel", table: .common), role: .cancel) {}
+            Button(uiString("forget_project", table: .projects), role: .destructive) { apply(.forgetProject(id: project.id)) }
         } message: { project in
-            Text(uiString("forget_hint", project.name))
+            Text(uiString("forget_hint", table: .projects, project.name))
         }
     }
 
@@ -106,14 +106,14 @@ private struct ProjectEditor: View {
     var body: some View {
         let fresh = project.id == 0
         let folder = path.trimmingCharacters(in: .whitespacesAndNewlines)
-        SheetField(label: uiString("project_name"), value: Binding(get: { name }, set: { name = String($0.prefix(80)) }),
+        SheetField(label: uiString("project_name", table: .projects), value: Binding(get: { name }, set: { name = String($0.prefix(80)) }),
                    autofocus: fresh)
         if fresh {
-            SheetToggle(title: uiString("project_termux"), enabled: $termux)
+            SheetToggle(title: uiString("project_termux", table: .projects), enabled: $termux)
             Hint(location(termux))
-            SheetField(label: uiString("project_path"), value: Binding(get: { path }, set: { path = String($0.prefix(300)) }),
+            SheetField(label: uiString("project_path", table: .projects), value: Binding(get: { path }, set: { path = String($0.prefix(300)) }),
                        code: true, placeholder: "logbrief-01")
-            Hint(uiString("project_path_hint"))
+            Hint(uiString("project_path_hint", table: .projects))
         } else {
             Text(location(termux) + path)
                 .font(Dusk.text(16))
@@ -122,9 +122,9 @@ private struct ProjectEditor: View {
                 .padding(.horizontal, 6)
                 .padding(.vertical, 6)
         }
-        SheetField(label: uiString("project_instructions"),
+        SheetField(label: uiString("project_instructions", table: .projects),
                    value: Binding(get: { note }, set: { note = String($0.prefix(12000)) }), multiline: true)
-        Hint(uiString("instructions_hint"))
+        Hint(uiString("instructions_hint", table: .projects))
         if let failure {
             Text(diagnostic(failure)).font(Dusk.text(15)).foregroundStyle(Dusk.red).padding(.horizontal, 6)
         }
@@ -141,18 +141,18 @@ private struct ProjectEditor: View {
                 } catch let error as DuskError {
                     failure = error.code
                 } catch let error as any LocalizedError {
-                    failure = error.errorDescription ?? uiString("project_unavailable")
+                    failure = error.errorDescription ?? uiString("project_unavailable", table: .diagnostics)
                 } catch {
-                    failure = uiString("project_unavailable")
+                    failure = uiString("project_unavailable", table: .diagnostics)
                 }
                 checking = false
             }
         }
         HStack {
-            SheetLink(uiString("cancel"), action: cancel).disabled(checking)
+            SheetLink(uiString("cancel", table: .common), action: cancel).disabled(checking)
             Spacer()
             if !fresh {
-                SheetLink(uiString("forget_project"), color: Dusk.red, action: forget).disabled(busy)
+                SheetLink(uiString("forget_project", table: .projects), color: Dusk.red, action: forget).disabled(busy)
             }
         }
     }

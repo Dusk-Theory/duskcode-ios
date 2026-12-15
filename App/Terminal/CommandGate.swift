@@ -22,10 +22,11 @@ enum CommandMode: String, CaseIterable, Sendable {
     }
 }
 
-/// Why automatic execution paused. The raw value is the string key of the explanation.
+/// Why automatic execution paused. The raw value is the key of the explanation, a plural
+/// string of the terminal table.
 enum CommandPause: String, Sendable {
     /// The turn reached `Settings.steps` commands.
-    case checkpoint
+    case checkpoint = "checkpoint"
     /// The same command keeps giving the same result.
     case repeatPause = "repeat_pause"
 }

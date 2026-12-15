@@ -98,7 +98,7 @@ final class ChatViewModel {
                 let old = state?.active
                 if case .send = request, state?.generating == nil {
                     runs.begin(stop: { [weak self] in self?.execute(.stop) },
-                               warning: { [weak self] key in self?.error = uiString(key) })
+                               warning: { [weak self] key in self?.error = uiString(key, table: .background) })
                 }
                 let previous = state
                 let next = try await apply(request)
@@ -114,7 +114,7 @@ final class ChatViewModel {
                 success()
             } catch is CancellationError {
             } catch {
-                self.error = Self.message(error) ?? uiString("request_failed")
+                self.error = Self.message(error) ?? uiString("request_failed", table: .common)
             }
             runs.reflect(state, commands)
         }
@@ -210,7 +210,7 @@ final class ChatViewModel {
         }
         if case let .configure(settings, _, key) = command, settings.rememberProvider, key == nil,
            let previous, previous.hasKey, !previous.settings.rememberProvider {
-            throw Failure(message: uiString("reenter_key"))
+            throw Failure(message: uiString("reenter_key", table: .settings))
         }
         let next = try await exchange(command)
         if case .open = command, next.settings.rememberProvider, !next.remote {
@@ -220,7 +220,7 @@ final class ChatViewModel {
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
-                self.error = uiString("restore_failed")
+                self.error = uiString("restore_failed", table: .settings)
                 return try await engine.execute(.configure(settings: forgetting(next.settings), remote: false, key: nil))
             }
         }
@@ -235,7 +235,7 @@ final class ChatViewModel {
                     try vault.clear()
                 }
             } catch {
-                self.error = uiString("key_failed")
+                self.error = uiString("key_failed", table: .settings)
                 return try await engine.execute(.configure(settings: forgetting(next.settings), remote: false, key: nil))
             }
         }
@@ -250,7 +250,7 @@ final class ChatViewModel {
         } catch is CancellationError {
         } catch {
             commands.requireReview(next.command)
-            self.error = Self.message(error) ?? uiString("output_failed")
+            self.error = Self.message(error) ?? uiString("output_failed", table: .terminal)
         }
     }
 

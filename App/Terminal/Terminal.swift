@@ -30,9 +30,9 @@ final class Terminal: Sendable {
     /// Create the project folder if needed and check that the shell can enter it.
     /// Throws with the text of `project_unavailable`.
     func prepare(root: String, termux: Bool) async throws {
-        guard validPath(root) else { throw ShellFailure(message: uiString("project_unavailable")) }
+        guard validPath(root) else { throw ShellFailure(message: uiString("project_unavailable", table: .diagnostics)) }
         let result = try await shell("pwd", termux: termux, timeout: 10, root: root, create: true)
-        guard result.code == 0 else { throw ShellFailure(message: uiString("project_unavailable")) }
+        guard result.code == 0 else { throw ShellFailure(message: uiString("project_unavailable", table: .diagnostics)) }
     }
 
     /// Run one command in the project (`tracked`, so the report carries file changes).
@@ -44,16 +44,16 @@ final class Terminal: Sendable {
             let result: ShellResult
             do {
                 guard !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, command.count <= 8192 else {
-                    throw ShellFailure(message: uiString("command_size"))
+                    throw ShellFailure(message: uiString("command_size", table: .terminal))
                 }
                 result = try await self.shell(command, termux: termux, timeout: timeout, root: root)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
                 if Task.isCancelled { throw CancellationError() }
-                result = ShellResult(code: nil, text: uiString("execution_error", error.localizedDescription))
+                result = ShellResult(code: nil, text: uiString("execution_error", table: .terminal, error.localizedDescription))
             }
-            let output = result.code.map { uiString("exit_output", $0, result.text) } ?? result.text
+            let output = result.code.map { uiString("exit_output", table: .terminal, $0, result.text) } ?? result.text
             return Execution(command: command, output: output, termux: termux,
                              report: Report(elapsed: IOSSystemShell.milliseconds(since: start), code: result.code, changes: nil),
                              root: root)
@@ -67,7 +67,7 @@ final class Terminal: Sendable {
         try Task.checkCancellation()
         let environment = ShellEnvironment(termux: termux)
         guard let shell = shells[environment] else {
-            throw ShellFailure(message: uiString("execution_error", environment.rawValue))
+            throw ShellFailure(message: uiString("execution_error", table: .terminal, environment.rawValue))
         }
         var request = ShellRequest(command: command, cwd: nil, timeout: timeout, outputLimit: limit)
         switch environment {

@@ -1,5 +1,5 @@
 // The external environment (the Termux analogue): a-Shell through a user-installed
-// Shortcut. Settings explains the setup (`termux_setup`).
+// Shortcut. Settings explains the setup (`ashell_setup`).
 //
 // a-Shell cannot see the app's container on its own, so the user bookmarks
 // Documents/workspace in a-Shell (`pickFolder`, then `bookmark duskcode`). Projects are
@@ -72,7 +72,7 @@ final class AShellShortcut: Shell, @unchecked Sendable {
         let token = Self.token()
         let lines = "jump \(Self.bookmark)\nsh .duskcode/\(id).sh\nopen \(Self.callback(token, "done"))"
         guard let url = Self.url(name: name, text: lines, token: token) else {
-            throw ShellFailure(message: uiString("install_termux"))
+            throw ShellFailure(message: uiString("install_termux", table: .terminal))
         }
 
         lock.withLock { stopped = false }
@@ -90,9 +90,9 @@ final class AShellShortcut: Shell, @unchecked Sendable {
             }
             switch await MainActor.run(body: { pending.callback }) {
             case let .failed(message):
-                return ShellOutput(stdout: "", stderr: "", text: message.isEmpty ? uiString("termux_unavailable") : uiString("termux_unavailable") + "\n" + message, code: nil, elapsed: elapsed())
+                return ShellOutput(stdout: "", stderr: "", text: message.isEmpty ? uiString("ashell_unavailable", table: .terminal) : uiString("ashell_unavailable", table: .terminal) + "\n" + message, code: nil, elapsed: elapsed())
             case .cancelled:
-                return ShellOutput(stdout: "", stderr: "", text: uiString("termux_empty"), code: nil, elapsed: elapsed())
+                return ShellOutput(stdout: "", stderr: "", text: uiString("ashell_empty", table: .terminal), code: nil, elapsed: elapsed())
             case let .finished(result?):
                 return Self.output(result.output, code: result.status, limit: request.outputLimit, elapsed: elapsed())
             case .finished(nil), nil:
@@ -100,7 +100,7 @@ final class AShellShortcut: Shell, @unchecked Sendable {
             }
             if Date() > deadline {
                 return ShellOutput(stdout: "", stderr: "",
-                                   text: uiString("termux_timeout"),
+                                   text: uiString("ashell_timeout", table: .terminal),
                                    code: nil, elapsed: elapsed())
             }
             try await Task.sleep(for: .milliseconds(300))
@@ -202,7 +202,7 @@ final class AShellShortcut: Shell, @unchecked Sendable {
 
     /// As Termux on Android: output beyond the limit is cut and marked.
     private static func output(_ text: String, code: Int32, limit: Int, elapsed: Int64) -> ShellOutput {
-        let shown = text.count <= limit ? text : String(text.prefix(limit)) + uiString("truncated")
+        let shown = text.count <= limit ? text : String(text.prefix(limit)) + uiString("truncated", table: .terminal)
         return ShellOutput(stdout: shown, stderr: "", text: shown, code: code, elapsed: elapsed)
     }
 
@@ -238,12 +238,12 @@ final class AShellShortcut: Shell, @unchecked Sendable {
         private init(token: String) { self.token = token }
 
         static func start(_ url: URL, token: String) async throws -> Pending {
-            guard current == nil else { throw ShellFailure(message: uiString("ashell_busy")) }
+            guard current == nil else { throw ShellFailure(message: uiString("ashell_busy", table: .terminal)) }
             let pending = Pending(token: token)
             current = pending
             guard await UIApplication.shared.open(url) else {
                 current = nil
-                throw ShellFailure(message: uiString("install_termux"))
+                throw ShellFailure(message: uiString("install_termux", table: .terminal))
             }
             return pending
         }
