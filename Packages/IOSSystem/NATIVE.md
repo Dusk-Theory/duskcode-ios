@@ -340,7 +340,7 @@ Shared between commands and not undone:
 | State | Why |
 |---|---|
 | Process environment written by `os.environ[...] = …`, working directory set by `os.chdir()`, umask | process-wide; restored at the end of the request with the rest of the environment, and the working directory before every command |
-| Files, including `PYTHONUSERBASE` (`Library/Python`): packages placed there are imported by later commands and their `.pth` files run at every start | by design, as on any Python installation |
+| Files, including `PYTHONUSERBASE` (`Library/Python`): packages placed there are imported by later commands | by design, as on any Python installation. Its `.pth` files are not processed: the folder is hidden from Files, and their `import` lines would run at every start unseen. The runner puts the user site on `sys.path` itself, after its own restrictions |
 | Threads and sub-interpreters of abandoned commands | they may still run until they end |
 | Descriptors: `os.close()` or `os.dup2()` on a descriptor the app itself uses (its database) | Python can name any descriptor of the process; nothing short of a separate process would prevent it |
 

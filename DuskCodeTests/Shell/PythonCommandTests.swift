@@ -145,6 +145,31 @@ struct PythonCommandTests {
         }
     }
 
+    /// The user site (Library/Python) is hidden from Files: a .pth file there would run at
+    /// every start without the user ever seeing it. Its packages still import.
+    @Test func userSitePthFilesDoNotRun() async throws {
+        try await withFolder { folder in
+            let path = try await run("python3 -c 'import site; print(site.getusersitepackages())'", in: folder)
+            let site = URL(filePath: path.stdout.trimmingCharacters(in: .newlines), directoryHint: .isDirectory)
+            try #require(site.path(percentEncoded: false).hasPrefix(PythonCommands.userBase.path(percentEncoded: false)))
+            try FileManager.default.createDirectory(at: site, withIntermediateDirectories: true)
+            let marker = folder.appending(path: "pth-ran")
+            let pth = site.appending(path: "dusk_test_\(UUID().uuidString).pth")
+            let module = site.appending(path: "dusk_user_module.py")
+            defer {
+                try? FileManager.default.removeItem(at: pth)
+                try? FileManager.default.removeItem(at: module)
+            }
+            try "import os; open(\(String(reflecting: marker.path(percentEncoded: false))), 'w')\n"
+                .write(to: pth, atomically: true, encoding: .utf8)
+            try "VALUE = 5\n".write(to: module, atomically: true, encoding: .utf8)
+
+            let result = try await run("python3 -c 'import dusk_user_module; print(dusk_user_module.VALUE)'", in: folder)
+            #expect(result.stdout == "5\n", "packages in the user site still import")
+            #expect(!FileManager.default.fileExists(atPath: marker.path(percentEncoded: false)), "the .pth file ran")
+        }
+    }
+
     @Test func stopEndsARunawayCommandAndPythonStaysUsable() async throws {
         try await withFolder { folder in
             let busy = try await run("python3 -c 'while True: pass'", in: folder, timeout: 2)

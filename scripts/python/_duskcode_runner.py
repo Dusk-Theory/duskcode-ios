@@ -208,13 +208,15 @@ def _extend_path(options):
         extra = [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]
         sys.path[0:0] = extra
     # The main interpreter starts with -s; the user site is added here per command. It is
-    # PYTHONUSERBASE/lib/python3.X/site-packages, inside the app container.
+    # PYTHONUSERBASE/lib/python3.X/site-packages, inside the app container but hidden from
+    # Files. Only its packages are importable: its .pth files are not processed, since their
+    # import lines would run at every start without the user seeing them.
     site.ENABLE_USER_SITE = False
     if not options.no_user_site and os.environ.get("PYTHONUSERBASE"):
         site.ENABLE_USER_SITE = True
         user_site = site.getusersitepackages()
-        if os.path.isdir(user_site):
-            site.addsitedir(user_site)
+        if os.path.isdir(user_site) and user_site not in sys.path:
+            sys.path.append(user_site)
     if options.safe_path:
         return
     if options.mode == "file":
@@ -419,10 +421,11 @@ def main(argv, env, stdin_fd, stdout_fd, stderr_fd, tty_in, tty_out):
 
     status = 0
     try:
-        _apply_environment(options)
-        _extend_path(options)
+        # The restrictions first: nothing the environment or sys.path names runs before them.
         _bundle_only_extensions()
         _contain_process_exits()
+        _apply_environment(options)
+        _extend_path(options)
         if options.warnings:
             import warnings
 
