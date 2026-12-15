@@ -7,10 +7,13 @@
 // writes a script to workspace/.duskcode/<id>.sh and runs the Shortcut with
 //
 //   shortcuts://x-callback-url/run-shortcut?name=<name>&input=text&text=<lines>
-//     &x-success=duskcode://shell/ok&x-error=duskcode://shell/err&x-cancel=duskcode://shell/cancel
+//     &x-success=duskcode://shell/<token>/ok&x-error=duskcode://shell/<token>/err
+//     &x-cancel=duskcode://shell/<token>/cancel
 //
 // where <lines> make a-Shell enter the bookmark, run the script with sh (dash) and come
-// back to Duskcode. The script enters the project, runs the command with stdout and stderr
+// back to Duskcode. Any app can open duskcode://, so a callback counts only when it
+// carries the random <token> of the command in flight, which only Shortcuts and a-Shell
+// are given. The script enters the project, runs the command with stdout and stderr
 // in <id>.out and writes the exit status to <id>.status last; Duskcode polls for that file.
 // A Shortcut may instead return JSON {"output": String, "status": Int} as its result,
 // which arrives in the x-success callback and is used directly.
@@ -66,11 +69,14 @@ final class AShellShortcut: Shell, @unchecked Sendable {
             }
         }
         try Self.script(request.command, id: id).write(to: script, atomically: true, encoding: .utf8)
-        let lines = "jump \(Self.bookmark)\nsh .duskcode/\(id).sh\nopen duskcode://shell/done"
-        guard let url = Self.url(name: name, text: lines) else { throw ShellFailure(message: uiString("install_termux")) }
+        let token = Self.token()
+        let lines = "jump \(Self.bookmark)\nsh .duskcode/\(id).sh\nopen \(Self.callback(token, "done"))"
+        guard let url = Self.url(name: name, text: lines, token: token) else {
+            throw ShellFailure(message: uiString("install_termux"))
+        }
 
         lock.withLock { stopped = false }
-        let pending = try await Pending.start(url)
+        let pending = try await Pending.start(url, token: token)
         defer { Task { @MainActor in Pending.finish(pending) } }
 
         // Leave time for switching between Shortcuts, a-Shell and back.
@@ -107,14 +113,16 @@ final class AShellShortcut: Shell, @unchecked Sendable {
         await MainActor.run { Pending.current?.callback = .cancelled }
     }
 
-    /// Route a `duskcode://shell/…` callback to the waiting command. Returns false for
-    /// other URLs. Called from `ChatViewModel.open(_:)`.
+    /// Route a `duskcode://shell/<token>/<event>` callback to the waiting command; one
+    /// without the token of that command is dropped. Returns false for other URLs.
+    /// Called from `ChatViewModel.open(_:)`.
     @MainActor static func handle(_ url: URL) -> Bool {
         guard url.scheme == "duskcode", url.host() == "shell" else { return false }
-        guard let pending = Pending.current else { return true }
+        let path = url.pathComponents.filter { $0 != "/" }
+        guard let pending = Pending.current, path.count == 2, matches(path[0], pending.token) else { return true }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let value = { (name: String) in items.first { $0.name == name }?.value }
-        switch url.lastPathComponent {
+        switch path[1] {
         case "ok", "done":
             let result = value("result").flatMap { ShortcutResult(json: $0) }
             if case .finished(.some) = pending.callback { break }
@@ -151,13 +159,30 @@ final class AShellShortcut: Shell, @unchecked Sendable {
         """
     }
 
-    static func url(name: String, text: String) -> URL? {
+    /// 128 random bits from the system CSPRNG, as hex.
+    static func token() -> String {
+        var generator = SystemRandomNumberGenerator()
+        return (0..<16).map { _ in String(format: "%02x", UInt8.random(in: .min ... .max, using: &generator)) }.joined()
+    }
+
+    static func callback(_ token: String, _ event: String) -> String {
+        "duskcode://shell/\(token)/\(event)"
+    }
+
+    /// Constant-time comparison, so the time taken says nothing about the token.
+    static func matches(_ given: String, _ token: String) -> Bool {
+        let a = Array(given.utf8), b = Array(token.utf8)
+        guard a.count == b.count else { return false }
+        return zip(a, b).reduce(0) { $0 | ($1.0 ^ $1.1) } == 0
+    }
+
+    static func url(name: String, text: String, token: String) -> URL? {
         let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
         func encode(_ value: String) -> String { value.addingPercentEncoding(withAllowedCharacters: allowed) ?? "" }
         let query = [
             ("name", name), ("input", "text"), ("text", text),
-            ("x-success", "duskcode://shell/ok"), ("x-error", "duskcode://shell/err"),
-            ("x-cancel", "duskcode://shell/cancel"),
+            ("x-success", callback(token, "ok")), ("x-error", callback(token, "err")),
+            ("x-cancel", callback(token, "cancel")),
         ].map { "\($0.0)=\(encode($0.1))" }.joined(separator: "&")
         return URL(string: "shortcuts://x-callback-url/run-shortcut?" + query)
     }
@@ -206,11 +231,15 @@ final class AShellShortcut: Shell, @unchecked Sendable {
     /// The one request in flight.
     @MainActor final class Pending {
         static var current: Pending?
+        /// The secret a callback must carry to count for this request.
+        let token: String
         var callback: Callback?
 
-        static func start(_ url: URL) async throws -> Pending {
+        private init(token: String) { self.token = token }
+
+        static func start(_ url: URL, token: String) async throws -> Pending {
             guard current == nil else { throw ShellFailure(message: uiString("ashell_busy")) }
-            let pending = Pending()
+            let pending = Pending(token: token)
             current = pending
             guard await UIApplication.shared.open(url) else {
                 current = nil

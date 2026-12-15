@@ -56,8 +56,9 @@ targets:
         # user can reach the same folders.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
-        # duskcode://shell/ok|err — result of the a-Shell Shortcut; duskcode://run — open
-        # the running chat from a notification.
+        # duskcode://shell/<token>/ok|done|err|cancel — result of the a-Shell Shortcut, counted
+        # only with the token of the command in flight. Nothing else is accepted: any app can
+        # open this scheme.
         CFBundleURLTypes:
           - CFBundleURLName: dev.duskcode.ios
             CFBundleTypeRole: Editor
