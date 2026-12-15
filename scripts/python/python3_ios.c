@@ -1,6 +1,9 @@
 // CPython as an ios_system command: python3_main() is what commandDictionary.plist names for
 // `python3` and `python`. The app calls python3_ios_interrupt() to stop running commands.
 //
+// python3_ios_abandoned() counts the commands abandoned so far (below): the shell refuses
+// every command after one, since the abandoned one may still be running.
+//
 // ios_system runs every command as a thread of the app, and CPython runs once per process, so:
 //
 // - The main interpreter is initialised once, on first use; the shim runs nothing in it after
@@ -31,6 +34,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
@@ -47,8 +51,10 @@ extern char **environmentVariables(pid_t pid);
 #define EXPORT __attribute__((visibility("default")))
 EXPORT int python3_main(int argc, char **argv);
 EXPORT void python3_ios_interrupt(void);
+EXPORT int python3_ios_abandoned(void);
 
 enum { ABANDON_SECONDS = 3, MAX_INTERRUPTS = 5, WORKER_STACK = 16 << 20 };
+static const uint64_t NANOSECONDS = 1000000000; // per second
 
 typedef enum { RUN_STARTING, RUN_RUNNING, RUN_CLOSING, RUN_DONE } RunState;
 
@@ -80,6 +86,7 @@ static Run *runs;
 static pthread_mutex_t init_lock = PTHREAD_MUTEX_INITIALIZER;
 static int init_state;         // 0 not yet, 1 ready, -1 failed
 static _Atomic(bool) broken;   // a worker died inside the interpreter: do not use it again
+static _Atomic(int) abandoned; // commands left running after an interrupt
 // "<App>.app/Frameworks/", resolved: the only place extension modules load from. Written
 // once by initialize(), before the audit hook can run.
 static char frameworks[PATH_MAX];
@@ -515,21 +522,33 @@ static Run *new_run(int argc, char **argv) {
     return run;
 }
 
+int python3_ios_abandoned(void) {
+    return abandoned;
+}
+
 // Waits for the worker. After the first interrupt it waits ABANDON_SECONDS more, then lets go:
 // /dev/null replaces the command's descriptors (so readers of its pipes see end of file and
-// writers fail) and the command ends with 130.
+// writers fail) and the command ends with 130. The deadline is on the monotonic clock, so a
+// change of the wall clock neither shortens nor stretches it.
 static int wait_for(Run *run) {
     pthread_mutex_lock(&run->lock);
-    struct timespec deadline = {0, 0};
+    uint64_t deadline = 0; // CLOCK_MONOTONIC nanoseconds; 0 until the first interrupt
     while (run->state != RUN_DONE) {
-        if (run->interrupted && deadline.tv_sec == 0) {
-            clock_gettime(CLOCK_REALTIME, &deadline);
-            deadline.tv_sec += ABANDON_SECONDS;
+        if (run->interrupted && deadline == 0) {
+            deadline = clock_gettime_nsec_np(CLOCK_MONOTONIC) + (uint64_t)ABANDON_SECONDS * NANOSECONDS;
         }
-        int waited = deadline.tv_sec == 0 ? pthread_cond_wait(&run->changed, &run->lock)
-                                           : pthread_cond_timedwait(&run->changed, &run->lock, &deadline);
+        int waited;
+        if (deadline == 0) {
+            waited = pthread_cond_wait(&run->changed, &run->lock);
+        } else {
+            uint64_t now = clock_gettime_nsec_np(CLOCK_MONOTONIC);
+            uint64_t left = deadline > now ? deadline - now : 0;
+            struct timespec relative = {(time_t)(left / NANOSECONDS), (long)(left % NANOSECONDS)};
+            waited = left == 0 ? ETIMEDOUT : pthread_cond_timedwait_relative_np(&run->changed, &run->lock, &relative);
+        }
         if (waited == ETIMEDOUT && run->state != RUN_DONE) {
             run->abandoned = true;
+            abandoned++;
             int null = open("/dev/null", O_RDWR | O_CLOEXEC);
             say(run->fds[2], "python3: still running after an interrupt; left in the background\n");
             for (int i = 0; i < 3 && null >= 0; i++) dup2(null, run->fds[i]);

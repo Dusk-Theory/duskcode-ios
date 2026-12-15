@@ -666,6 +666,23 @@
         }
       }
     },
+    "output_abandoned" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[Output abandoned: the command's output stayed open after Stop]"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[Вывод брошен: после остановки вывод команды остался открытым]"
+          }
+        }
+      }
+    },
     "output_capped" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1038,6 +1055,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Терминал · песочница Duskcode"
+          }
+        }
+      }
+    },
+    "shell_tainted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commands are off until Duskcode restarts: an earlier command could not be stopped and may still be running inside the app."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Команды отключены до перезапуска Duskcode: предыдущую команду не удалось остановить, и она может ещё работать внутри приложения."
           }
         }
       }

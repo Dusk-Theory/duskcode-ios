@@ -24,8 +24,8 @@
 #     into Frameworks/<module>.framework/<module> and a .fwork file takes its place;
 #   - the standard library is compiled to unchecked-hash .pyc files: the bundle is read-only
 #     and signed, so nothing needs to be cached at run time;
-#   - python3_ios.c becomes python3_ios.framework, exporting python3_main and
-#     python3_ios_interrupt; ios_system runs a second concurrent Python command from
+#   - python3_ios.c becomes python3_ios.framework, exporting python3_main,
+#     python3_ios_interrupt and python3_ios_abandoned; ios_system runs a second concurrent Python command from
 #     pythonA.framework, a third from pythonB, … (a-Shell's layout), so five stubs re-export
 #     the shim under those names;
 #   - every binary is scanned for required-reason APIs and its manifest declares what the scan
@@ -343,6 +343,7 @@ compile_shim() {
             -I"$slice/Python.framework/Headers" -F"$native" -F"$tree/Frameworks" \
             -dynamiclib -install_name @rpath/python3_ios.framework/python3_ios \
             -Wl,-exported_symbol,_python3_main -Wl,-exported_symbol,_python3_ios_interrupt \
+            -Wl,-exported_symbol,_python3_ios_abandoned \
             -framework Python -framework ios_system \
             -o "$out/python3_ios.$arch" "$SRC/python3_ios.c" 2>"$out/$arch.log" ||
             die "shim failed to build ($sdk $arch), see $out/$arch.log"

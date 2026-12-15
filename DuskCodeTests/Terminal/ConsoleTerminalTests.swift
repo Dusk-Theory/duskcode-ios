@@ -74,6 +74,29 @@ struct ConsoleTerminalTests {
         }
     }
 
+    /// After a command could not be stopped, a typed line and the model's command are both
+    /// refused: red on the screen, plain text for the model.
+    @Test func taintedShellRefusesInRed() async throws {
+        let taint = ShellTaint()
+        taint.taint(.pythonAbandoned)
+        try await withConsole(shell: IOSSystemShell(taint: taint)) { console, _ in
+            type("echo typed\r", into: console)
+            try await waitIdle(console)
+            let refusal = uiString("shell_tainted", table: .terminal)
+            let line = try #require(row(containing: String(refusal.prefix(20)), in: console.screen))
+            let text = line.translateToString(trimRight: true)
+            #expect(line[text.utf16.count - 1].attribute.fg == .ansi256(code: 1), "the refusal is red")
+            #expect(!screenText(console.screen).contains("typed"), "echo ran")
+
+            var result: Execution?
+            console.run("echo model", seconds: 5) { result = $0 }
+            try await waitIdle(console)
+            let execution = try #require(result)
+            #expect(execution.output == refusal + "\n", "the model gets the plain refusal")
+            #expect(execution.report.code == nil, "it never ran")
+        }
+    }
+
     // MARK: Helpers
 
     private func type(_ text: String, into console: Console) {
@@ -102,12 +125,13 @@ struct ConsoleTerminalTests {
     }
 
     /// A console whose prompt starts in a fresh folder of the workspace.
-    private func withConsole(_ body: (Console, URL) async throws -> Void) async throws {
+    private func withConsole(shell: any Shell = IOSSystemShell(),
+                             _ body: (Console, URL) async throws -> Void) async throws {
         let name = "term-\(UUID().uuidString.prefix(8))"
         let folder = IOSSystemShell.workspace.appending(path: name, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let console = Console(terminal: Terminal(diff: { _, _, _ in Changes(files: [], partial: false) }),
+        let console = Console(terminal: Terminal(shell: shell, diff: { _, _, _ in Changes(files: [], partial: false) }),
                               storage: nil, defaults: nil)
         console.enter(name)
         try #require(console.folder == name)

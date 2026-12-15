@@ -496,6 +496,40 @@
         }
       }
     },
+    "shell_stopped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A command could not be stopped."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Команду не удалось остановить."
+          }
+        }
+      }
+    },
+    "shell_stopped_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It may still be running inside the app, so commands are off until you restart Duskcode."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Она может ещё работать внутри приложения, поэтому команды отключены до перезапуска Duskcode."
+          }
+        }
+      }
+    },
     "unclean_exit" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -1,6 +1,6 @@
 // The built-in environment: ios_system in-process (`import IOSSystem`).
 // One serial queue, cwd set before every command (it is process-global), stdout/stderr
-// through pipes drained on other threads, exit code from ios_system() or
+// through pipes drained on other threads (`OutputDrain`), exit code from ios_system() or
 // ios_getCommandStatus(), timeout and stop through ios_kill(), `sideLoading = false`. stdin
 // and the tty are /dev/null, except for a line the user typed at the terminal prompt: that
 // one reads the terminal's keyboard (`ShellInput`) and sees the terminal's size.
@@ -13,7 +13,9 @@
 // only. PATH is empty, so only commands of `commandDictionary.plist` run, never a file
 // planted in Documents or Library. `alias` is not listed: ios_system keeps aliases for the
 // whole process. What stays shared between requests (the ios_system session, signal
-// handlers, open descriptors, files) is listed in Packages/IOSSystem/NATIVE.md.
+// handlers, open descriptors, files) is listed in Packages/IOSSystem/NATIVE.md. A command
+// that cannot be stopped would undo all of that from the background: after one, the shell
+// refuses every command until the app restarts (`ShellTaint`).
 import Foundation
 import IOSSystem
 
@@ -77,6 +79,12 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
     private let lock = NSLock()
     private var current: ShellRun?
     private var currentInput: ShellInput?
+    /// Set once a command could not be stopped; from then on every request is refused.
+    let taint: ShellTaint
+
+    init(taint: ShellTaint = .shared) {
+        self.taint = taint
+    }
 
     /// The terminal was resized. A typed line that runs now gets SIGWINCH and the new
     /// COLUMNS/LINES at once; a later one starts with them.
@@ -94,6 +102,8 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
 
     func run(_ request: ShellRequest, events: @escaping ShellEvents) async throws -> ShellOutput {
         try Task.checkCancellation()
+        // Checked before the queue too: the command that tainted the shell may still hold it.
+        if taint.cause != nil { return Self.refused(events) }
         // A typed line's output goes to the screen only: no copy kept, no output limit, so an
         // editor or a long session is not stopped by what it draws.
         let run = ShellRun(limit: request.outputLimit, keeps: request.input == nil, events: events,
@@ -109,6 +119,10 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
                 Self.queue.async { [self] in
                     if run.reason == .cancelled {
                         continuation.resume(throwing: CancellationError())
+                        return
+                    }
+                    if taint.cause != nil {
+                        continuation.resume(returning: Self.refused(events))
                         return
                     }
                     lock.withLock {
@@ -138,6 +152,14 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
 
     func interrupt() {
         lock.withLock { current }?.interrupt()
+    }
+
+    /// A command can stop the process' state from being restored (`ShellTaint`): nothing
+    /// runs, and the output says why.
+    private static func refused(_ events: ShellEvents) -> ShellOutput {
+        let notice = ShellTaint.refusal
+        events(.output(Data(notice.utf8)))
+        return ShellOutput(stdout: "", stderr: notice, text: notice, code: nil, elapsed: 0)
     }
 
     // MARK: On the queue
@@ -182,8 +204,6 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         let home = Self.workspace
         var cwd = (request.cwd ?? home).standardizedFileURL
 
-        // Pipes, each drained on its own thread so a full 64 KiB pipe never blocks the
-        // command while we wait for it.
         var outPipe: [Int32] = [-1, -1]
         var errPipe: [Int32] = [-1, -1]
         guard pipe(&outPipe) == 0 else { return failure("pipe: \(String(cString: strerror(errno)))", start) }
@@ -191,31 +211,17 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
             close(outPipe[0]); close(outPipe[1])
             return failure("pipe: \(String(cString: strerror(errno)))", start)
         }
-        let readers = DispatchGroup()
-        for (fd, stream) in [(outPipe[0], ShellRun.Stream.stdout), (errPipe[0], ShellRun.Stream.stderr)] {
-            readers.enter()
-            Thread.detachNewThread {
-                var buffer = [UInt8](repeating: 0, count: 16384)
-                while true {
-                    let count = buffer.withUnsafeMutableBytes { read(fd, $0.baseAddress, $0.count) }
-                    if count > 0 {
-                        run.append(Data(buffer[0..<count]), to: stream)
-                    } else if count < 0, errno == EINTR {
-                        continue
-                    } else {
-                        break
-                    }
-                }
-                close(fd)
-                readers.leave()
-            }
-        }
+        // A write after the readers gave up (OutputDrain) fails with EPIPE, not SIGPIPE.
+        _ = fcntl(outPipe[1], F_SETNOSIGPIPE, 1)
+        _ = fcntl(errPipe[1], F_SETNOSIGPIPE, 1)
+        let readers = OutputDrain([(outPipe[0], .stdout), (errPipe[0], .stderr)], into: run)
+        let pythonAbandoned = PythonCommands.abandoned()
         let keyboard = request.input?.open()
         guard let stdoutFile = fdopen(outPipe[1], "w"), let stderrFile = fdopen(errPipe[1], "w"),
               let stdinFile = keyboard?.stdin ?? fopen("/dev/null", "r") else {
             close(outPipe[1]); close(errPipe[1])
             request.input?.close()
-            readers.wait()
+            _ = readers.wait { nil }
             return failure("fdopen: \(String(cString: strerror(errno)))", start)
         }
         let ttyFile = keyboard?.tty ?? stdinFile
@@ -277,7 +283,6 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         }
 
         run.end()
-        timer.cancel()
         // Closing the write ends lets the readers see EOF once everything is drained.
         fflush(stdoutFile)
         fflush(stderrFile)
@@ -289,7 +294,8 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         thread_stdin = nil
         thread_stdout = nil
         thread_stderr = nil
-        readers.wait()
+        finish(run, readers, pythonAbandoned: pythonAbandoned)
+        timer.cancel()
         FileManager.default.changeCurrentDirectoryPath(home.path(percentEncoded: false))
         // Also after the request: the app itself reads the environment and umask between
         // requests (NSTemporaryDirectory() follows TMPDIR, new files get the umask).
@@ -299,6 +305,26 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         output.folder = WorkingFolder.relative(cwd, in: home)
         return output
     }
+
+    /// Waits for the output, and taints the shell when part of the line could not be stopped.
+    /// Something in the process may still hold a write end; the time limit stays armed
+    /// meanwhile, so the wait ends at most `drainGrace` after a stop (or after the commands,
+    /// if they ended later).
+    private func finish(_ run: ShellRun, _ readers: OutputDrain, pythonAbandoned: Int) {
+        let ended = DispatchTime.now()
+        let drained = readers.wait {
+            run.stoppedAt.map { max($0, ended) + Self.drainGrace }
+        }
+        let cause: ShellTaint.Cause? = !drained ? .outputAbandoned
+            : PythonCommands.abandoned() > pythonAbandoned ? .pythonAbandoned : nil
+        guard let cause else { return }
+        if cause == .outputAbandoned { run.note(ShellTaint.outputAbandoned) }
+        run.note(ShellTaint.refusal)
+        taint.taint(cause)
+    }
+
+    /// How long the output may stay open after a stop.
+    private static let drainGrace = DispatchTimeInterval.seconds(2)
 
     private func write(_ text: String, to target: BuiltinRedirect.Target, cwd: URL,
                        stdout: UnsafeMutablePointer<FILE>, stderr: UnsafeMutablePointer<FILE>) {

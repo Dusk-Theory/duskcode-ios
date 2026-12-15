@@ -160,6 +160,17 @@ so `IOSSystemShell` (with `ProcessBaseline`) starts and ends each request in the
 | Open descriptors | no | A command that is stopped before it closes a file leaks the descriptor until the app exits. It gives no access a command does not already have: every command can open any file of the app container. |
 | Files | no | The workspace, `Documents`, `Library` and `tmp` persist by design. Of the files that change behaviour, curl's `.curlrc` is no longer read (see above); `HOME/.ssh/known_hosts` still decides which SSH host keys `scp://`/`sftp://` accept, and a command can add a key there. |
 
+All of this assumes the request's commands have ended. A thread cannot be killed, so a
+command that outlives its request would change the process under later ones. The shell
+therefore taints itself (`ShellTaint`, `App/Shell/Containment/`) when part of a request could
+not be stopped: a Python command abandoned after its interrupt (below), or output pipes still
+open 2 s after Stop or the time limit (a descriptor copied with `os.dup(1)`, a thread that kept
+running; the readers give up, the result ends with "[Output abandoned…]", and the descriptor
+stays leaked). From then on `IOSSystemShell` refuses every request, from the model and the
+terminal alike, until the app restarts: the output is a red line that says so (plain text for
+the model), the chat column shows a notice (`IncidentBanner`), and the log has the cause.
+The output pipes' write ends are `F_SETNOSIGPIPE`, so a late write fails with `EPIPE`.
+
 Within one request nothing is isolated: `export PATH=/x && ls` runs `/x/ls`, and
 `unsetenv PATH` followed by any command makes ios_system raise an Objective-C exception
 that ends the app (it reads `getenv("PATH")` without a nil check).
@@ -249,7 +260,7 @@ artifacts, which cannot be pinned.
 | Framework | Contents |
 |---|---|
 | `Python` | libpython 3.14.11 |
-| `python3_ios` | the shim `scripts/python/python3_ios.c`: `python3_main` (the command) and `python3_ios_interrupt` |
+| `python3_ios` | the shim `scripts/python/python3_ios.c`: `python3_main` (the command), `python3_ios_interrupt` and `python3_ios_abandoned` (how many commands were abandoned) |
 | `pythonA` … `pythonE` | empty libraries that re-export `python3_ios`: ios_system runs the second Python command that is running at the same time from `pythonA.framework`, the third from `pythonB`, and so on (a-Shell's layout, `numPythonInterpreters`) |
 | one per extension module (`_ssl`, `_json`, `zlib`, …, 50 in all) | the module's binary, as App Store review requires; its `.fwork` file in `lib-dynload` points at it, as CPython's `AppleFrameworkLoader` expects |
 
@@ -313,9 +324,11 @@ process. The shim therefore:
   every ios_kill(), which raises KeyboardInterrupt in each running command. Python checks it
   between bytecodes, so the runner makes `time.sleep()` sleep in slices of 50 ms. A command that
   does not end within 3 seconds of the first interrupt (blocked in a system call such as a
-  socket read, in C code that keeps its GIL, or catching KeyboardInterrupt) is abandoned: its descriptors are pointed at
-  `/dev/null`, so the pipes it holds close, the command returns 130, and its thread and
-  sub-interpreter finish in the background, or never;
+  socket read, in C code that keeps its GIL, or catching KeyboardInterrupt) is abandoned: its
+  descriptors are pointed at `/dev/null`, so the pipes it holds close, the command returns 130,
+  and its thread and sub-interpreter finish in the background, or never. The shell sees the
+  count of `python3_ios_abandoned()` rise and refuses every later command until the app
+  restarts (Isolation between requests, above);
 - closes the command's stdin when it is a pipe or a redirected file. ios_system leaves that to
   commands named `python*`, and an open pipe would block the command writing into it.
 
@@ -342,8 +355,8 @@ Shared between commands and not undone:
 |---|---|
 | Process environment written by `os.environ[...] = …`, working directory set by `os.chdir()`, umask | process-wide; restored at the end of the request with the rest of the environment, and the working directory before every command |
 | Files, including `PYTHONUSERBASE` (`Library/Python`): packages placed there are imported by later commands | by design, as on any Python installation. Its `.pth` files are not processed: the folder is hidden from Files, and their `import` lines would run at every start unseen. The runner puts the user site on `sys.path` itself, after its own restrictions |
-| Threads and sub-interpreters of abandoned commands | they may still run until they end |
-| Descriptors: `os.close()` or `os.dup2()` on a descriptor the app itself uses (its database) | Python can name any descriptor of the process; nothing short of a separate process would prevent it |
+| Threads and sub-interpreters of abandoned commands | they may still run until they end; the shell refuses every command after one (`ShellTaint`) |
+| Descriptors: `os.close()` or `os.dup2()` on a descriptor the app itself uses (its database), or an `os.dup()` of a pipe that keeps it open | Python can name any descriptor of the process; nothing short of a separate process would prevent it. A copied output pipe taints the shell (above) |
 
 What cannot be contained in-process: a crash in C code (ios_system's SIGSEGV/SIGBUS handler
 ends the thread; the shim then refuses further Python commands until the app restarts, since

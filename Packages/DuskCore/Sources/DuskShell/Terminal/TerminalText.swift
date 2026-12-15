@@ -44,6 +44,15 @@ public enum TerminalText {
         }
     }
 
+    /// A notice from the app among a command's output: one line in the palette's red, ended by
+    /// a line feed (output, so `crlf` applies later). Escapes in `text` are dropped and its
+    /// line breaks become spaces; readers that strip colour (the model) get the plain line.
+    public static func alert(_ text: String) -> String {
+        let line = AnsiParser.plain(text).replacingOccurrences(of: "\r\n", with: " ")
+            .replacingOccurrences(of: "\n", with: " ")
+        return "\u{1B}[31m\(line)\(reset)\n"
+    }
+
     /// Line feeds as the terminal needs them: ios_system has no tty driver to turn a
     /// program's `\n` into CR LF.
     public static func crlf(_ text: String) -> String {

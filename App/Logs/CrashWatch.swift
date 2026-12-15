@@ -18,6 +18,9 @@ final class CrashWatch {
         case crashed
         /// The system reported a crash.
         case crash
+        /// A shell command could not be stopped: the shell refuses commands until restart
+        /// (`ShellTaint`).
+        case shellStopped
     }
 
     private(set) var notice: Notice?
@@ -51,6 +54,10 @@ final class CrashWatch {
     func phase(active: Bool) {
         if active { AppLog.marker.mark() } else { AppLog.marker.clear() }
     }
+
+    /// A command could not be stopped. Shown over any crash notice: it changes what the
+    /// app can do now.
+    func shellStopped() { notice = .shellStopped }
 
     func dismiss() { notice = nil }
 }

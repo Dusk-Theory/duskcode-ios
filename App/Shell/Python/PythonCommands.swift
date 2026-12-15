@@ -26,8 +26,20 @@ enum PythonCommands {
     /// would leave its locks held. Called with every ios_kill(); nothing happens before the
     /// first Python command has loaded the framework.
     static func interrupt() {
-        // RTLD_DEFAULT: search every loaded image.
-        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "python3_ios_interrupt") else { return }
+        guard let symbol = shimSymbol("python3_ios_interrupt") else { return }
         unsafeBitCast(symbol, to: (@convention(c) () -> Void).self)()
+    }
+
+    /// How many Python commands were abandoned in this process: still running 3 s after the
+    /// interrupt, and left in the background. 0 before the first Python command.
+    static func abandoned() -> Int {
+        guard let symbol = shimSymbol("python3_ios_abandoned") else { return 0 }
+        return Int(unsafeBitCast(symbol, to: (@convention(c) () -> Int32).self)())
+    }
+
+    /// A function of python3_ios.framework, once ios_system has loaded it.
+    private static func shimSymbol(_ name: String) -> UnsafeMutableRawPointer? {
+        // RTLD_DEFAULT: search every loaded image.
+        dlsym(UnsafeMutableRawPointer(bitPattern: -2), name)
     }
 }

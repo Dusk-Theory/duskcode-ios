@@ -8,7 +8,13 @@ import Testing
 
 @Suite(.serialized)
 struct PythonCommandTests {
-    private let shell = IOSSystemShell()
+    /// Its own taint: a test that leaves a command running must not stop other suites' shells.
+    private let taint = ShellTaint()
+    private let shell: IOSSystemShell
+
+    init() {
+        shell = IOSSystemShell(taint: taint)
+    }
 
     @Test func runsCodeScriptsAndModules() async throws {
         try await withFolder { folder in
@@ -186,7 +192,71 @@ struct PythonCommandTests {
         }
     }
 
+    // A command that cannot be stopped keeps running inside the app: the shell refuses every
+    // later command until the app restarts.
+
+    @Test func abandonedCommandTaintsTheShell() async throws {
+        try await withFolder { folder in
+            // Catches every interrupt for 8 s, so the shim abandons it after 3 s; it then ends
+            // on its own instead of running for the rest of the test process.
+            let program = #"import time\nend = time.monotonic() + 8\nwhile time.monotonic() < end:\n"#
+                + #"    try: time.sleep(0.01)\n    except KeyboardInterrupt: pass"#
+            let stubborn = try await run("python3 -c 'exec(\"\(program)\")'", in: folder, timeout: 2)
+            #expect(stubborn.code == nil)
+            #expect(stubborn.stderr.contains("left in the background"), "\(stubborn.stderr)")
+            #expect(taint.cause == .pythonAbandoned)
+            #expect(stubborn.text.contains(Self.refusal), "the run that taints says so")
+
+            let next = try await run("echo next", in: folder)
+            #expect(next.code == nil)
+            #expect(next.stdout.isEmpty, "a command ran after the taint")
+            #expect(next.text.contains(Self.refusal))
+        }
+    }
+
+    /// A copy of stdout kept open keeps the shell's pipe open: the readers give up 2 s after
+    /// the stop instead of blocking the shell's queue for good.
+    @Test func leakedOutputDescriptorDoesNotHangTheShell() async throws {
+        try await withFolder { folder in
+            let started = Date()
+            let leaked = try #require(try await finishes(within: 30) {
+                try await run("""
+                    python3 -c 'import os, sys, time; os.dup(sys.stdout.fileno()); print("before", flush=True); \
+                    time.sleep(1e9)'
+                    """, in: folder, timeout: 2)
+            }, "the shell waited for the leaked pipe")
+            #expect(Date().timeIntervalSince(started) < 10)
+            #expect(leaked.stdout.hasPrefix("before\n"))
+            #expect(leaked.text.contains(uiString("output_abandoned", table: .terminal)))
+            #expect(taint.cause == .outputAbandoned)
+            #expect(try await run("echo next", in: folder).stdout.isEmpty)
+        }
+    }
+
     // MARK: Helpers
+
+    private static var refusal: String { uiString("shell_tainted", table: .terminal) }
+
+    /// `body`'s result, or nil when it is still running after `seconds` (left running).
+    private func finishes(within seconds: Int,
+                          _ body: @escaping @Sendable () async throws -> ShellOutput) async throws -> ShellOutput? {
+        let outcome = Outcome()
+        Task {
+            do { outcome.set(.success(try await body())) } catch { outcome.set(.failure(error)) }
+        }
+        for _ in 0..<(seconds * 10) {
+            if let result = outcome.get() { return try result.get() }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        return nil
+    }
+
+    private final class Outcome: @unchecked Sendable {
+        private let lock = NSLock()
+        private var result: Result<ShellOutput, Error>?
+        func set(_ value: Result<ShellOutput, Error>) { lock.withLock { result = value } }
+        func get() -> Result<ShellOutput, Error>? { lock.withLock { result } }
+    }
 
     private func run(_ command: String, in folder: URL, timeout: Int = 60) async throws -> ShellOutput {
         try await shell.run(ShellRequest(command: command, cwd: folder, timeout: timeout))

@@ -1,5 +1,5 @@
-// The banner over the chat column (under the history drawer) after a crash: what happened,
-// the way to the log, and Dismiss.
+// The banner over the chat column (under the history drawer) after a crash, or once a shell
+// command could not be stopped: what happened, the way to the log, and Dismiss.
 import SwiftUI
 
 struct IncidentBanner: View {
@@ -11,10 +11,10 @@ struct IncidentBanner: View {
         if let notice = watch.notice {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(uiString(notice == .crash ? "crash_reported" : "unclean_exit", table: .logs))
+                    Text(Self.title(notice))
                         .font(Dusk.text(15, .semibold))
                         .foregroundStyle(Dusk.ink)
-                    Text(uiString("banner_hint", table: .logs))
+                    Text(uiString(notice == .shellStopped ? "shell_stopped_hint" : "banner_hint", table: .logs))
                         .font(Dusk.text(13))
                         .foregroundStyle(Dusk.secondary)
                     HStack(spacing: 16) {
@@ -46,6 +46,14 @@ struct IncidentBanner: View {
             .sheet(isPresented: $logs) {
                 LogsSheet { logs = false }
             }
+        }
+    }
+
+    private static func title(_ notice: CrashWatch.Notice) -> String {
+        switch notice {
+        case .crashed: uiString("unclean_exit", table: .logs)
+        case .crash: uiString("crash_reported", table: .logs)
+        case .shellStopped: uiString("shell_stopped", table: .logs)
         }
     }
 }

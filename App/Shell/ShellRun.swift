@@ -24,6 +24,9 @@ final class ShellRun: @unchecked Sendable {
     private var killer: DispatchSourceTimer?
     private var _reason: Reason?
     private var _interrupted = false
+    private var _stoppedAt: DispatchTime?
+    /// Notices from the shell, after the output (`note`).
+    private var notes = ""
 
     init(limit: Int, keeps: Bool = true, events: @escaping ShellEvents = { _ in },
          kill: @escaping @Sendable () -> Void = {}) {
@@ -36,12 +39,15 @@ final class ShellRun: @unchecked Sendable {
     var reason: Reason? { lock.withLock { _reason } }
     /// Ctrl-C was pressed: run no further command of the line.
     var interrupted: Bool { lock.withLock { _interrupted } }
+    /// When the run was first stopped or interrupted; nil while nobody asked it to end.
+    var stoppedAt: DispatchTime? { lock.withLock { _stoppedAt } }
 
     /// Ctrl-C: one kill for the command running now (its SIGINT handler, if it has one, runs
     /// instead), and the rest of the line is skipped.
     func interrupt() {
         let running = lock.withLock {
             _interrupted = true
+            if _stoppedAt == nil { _stoppedAt = .now() }
             return active
         }
         if running { DispatchQueue.global().async { [kill] in kill() } }
@@ -69,6 +75,7 @@ final class ShellRun: @unchecked Sendable {
         lock.withLock {
             guard _reason == nil else { return }
             _reason = reason
+            if _stoppedAt == nil { _stoppedAt = .now() }
             if active { startKilling() }
         }
     }
@@ -106,20 +113,34 @@ final class ShellRun: @unchecked Sendable {
         if overflow { stop(.capped) }
     }
 
+    /// A notice from the shell itself (`TerminalText.alert`): shown after the output as it
+    /// streams, on a line of its own, and kept at the end of the result whatever stopped the
+    /// run, the output limit included.
+    func note(_ text: String) {
+        let line = lock.withLock {
+            let line = (merged.last.map { $0 != 0x0A } ?? false) && notes.isEmpty ? "\n" + text : text
+            notes += line
+            return line
+        }
+        events(.output(Data(line.utf8)))
+    }
+
     func output(status: Int32, elapsed: Int64) -> ShellOutput {
         lock.withLock {
             let out = String(decoding: stdout, as: UTF8.self)
-            let err = String(decoding: stderr, as: UTF8.self)
+            let err = String(decoding: stderr, as: UTF8.self) + notes
             let text = String(decoding: merged, as: UTF8.self)
-            switch _reason {
+            var output = switch _reason {
             case .timeout:
-                return ShellOutput(stdout: out, stderr: err, text: uiString("timed_out", table: .terminal, text), code: nil, elapsed: elapsed)
+                ShellOutput(stdout: out, stderr: err, text: uiString("timed_out", table: .terminal, text), code: nil, elapsed: elapsed)
             case .capped:
-                return ShellOutput(stdout: out, stderr: err, text: uiString("output_capped", table: .terminal, capped ?? text),
-                                   code: nil, elapsed: elapsed)
+                ShellOutput(stdout: out, stderr: err, text: uiString("output_capped", table: .terminal, capped ?? text),
+                            code: nil, elapsed: elapsed)
             case .cancelled, .none:
-                return ShellOutput(stdout: out, stderr: err, text: text, code: status, elapsed: elapsed)
+                ShellOutput(stdout: out, stderr: err, text: text, code: status, elapsed: elapsed)
             }
+            output.text += notes
+            return output
         }
     }
 }

@@ -33,6 +33,11 @@ import Testing
         #expect(TerminalText.crlf(Array("a\nb".utf8)) == Array("a\r\nb".utf8))
     }
 
+    @Test func alertIsARedLineOfPlainText() {
+        #expect(TerminalText.alert("Commands are off") == "\u{1B}[31mCommands are off\u{1B}[0m\n")
+        #expect(TerminalText.alert("a\u{1B}[2Jb\nc") == "\u{1B}[31mab c\u{1B}[0m\n", "one line, no escapes of its own")
+    }
+
     @Test func safeOutputKeepsColoursAndDropsEverythingElse() {
         var output = SafeOutput()
         let hostile = "\u{1B}[31mred\u{1B}[0m \u{1B}]52;c;cHduZWQ=\u{7}\u{1B}[2J\u{1B}[6n\u{1B}]8;;https://e.invalid\u{1B}\\x\u{1B}]8;;\u{1B}\\\nnext"
