@@ -125,13 +125,30 @@ for tool in xcrun xcodebuild cmake perl gpg shasum curl make lipo plutil; do
     command -v "$tool" >/dev/null || die "$tool not found"
 done
 
-# The output is up to date when it was built by this script and these helper files.
+# The output is up to date when it was built by this script and these helper files, with
+# the same Xcode, SDKs and signing identity, and every framework is still there.
 inputs_hash() {
-    (cd "$ROOT" && find scripts/build-native.sh scripts/native -type f | LC_ALL=C sort |
-        xargs shasum -a 256) | shasum -a 256 | cut -d' ' -f1
+    {
+        (cd "$ROOT" && find scripts/build-native.sh scripts/native -type f | LC_ALL=C sort |
+            xargs shasum -a 256)
+        xcodebuild -version
+        for sdk in $PLATFORMS; do
+            echo "$sdk $(xcrun --sdk "$sdk" --show-sdk-version) $(xcrun --sdk "$sdk" --show-sdk-build-version)"
+        done
+        echo "sign: ${DUSK_NATIVE_SIGN:-}"
+    } | shasum -a 256 | cut -d' ' -f1
 }
-STAMP=$(inputs_hash)
-if [ "$FORCE" = 0 ] && [ -f "$OUT/.stamp" ] && [ "$(cat "$OUT/.stamp")" = "$STAMP" ]; then
+
+up_to_date() {
+    local name
+    [ -f "$OUT/.stamp" ] && [ "$(cat "$OUT/.stamp")" = "$STAMP" ] || return 1
+    for name in $FRAMEWORKS; do
+        [ -d "$OUT/$name.xcframework" ] || return 1
+    done
+}
+
+STAMP=$(inputs_hash) || die "cannot read the toolchain versions"
+if [ "$FORCE" = 0 ] && up_to_date; then
     log "Frameworks are up to date ($OUT)"
     exit 0
 fi
