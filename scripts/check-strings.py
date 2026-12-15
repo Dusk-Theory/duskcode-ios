@@ -10,7 +10,8 @@ Fails (exit 1) when:
 
 A key counts as used when it appears as a string literal in App/**/*.swift, so keys kept in
 enums and tables (`CommandMode.title`, settings sections) count. The only keys built at run
-time are the diagnostics "core_" + name, allowed explicitly through DYNAMIC below.
+time are the diagnostics "core_" + name, allowed explicitly through DYNAMIC below. Keys
+the core picks for the app to show (the greetings) are literals of a core file named in CORE.
 
 Standard library only; runs with `python3 -I scripts/check-strings.py`.
 """
@@ -35,9 +36,12 @@ VARIABLE = {
     "Settings": ["appearance", "system_prompt", "limits"],
     "Terminal": ["ask", "auto_run", "bypass"],
     "Activity": ["file_added", "file_deleted", "file_modified"],
-    "Chat": ["morning", "afternoon", "evening", "night"],
 }
 VARIABLE_PLURAL = {"Terminal": ["checkpoint", "repeat_pause"]}
+
+# Keys the core hands the app: (table, Swift file under Packages/*/Sources, key prefix). Every
+# string literal of that file that starts with the prefix is a key of the table, and used.
+CORE = [("Chat", "Greeting.swift", "greeting_")]
 
 # `enum StringTable` maps the `table:` argument to a catalog file.
 TABLE_ENUM = re.compile(r"enum\s+StringTable\b[^{]*\{(.*?)\n\}", re.S)
@@ -332,6 +336,20 @@ def main():
             used.add(key)
             if key not in owner:
                 errors.append(f"{path.relative_to(ROOT)}: {name} names {item!r} but there is no key {key!r}")
+
+    for table, file, prefix in CORE:
+        found = sorted(ROOT.glob(f"Packages/*/Sources/**/{file}"))
+        if len(found) != 1:
+            errors.append(f"expected one {file} under Packages/*/Sources, found {len(found)}")
+            continue
+        path = found[0]
+        keys = sorted(text for text in string_literals(path) if text.startswith(prefix))
+        if not keys:
+            errors.append(f"{path.relative_to(ROOT)}: no key starting with {prefix!r}")
+        for key in keys:
+            used.add(key)
+            if key not in tables.get(table, {}):
+                errors.append(f"{path.relative_to(ROOT)}: no key {key!r} in {table}")
 
     for key in sorted(set(owner) - used):
         errors.append(f"{owner[key]}.xcstrings: {key} is never used")

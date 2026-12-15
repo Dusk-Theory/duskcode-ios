@@ -26,7 +26,7 @@ struct Conversation: View {
 
     var body: some View {
         if s.messages.isEmpty && !generating {
-            Welcome()
+            Welcome(chat: s.active)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             GeometryReader { viewport in

@@ -1,21 +1,24 @@
+import DuskCore
 import SwiftUI
 
-/// The empty-state greeting in `Dusk.serifItalic()`; only the brand while the keyboard is up.
+/// The empty-state greeting in `Dusk.serifItalic()`, a line of the pool (`Greeting`) that stays
+/// while `chat` is shown; only the brand while the keyboard is up. On the launch it plays the
+/// intro (`IntroGreeting`).
 struct Welcome: View {
+    let chat: Int64
+
     @Environment(\.zoom) private var zoom
     @Environment(\.keyboardShown) private var keyboard
-    @State private var hour = Calendar.current.component(.hour, from: Date())
+
+    /// The pick of the chat on screen; in memory only, so a launch starts afresh.
+    @MainActor private static var greetings = GreetingPicker()
 
     var body: some View {
         if keyboard {
             Brand()
         } else {
-            let greeting = switch hour {
-            case 5...10: "morning"
-            case 11...16: "afternoon"
-            case 17...21: "evening"
-            default: "night"
-            }
+            let hour = Calendar.current.component(.hour, from: .now)
+            let greeting = Self.greetings.key(for: chat, hour: hour)
             GeometryReader { area in
                 ScrollView {
                     greetingColumn(greeting)

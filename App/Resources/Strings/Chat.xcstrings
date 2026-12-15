@@ -18,23 +18,6 @@
         }
       }
     },
-    "afternoon" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What shall we build\ntoday?"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Что создадим\nсегодня?"
-          }
-        }
-      }
-    },
     "all_messages" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -324,23 +307,6 @@
         }
       }
     },
-    "evening" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What can we finish\nbefore sunset?"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Что успеем\nдо заката?"
-          }
-        }
-      }
-    },
     "find_messages" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -426,6 +392,261 @@
         }
       }
     },
+    "greeting_afternoon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What shall we build\ntoday?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Что создадим\nсегодня?"
+          }
+        }
+      }
+    },
+    "greeting_bug" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got a bug?\nLet’s corner it."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Есть баг?\nЗагоним в угол."
+          }
+        }
+      }
+    },
+    "greeting_city" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The city sleeps.\nThe compiler doesn’t."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Город спит,\nкомпилятор — нет."
+          }
+        }
+      }
+    },
+    "greeting_coffee" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fresh coffee,\nfresh branch?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Свежий кофе,\nчистая ветка?"
+          }
+        }
+      }
+    },
+    "greeting_compiler" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let’s make\nthe compiler happy."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Порадуем\nкомпилятор?"
+          }
+        }
+      }
+    },
+    "greeting_diff" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Small diff,\nbig difference?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пара строк,\nкоторые всё изменят?"
+          }
+        }
+      }
+    },
+    "greeting_dinner" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One more thing\nbefore dinner?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ещё одно дело\nдо ужина?"
+          }
+        }
+      }
+    },
+    "greeting_evening" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What can we finish\nbefore sunset?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Что успеем\nдо заката?"
+          }
+        }
+      }
+    },
+    "greeting_file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which file are we\nafraid to open?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Какой файл\nстрашно открывать?"
+          }
+        }
+      }
+    },
+    "greeting_idea" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring the idea.\nI’ll bring the tests."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С тебя идея,\nс меня тесты."
+          }
+        }
+      }
+    },
+    "greeting_morning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What shall we build\nthis morning?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С чего начнём\nэто утро?"
+          }
+        }
+      }
+    },
+    "greeting_night" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Night shift.\nWhat are we building?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ночная смена.\nЧто пишем?"
+          }
+        }
+      }
+    },
+    "greeting_plan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your plan,\nmy edge cases."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Твой план,\nмои крайние случаи."
+          }
+        }
+      }
+    },
+    "greeting_sketch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start with a sketch,\nend with a commit."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Начнём с наброска,\nзакончим коммитом."
+          }
+        }
+      }
+    },
+    "greeting_whiteboard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What’s on\nthe whiteboard?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Что сегодня\nна доске?"
+          }
+        }
+      }
+    },
     "https" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -490,23 +711,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ мин %2$@ с"
-          }
-        }
-      }
-    },
-    "morning" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What shall we build\nthis morning?"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "С чего начнём\nэто утро?"
           }
         }
       }
@@ -626,23 +830,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Новый временный чат в %1$@"
-          }
-        }
-      }
-    },
-    "night" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Night shift.\nWhat are we building?"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ночная смена.\nЧто пишем?"
           }
         }
       }
