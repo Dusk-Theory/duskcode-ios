@@ -28,7 +28,7 @@ open DuskCode.xcodeproj  # схема DuskCode, iPhone или iPad, iOS 17+
 Перед первой сборкой приложения соберите фреймворки встроенной оболочки (OpenSSL, libssh2, curl, libarchive и ios_system):
 
 ```sh
-scripts/build-native.sh          # ~15 минут; повторный запуск без изменений ничего не делает
+scripts/build-native.sh          # ~4 минуты при скачанных исходниках; повторный запуск без изменений ничего не делает
 scripts/build-native.sh --force  # собрать заново
 ```
 
@@ -46,15 +46,12 @@ swift build && swift test
 ## Структура
 
 - `project.yml` — описание проекта для XcodeGen: iOS 17, iPhone и iPad, идентификатор `dev.duskcode.ios`, схема URL `duskcode`.
-- `Packages/DuskCore` — вся логика без UIKit, по папке на подсистему:
-  - `Contract` — типы состояния и запросов (`Snapshot`, `Request`, `Settings`…) и протоколы подсистем;
-  - `Engine` — диспетчер и конечный автомат запроса, единственная точка входа для интерфейса;
-  - `Store` — чаты, проекты и настройки в SQLite, формат файла тот же, что на Android;
-  - `Provider` — Chat Completions поверх URLSession: SSE, вызовы инструмента, `/models`;
-  - `Context` — токенизатор o200k_base, оценка контекста и окна моделей;
-  - `Markdown`, `Changes`, `TextStats` — разбор ответов, построчный diff, счётчик символов.
+- `Packages/DuskCore` — ядро без UIKit и SwiftUI: решения и состояние (кроме оболочки, она переезжает в `DuskShell`, см. `docs/structure.md`), по папке на домен: `Engine` (единственная точка входа для интерфейса), `Request` и `Thread` (запросы и состояние), `Config`, `Project`, `Store` (SQLite в формате Android), `Provider` (Chat Completions, SSE, `/models`), `Context` (токенизатор o200k_base и окна моделей), `Tools`, `Changes`, `Text`.
 - `Packages/IOSSystem` — фреймворки встроенной оболочки: [ios_system](https://github.com/holzschu/ios_system) 3.0.6, OpenSSL, libssh2, curl и libarchive, собираются `scripts/build-native.sh`.
-- `App` — приложение: `ChatViewModel`, тема, экраны в `Views`, терминал в `Terminal`, ключ провайдера в `Credentials`, фоновая работа в `Background`, значки, строки (en, ru) и `commandDictionary.plist` в `Resources`.
+- `App` — приложение, по папке на функцию: `Chat` с `ChatViewModel`, `Workspace` (корневой экран и листы), `Shell` (оболочки ios_system и a-Shell), `Terminal` (ручной терминал и разрешения команд), `Settings`, `Projects` и другие; общие виджеты и тема в `UI`, ключ провайдера в `Credentials`, фоновая работа в `Background`, значки, строки (en, ru) и `commandDictionary.plist` в `Resources`.
+- `scripts` — сборка фреймворков и проверки: `check-clean.sh` (вместе с `check-strings.py` и `structure-map.sh`).
+
+Карта папок, правила раскладки и куда класть новый код — в [docs/structure.md](docs/structure.md).
 
 Интерфейс получает состояние из `Engine.execute(_:)`, а ход ответа — из потока `Engine.updates()`, без опроса.
 
