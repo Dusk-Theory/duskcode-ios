@@ -28,7 +28,7 @@ struct StoredImageCard: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: 360 * zoom, alignment: .leading)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .clipShape(.rounded(.medium))
                 if let text = card.title { Text(text).font(Dusk.text(15 * zoom, .medium)).foregroundStyle(Dusk.ink) }
                 if let caption = card.caption { Text(caption).font(Dusk.text(13 * zoom)).foregroundStyle(Dusk.secondary) }
                 if let host = card.host {

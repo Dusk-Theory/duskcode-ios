@@ -31,8 +31,8 @@ struct TaskBoardCard: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .background(Dusk.surface, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Dusk.line))
+                .background(Dusk.surface, in: .rounded(.medium))
+                .overlay(RoundedRectangle.rounded(.medium).stroke(Dusk.line))
                 .padding(.horizontal, 12)
                 .padding(.bottom, 4)
                 .contentShape(Rectangle())

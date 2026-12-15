@@ -36,8 +36,8 @@ struct IncidentBanner: View {
                 Spacer(minLength: 0)
             }
             .padding(12)
-            .background(Dusk.raised, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Dusk.warning.opacity(0.5), lineWidth: 1))
+            .background(Dusk.raised, in: .rounded(.medium))
+            .overlay(RoundedRectangle.rounded(.medium).strokeBorder(Dusk.warning.opacity(0.5), lineWidth: 1))
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .accessibilityElement(children: .contain)

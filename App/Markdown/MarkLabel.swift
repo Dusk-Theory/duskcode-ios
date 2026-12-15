@@ -40,7 +40,7 @@ struct MarkLabel: View {
             .foregroundStyle(color)
             .padding(.horizontal, 6)
             .padding(.vertical, 1)
-            .background(fill, in: RoundedRectangle(cornerRadius: 4))
+            .background(fill, in: .rounded(.tag))
     }
 }
 

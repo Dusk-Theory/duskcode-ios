@@ -14,6 +14,6 @@ struct Output: View {
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
-            .background(Dusk.panel, in: RoundedRectangle(cornerRadius: 10))
+            .background(Dusk.panel, in: .rounded(.medium))
     }
 }

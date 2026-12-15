@@ -122,8 +122,8 @@ struct TurnActivity: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Dusk.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Dusk.line, lineWidth: 1))
+        .clipShape(.rounded(.large))
+        .overlay(RoundedRectangle.rounded(.large).strokeBorder(Dusk.line, lineWidth: 1))
         .transition(.opacity)
     }
 }
@@ -182,7 +182,7 @@ private struct LiveCommand: View {
             }
         }
         .padding(10)
-        .background(Dusk.panel, in: RoundedRectangle(cornerRadius: 10))
+        .background(Dusk.panel, in: .rounded(.medium))
         .padding(.leading, 26)
         .padding(.bottom, 4)
     }

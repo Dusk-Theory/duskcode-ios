@@ -69,8 +69,8 @@ struct MessageIndex: View {
                 .lineLimit(1)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 34)
-                .background(selected ? Dusk.amber.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(selected ? .clear : Dusk.muted.opacity(0.5), lineWidth: 1))
+                .background(selected ? Dusk.amber.opacity(0.16) : .clear, in: .rounded(.small))
+                .overlay(RoundedRectangle.rounded(.small).strokeBorder(selected ? .clear : Dusk.muted.opacity(0.5), lineWidth: 1))
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }

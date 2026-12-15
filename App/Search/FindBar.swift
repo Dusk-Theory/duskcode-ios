@@ -76,7 +76,7 @@ struct FindTint: View {
 
     var body: some View {
         if let find, find.matched.contains(id) {
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle.rounded(.medium)
                 .strokeBorder(Dusk.amber.opacity(find.current == id ? 0.9 : 0.35), lineWidth: find.current == id ? 2 : 1)
                 .padding(.horizontal, -8)
                 .allowsHitTesting(false)

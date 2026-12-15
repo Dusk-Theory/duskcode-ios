@@ -105,8 +105,8 @@ struct RemoteImageCard: View {
                 Spacer(minLength: 0)
             }
             .padding(12)
-            .background(Dusk.surface, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Dusk.line))
+            .background(Dusk.surface, in: .rounded(.medium))
+            .overlay(RoundedRectangle.rounded(.medium).stroke(Dusk.line))
         }
         .buttonStyle(.plain)
         .disabled({ if case .loading = phase { true } else { false } }())

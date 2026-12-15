@@ -36,7 +36,7 @@ struct Header: View {
                 }
                 .padding(5)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(RoundedRectangle(cornerRadius: 10))
+                .contentShape(.rounded(.medium))
             }
             .buttonStyle(.plain)
             .duskHover()

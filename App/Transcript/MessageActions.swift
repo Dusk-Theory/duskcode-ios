@@ -67,7 +67,7 @@ private struct MessageMenu: ViewModifier {
         let user = message.role == "user"
         let text = Marks.unmarked(message.content)
         content
-            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 14))
+            .contentShape(.contextMenuPreview, .rounded(.large))
             .contextMenu {
                 Button {
                     Haptics.play(.copy)

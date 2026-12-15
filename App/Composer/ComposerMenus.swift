@@ -64,7 +64,7 @@ struct SuggestionMenu: View {
                     }
                     .padding(.horizontal, 12)
                     .frame(minHeight: 40)
-                    .background(index == 0 ? Dusk.amber.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 8))
+                    .background(index == 0 ? Dusk.amber.opacity(0.10) : .clear, in: .rounded(.small))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -72,8 +72,8 @@ struct SuggestionMenu: View {
         }
         .padding(4)
         .frame(maxWidth: 420, alignment: .leading)
-        .background(Dusk.raised, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Dusk.line, lineWidth: 1))
+        .background(Dusk.raised, in: .rounded(.large))
+        .overlay(RoundedRectangle.rounded(.large).strokeBorder(Dusk.line, lineWidth: 1))
         .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
         .accessibilityIdentifier("suggestions")
     }
@@ -178,7 +178,7 @@ struct OutboxList: View {
                     .accessibilityLabel(uiString("queued_actions", table: .composer))
                 }
                 .padding(.leading, 12)
-                .background(Dusk.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 10))
+                .background(Dusk.surface.opacity(0.9), in: .rounded(.medium))
             }
         }
         .padding(.horizontal, 12)

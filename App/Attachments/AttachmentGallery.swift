@@ -39,7 +39,7 @@ struct AttachmentGallery: View {
                             .lineLimit(1)
                     }
                     .padding(6)
-                    .background(Dusk.raised.opacity(0.7), in: RoundedRectangle(cornerRadius: 10))
+                    .background(Dusk.raised.opacity(0.7), in: .rounded(.medium))
                 }
                 .buttonStyle(.plain)
                 .disabled(url(file) == nil)
@@ -52,7 +52,7 @@ struct AttachmentGallery: View {
     private var missing: some View {
         Glyph(symbol: "photo", size: 22, color: Dusk.muted)
             .frame(width: 96, height: 96)
-            .background(Dusk.surface, in: RoundedRectangle(cornerRadius: 8))
+            .background(Dusk.surface, in: .rounded(.small))
             .accessibilityLabel(uiString("attachment_missing", table: .composer))
     }
 }

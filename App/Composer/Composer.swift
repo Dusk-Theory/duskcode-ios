@@ -73,7 +73,7 @@ struct Composer: View {
     // MARK: Card
 
     private var card: some View {
-        let shape = RoundedRectangle(cornerRadius: 16)
+        let shape = RoundedRectangle.rounded(.large)
         let pastes = store.pastes(chat)
         let suggestions = suggestions
         return VStack(spacing: 0) {
@@ -179,7 +179,7 @@ struct Composer: View {
                 Haptics.play(.stop)
                 vm.execute(.stop)
             } label: {
-                RoundedRectangle(cornerRadius: 2.5).fill(Dusk.secondary).frame(width: 11, height: 11)
+                RoundedRectangle(cornerRadius: 2.5, style: .continuous).fill(Dusk.secondary).frame(width: 11, height: 11)
                     .frame(width: 32, height: 32)
                     .background(Dusk.raised, in: Circle())
                     .frame(width: 40, height: 44)
@@ -199,7 +199,7 @@ struct Composer: View {
             ZStack {
                 Circle().fill(typed || busy ? Dusk.amber : Dusk.raised).frame(width: 36, height: 36)
                 if busy, !typed {
-                    RoundedRectangle(cornerRadius: 3).fill(Dusk.onAccent).frame(width: 13, height: 13)
+                    RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Dusk.onAccent).frame(width: 13, height: 13)
                 } else {
                     Glyph("arrow_up", size: 20, color: typed ? Dusk.onAccent : Dusk.muted)
                     if busy {

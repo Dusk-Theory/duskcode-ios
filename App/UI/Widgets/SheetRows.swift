@@ -48,8 +48,8 @@ struct SheetOption: View {
             .padding(.vertical, 8)
             .frame(minHeight: 52)
             .background(selected ? Dusk.amber.opacity(0.12) : hovered ? Dusk.ink.opacity(0.05) : .clear,
-                        in: RoundedRectangle(cornerRadius: 12))
-            .contentShape(RoundedRectangle(cornerRadius: 12))
+                        in: .rounded(.medium))
+            .contentShape(.rounded(.medium))
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
@@ -116,14 +116,14 @@ struct SheetSegment: View {
                         .minimumScaleFactor(0.8)
                         .padding(.horizontal, 4)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(selected ? Dusk.raised : .clear, in: RoundedRectangle(cornerRadius: 10))
-                        .contentShape(RoundedRectangle(cornerRadius: 10))
+                        .background(selected ? Dusk.raised : .clear, in: .rounded(.small))
+                        .contentShape(.rounded(.small))
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .padding(4)
-        .background(Dusk.panel, in: RoundedRectangle(cornerRadius: 12))
+        .background(Dusk.panel, in: .rounded(.medium))
     }
 }

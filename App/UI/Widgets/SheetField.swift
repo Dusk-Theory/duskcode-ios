@@ -34,10 +34,10 @@ struct SheetField: View {
         .padding(.vertical, 9)
         .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
         .overlay {
-            RoundedRectangle(cornerRadius: 14)
+            RoundedRectangle.rounded(.medium)
                 .strokeBorder(focused ? Dusk.amber : Dusk.muted.opacity(0.55), lineWidth: focused ? 2 : 1)
         }
-        .contentShape(RoundedRectangle(cornerRadius: 14))
+        .contentShape(.rounded(.medium))
         .onTapGesture { focused = true }
         .onAppear { if autofocus { focused = true } }
         .padding(.vertical, 5)

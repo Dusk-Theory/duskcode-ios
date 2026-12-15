@@ -47,8 +47,8 @@ struct MarkdownTable: View, Equatable {
         }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .background(Dusk.panel)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Dusk.line, lineWidth: 1))
+        .clipShape(.rounded(.medium))
+        .overlay(RoundedRectangle.rounded(.medium).strokeBorder(Dusk.line, lineWidth: 1))
     }
 
     private func alignment(_ column: Int) -> (text: TextAlignment, frame: Alignment) {

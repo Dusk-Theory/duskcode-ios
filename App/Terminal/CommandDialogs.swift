@@ -34,7 +34,7 @@ private struct DialogCard<Content: View>: View {
             }
             .padding(24)
             .frame(maxWidth: 520)
-            .background(Dusk.raised, in: RoundedRectangle(cornerRadius: 28))
+            .background(Dusk.raised, in: .rounded(.dialog))
             .padding(.horizontal, 20)
             .padding(.vertical, 24)
         }

@@ -50,8 +50,8 @@ struct ChatRow: View {
             .padding(.horizontal, 12)
             .frame(minHeight: 44)
             .background(selected ? Dusk.amber.opacity(0.12) : hovered ? Dusk.ink.opacity(0.05) : .clear,
-                        in: RoundedRectangle(cornerRadius: 10))
-            .contentShape(RoundedRectangle(cornerRadius: 10))
+                        in: .rounded(.medium))
+            .contentShape(.rounded(.medium))
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }

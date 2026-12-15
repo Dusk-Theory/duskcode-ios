@@ -137,7 +137,7 @@ struct ChatList: View {
                 .accessibilityLabel(uiString("search", table: .chat))
         }
         .padding(12)
-        .background(Dusk.surface, in: RoundedRectangle(cornerRadius: 12))
+        .background(Dusk.surface, in: .rounded(.medium))
         .padding(.vertical, 8)
     }
 

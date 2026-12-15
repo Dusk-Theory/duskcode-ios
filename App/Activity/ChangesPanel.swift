@@ -81,7 +81,7 @@ private struct FilePatch: View {
                 if file.truncated { Hint(uiString("diff_truncated", table: .activity)) }
             }
             .background(Dusk.panel)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .clipShape(.rounded(.small))
             .padding(.bottom, 6)
         }
     }

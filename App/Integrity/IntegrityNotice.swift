@@ -18,8 +18,8 @@ struct IntegrityBanner: View {
                     ActionButton("x", label: uiString("close", table: .common), tint: Dusk.muted) { dismissed = true }
                 }
                 .padding(12)
-                .background(Dusk.raised, in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Dusk.warning.opacity(0.6)))
+                .background(Dusk.raised, in: .rounded(.large))
+                .overlay(RoundedRectangle.rounded(.large).stroke(Dusk.warning.opacity(0.6)))
                 .padding(.horizontal, 12)
                 .frame(maxWidth: 560)
             }

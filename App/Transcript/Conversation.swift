@@ -173,7 +173,7 @@ private struct FlashTint: View {
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 12)
+        RoundedRectangle.rounded(.medium)
             .fill(Dusk.amber.opacity(on ? 0.16 : 0))
             .padding(.horizontal, -8)
             .animation(still ? nil : .easeOut(duration: 0.4), value: on)

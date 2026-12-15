@@ -38,7 +38,7 @@ struct CodeCard: View, Equatable {
         let code = code
         let language = block.language.trimmingCharacters(in: .whitespaces).isEmpty ? "code" : block.language
         let wrap = wrapped ?? settings.wrapCode
-        let shape = RoundedRectangle(cornerRadius: 14)
+        let shape = RoundedRectangle.rounded(.large)
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
                 Button {

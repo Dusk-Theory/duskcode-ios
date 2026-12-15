@@ -143,7 +143,7 @@ struct ArtifactTile: View {
                 } else {
                     Glyph(symbol: Self.symbol(artifact.kind), size: 34, color: Dusk.secondary)
                         .frame(width: 104, height: 104)
-                        .background(Dusk.raised, in: RoundedRectangle(cornerRadius: 8))
+                        .background(Dusk.raised, in: .rounded(.small))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

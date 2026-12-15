@@ -83,7 +83,6 @@ final class KeyRow: UIInputView {
     private static func button(_ key: Key) -> UIButton {
         var config = UIButton.Configuration.plain()
         config.baseForegroundColor = TerminalPalette.ink
-        config.background.cornerRadius = 6
         config.contentInsets = NSDirectionalEdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0)
         let (title, label) = Self.title(key)
         let arrow = [Key.left, .right, .up, .down].contains(key)
@@ -92,6 +91,11 @@ final class KeyRow: UIInputView {
         config.attributedTitle = AttributedString(title, attributes: AttributeContainer([.font: font]))
         config.titleLineBreakMode = .byClipping
         let button = UIButton(configuration: config)
+        // The button clips its own background with continuous (G2) corners, which the
+        // configuration's background corner radius does not promise.
+        button.layer.cornerRadius = Corner.small.rawValue
+        button.layer.cornerCurve = .continuous
+        button.clipsToBounds = true
         button.accessibilityLabel = label
         return button
     }

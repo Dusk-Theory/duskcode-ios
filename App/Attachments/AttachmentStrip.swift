@@ -23,7 +23,7 @@ struct AttachmentStrip: View {
                 ForEach(0..<pending, id: \.self) { _ in
                     ProgressView()
                         .frame(width: 44, height: 44)
-                        .background(Dusk.raised, in: RoundedRectangle(cornerRadius: 10))
+                        .background(Dusk.raised, in: .rounded(.medium))
                         .accessibilityLabel(uiString("preparing_attachment", table: .composer))
                 }
             }
@@ -66,7 +66,7 @@ struct AttachmentStrip: View {
         }
         .padding(.leading, 6)
         .padding(.vertical, 4)
-        .background(Dusk.raised, in: RoundedRectangle(cornerRadius: 12))
+        .background(Dusk.raised, in: .rounded(.medium))
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: uiString("remove", table: .composer)) { remove(attachment) }
     }
@@ -85,7 +85,7 @@ struct AttachmentIcon: View {
             } else {
                 Glyph(symbol: attachment.kind == .text ? "doc.plaintext" : "doc", size: side * 0.5, color: Dusk.secondary)
                     .frame(width: side, height: side)
-                    .background(Dusk.surface, in: RoundedRectangle(cornerRadius: 8))
+                    .background(Dusk.surface, in: .rounded(.small))
             }
         }
         .accessibilityHidden(true)
@@ -106,7 +106,7 @@ struct Thumbnail: View {
             if let image { Image(uiImage: image).resizable().scaledToFill() }
         }
         .frame(width: side, height: side)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(.rounded(.small))
         .task(id: url) {
             let size = CGSize(width: side * scale, height: side * scale)
             let url = url

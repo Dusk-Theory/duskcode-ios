@@ -46,9 +46,10 @@ private struct Bubble: View {
     @Environment(\.zoom) private var zoom
 
     var body: some View {
-        let tail: CGFloat = item.joined ? 18 : 5
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: 18,
-                                           bottomTrailingRadius: tail, topTrailingRadius: 18)
+        let round = Corner.bubble.rawValue
+        let shape = UnevenRoundedRectangle(topLeadingRadius: round, bottomLeadingRadius: round,
+                                           bottomTrailingRadius: item.joined ? round : 5, topTrailingRadius: round,
+                                           style: .continuous)
         VStack(alignment: .trailing, spacing: 2) {
             if !item.message.attachments.isEmpty {
                 AttachmentGallery(attachments: item.message.attachments, url: url)

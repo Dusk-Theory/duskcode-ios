@@ -47,8 +47,8 @@ struct ThemePicker: View {
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 52)
-            .background(selected ? Dusk.amber.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 12))
-            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .background(selected ? Dusk.amber.opacity(0.12) : .clear, in: .rounded(.medium))
+            .contentShape(.rounded(.medium))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -61,7 +61,7 @@ struct ThemePicker: View {
                 .font(Dusk.text(15))
                 .padding(.horizontal, 13)
                 .padding(.vertical, 9)
-                .background(Dusk.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+                .background(Dusk.amber.opacity(0.12), in: .rounded(.large))
                 .frame(maxWidth: .infinity, alignment: .trailing)
             HStack(spacing: 6) {
                 Text(uiString("sample_answer", table: .settings)).font(Dusk.text(15))
@@ -71,11 +71,11 @@ struct ThemePicker: View {
                 .font(Dusk.mono(13))
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Dusk.panel, in: RoundedRectangle(cornerRadius: 10))
+                .background(Dusk.panel, in: .rounded(.small))
         }
         .padding(12)
-        .background(Dusk.sky, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Dusk.line, lineWidth: 1))
+        .background(Dusk.sky, in: .rounded(.large))
+        .overlay(RoundedRectangle.rounded(.large).strokeBorder(Dusk.line, lineWidth: 1))
         .padding(.bottom, 8)
         .accessibilityHidden(true)
     }
