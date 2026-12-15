@@ -1,4 +1,4 @@
-// Owner: UI main agent. Port of Conversation.kt: the transcript (questions, answers with
+// The transcript (questions, answers with
 // ResponseText, agent activity, message actions), the streaming answer with its timer
 // (`vm.turnStarted`), the empty-state greeting in `Dusk.serifItalic()`, plus the shared
 // helpers below.
@@ -281,7 +281,7 @@ private struct Answer: View {
     }
 }
 
-/// Light syntax colouring for code blocks (Kotlin: `highlight`).
+/// Light syntax colouring for code blocks.
 func highlight(_ code: String) -> AttributedString {
     let keywords: Set<String> = ["val", "var", "by", "fun", "let", "return", "if", "else", "class", "fn", "import"]
     let pattern = #"("[^"\n]*"|\b(?:val|var|by|fun|let|return|if|else|class|fn|import)\b|\b\w+(?=\s*[(\{])|\b\d+\b)"#

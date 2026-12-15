@@ -2,7 +2,7 @@ import DuskCore
 import Foundation
 import Observation
 
-/// In-app language choice (Kotlin: AppLanguage.kt). "" follows the system.
+/// In-app language choice. "" follows the system.
 /// Reading `tag`, `locale` or any `uiString` inside a view body makes the view follow changes.
 @Observable
 final class AppLanguage: @unchecked Sendable {

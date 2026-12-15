@@ -1,5 +1,5 @@
-// Owner: Store agent. Port of native/src/databases/{mod.rs,projects.rs,schema.sql,v3.sql}
-// on `import SQLite3`. Add further files of this subsystem to this folder.
+// Chats, projects and settings in SQLite (`import SQLite3`). The file format is the one
+// Android uses; see Schema.swift.
 import Foundation
 
 /// SQLite-backed `ChatStore`. `path` is a file path or ":memory:".

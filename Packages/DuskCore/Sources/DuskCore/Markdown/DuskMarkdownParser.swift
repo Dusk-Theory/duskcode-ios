@@ -1,4 +1,4 @@
-// Owner: Markdown agent. Port of native/src/markdown.rs on top of swift-markdown (cmark-gfm).
+// Answers into display blocks, on top of swift-markdown (cmark-gfm).
 import Foundation
 import Markdown
 

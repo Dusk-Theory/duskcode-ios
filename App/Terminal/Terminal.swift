@@ -1,5 +1,4 @@
-// Port of terminal/Terminal.kt: the adapter every command goes through, manual or
-// requested by the model.
+// The adapter every command goes through, manual or requested by the model.
 import DuskCore
 import Foundation
 

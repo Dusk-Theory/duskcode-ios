@@ -1,6 +1,6 @@
 import Foundation
 
-/// Local comparison of two project inventories (path -> text): native/src/changes.rs.
+/// Local comparison of two project inventories (path -> text).
 /// Paths in sorted order; at most 40 files and 24000 patch characters in total, 10000 per
 /// file, beyond which `partial`/`truncated` are set; `kind` is "added", "deleted" or
 /// "modified"; `patch` is a unified diff with 3 lines of context and `added`/`removed`

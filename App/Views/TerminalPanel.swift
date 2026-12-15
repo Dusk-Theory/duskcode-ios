@@ -1,5 +1,4 @@
-// Owner: UI sheets agent. Port of TerminalPanel.kt: the manual terminal, and the two
-// dialogs about a command the model asked for.
+// The manual terminal, and the two dialogs about a command the model asked for.
 import DuskCore
 import SwiftUI
 

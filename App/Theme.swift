@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The Dusk Dark palette and type, ported from Theme.kt. Names follow the Kotlin values
-/// (`Sky` is `Dusk.sky`, `SurfaceColor` is `Dusk.surface`).
+/// The Dusk Dark palette and type.
 enum Dusk {
     static let sky = Color(hex: 0x191929)
     static let panel = Color(hex: 0x13131F)
@@ -29,7 +28,7 @@ enum Dusk {
         .system(size: size, weight: weight, design: .monospaced)
     }
 
-    /// The empty-state greeting: serif italic, 32 with a 40 line height in Conversation.kt.
+    /// The empty-state greeting: serif italic, 32 with a 40 line height.
     static func serifItalic(_ size: CGFloat = 32) -> Font {
         .system(size: size, design: .serif).italic()
     }
@@ -83,7 +82,7 @@ extension View {
     }
 }
 
-/// Put away the software keyboard (Kotlin: `focus.clearFocus()`).
+/// Put away the software keyboard.
 @MainActor func hideKeyboard() {
     #if canImport(UIKit)
     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
@@ -113,7 +112,7 @@ struct Glyph: View {
     }
 }
 
-/// An icon button with a 23 pt glyph and an accessibility label (Kotlin: `Action`).
+/// An icon button with a 23 pt glyph and an accessibility label.
 struct ActionButton: View {
     let icon: String
     let label: String

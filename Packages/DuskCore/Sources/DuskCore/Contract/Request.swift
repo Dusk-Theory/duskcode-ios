@@ -29,8 +29,7 @@ public struct ToolResult: Codable, Sendable, Equatable {
     }
 }
 
-/// Everything the UI can ask of the engine. Behaviour of each case: `App::run` and
-/// `dispatch` in native/src/app.rs. Cases marked "direct" have a typed `Engine` method and
+/// Everything the UI can ask of the engine. Cases marked "direct" have a typed `Engine` method and
 /// are rejected by `Engine.execute`.
 public enum Request: Sendable, Equatable {
     /// Create or update a project and attach it to `chat`. `project.id == 0` creates.

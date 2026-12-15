@@ -1,4 +1,4 @@
-// Owner: UI main agent. Port of Composer.kt: the draft field (`vm.draft`, `vm.edit`), send
+// The draft field (`vm.draft`, `vm.edit`), send
 // and stop, and the model / effort / examples pickers that open sheets through `show`.
 import Combine
 import DuskCore
@@ -129,7 +129,7 @@ private struct KeyboardShownKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// The software keyboard covers part of the screen (Kotlin: `WindowInsets.isImeVisible`).
+    /// The software keyboard covers part of the screen.
     /// False with a hardware keyboard, which only shows a thin bar.
     var keyboardShown: Bool {
         get { self[KeyboardShownKey.self] }

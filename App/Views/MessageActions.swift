@@ -1,5 +1,4 @@
-// Owner: UI main agent. Port of `MessageActions` in MessageActions.kt: the row under a
-// message with copy, pin, fork and, for a question, "add to draft".
+// The row under a message with copy, pin, fork and, for a question, "add to draft".
 import DuskCore
 import SwiftUI
 

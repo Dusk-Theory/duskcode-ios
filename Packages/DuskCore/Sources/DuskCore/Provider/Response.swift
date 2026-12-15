@@ -1,4 +1,4 @@
-// Port of native/src/provider/response.rs: plain JSON or SSE answers of Chat Completions.
+// Plain JSON or SSE answers of Chat Completions.
 import Foundation
 
 enum Response {

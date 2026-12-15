@@ -1,4 +1,5 @@
-// Port of native/src/config.rs: the settings record, its defaults and validation.
+// The settings record, its defaults and validation. Property names are the JSON keys
+// stored in `preferences`; a missing key takes its default.
 import Foundation
 
 public struct Settings: Codable, Sendable, Equatable {
@@ -89,7 +90,7 @@ extension Settings {
 
     public static let `default` = Settings()
 
-    /// The policy threshold used while no chat policy applies (Rust: `trim_at`, not stored).
+    /// The policy threshold used while no chat policy applies (not stored).
     public static let defaultTrimAt = 85
 
     /// Throws `DuskError` with the same codes as `Settings::validate`.

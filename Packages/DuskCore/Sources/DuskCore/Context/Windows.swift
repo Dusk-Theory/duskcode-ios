@@ -1,4 +1,4 @@
-// Port of native/src/context/windows.rs (adapted from duskcode projects/core/src/providers/windows.rs, MIT).
+// Adapted from duskcode projects/core/src/providers/windows.rs (MIT).
 //
 // Context windows the catalogue does not report: the input limit of known model families,
 // and the limit a provider names when it refuses a request as too large.

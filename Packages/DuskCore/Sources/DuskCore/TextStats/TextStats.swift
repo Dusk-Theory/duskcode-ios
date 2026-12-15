@@ -1,5 +1,5 @@
-// Owner: Changes/TextStats agent. The Android `text_stats` plugin, inlined
-// (native/plugins/text_stats/src/lib.rs): the number of Unicode scalar values.
+// The character count shown under a message: the number of Unicode scalar values, the
+// count Android stores, so both read the same `dusk.stats:` detail.
 import Foundation
 
 public enum TextStats {

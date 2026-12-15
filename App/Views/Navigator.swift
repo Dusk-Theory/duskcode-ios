@@ -1,4 +1,4 @@
-// Owner: UI sheets agent. Port of `MessageIndex` in MessageActions.kt: search the chat,
+// Search the chat,
 // filter by questions or pinned, tap a row to jump to that message.
 import DuskCore
 import SwiftUI

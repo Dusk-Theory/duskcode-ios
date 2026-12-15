@@ -1,4 +1,4 @@
-// Owner: UI sheets agent. Port of SettingsPanel.kt: provider (endpoint, key, model,
+// Settings: provider (endpoint, key, model,
 // catalog), appearance (language, text size, code wrap), system prompt, limits, terminal
 // and tools (environment, a-Shell setup, steps), background activity.
 import DuskCore
@@ -75,8 +75,7 @@ struct Models: View {
     }
 }
 
-/// What a-Shell needs before it can run commands, and where to set it up
-/// (Kotlin: `TermuxAccess`).
+/// What a-Shell needs before it can run commands, and where to set it up.
 private struct AShellAccess: View {
     @State private var available: Bool?
     @Environment(\.openURL) private var openURL

@@ -1,4 +1,4 @@
-// Owner: Changes agent. Port of native/src/changes.rs (line diff, unified patches).
+// Line diff and unified patches of two project inventories.
 import Foundation
 
 public struct LineDiffer: Differ {

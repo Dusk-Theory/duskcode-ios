@@ -1,5 +1,5 @@
-// Port of terminal/ProjectFiles.kt: safe entry into a project folder and the before/after
-// inventory behind the Changes report.
+// Safe entry into a project folder and the before/after inventory behind the Changes
+// report.
 import DuskCore
 import Foundation
 

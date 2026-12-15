@@ -1,4 +1,4 @@
-// Owner: UI main agent. Port of ZoomChat.kt: pinch to scale the transcript text between
+// Pinch to scale the transcript text between
 // 65 and 200 percent, with a short percent label; `save` is called when the pinch ends.
 import SwiftUI
 
@@ -96,7 +96,7 @@ extension EnvironmentValues {
         set { self[ZoomKey.self] = newValue }
     }
 
-    /// True during a pinch, so expensive rows can skip work (Kotlin: `LocalPinching`).
+    /// True during a pinch, so expensive rows can skip work.
     var pinching: Bool {
         get { self[PinchingKey.self] }
         set { self[PinchingKey.self] = newValue }

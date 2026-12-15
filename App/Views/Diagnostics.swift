@@ -1,4 +1,4 @@
-// Owner: UI sheets agent. Port of Diagnostics.kt. Translate only app-defined diagnostics;
+// Translate only app-defined diagnostics;
 // never rewrite provider content or command output.
 import DuskCore
 import Foundation

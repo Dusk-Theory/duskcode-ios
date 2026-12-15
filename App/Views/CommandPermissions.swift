@@ -1,4 +1,4 @@
-// Owner: UI sheets agent. Port of CommandPermissions.kt: choose Ask / Auto-run / Bypass
+// Choose Ask / Auto-run / Bypass
 // with the risk confirmation (`gate.choose`, `gate.revoke`).
 import DuskCore
 import SwiftUI

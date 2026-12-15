@@ -1,4 +1,4 @@
-// Owner: UI main agent. Port of Workspace.kt: the root screen. Header, drawer with chats
+// The root screen. Header, drawer with chats
 // (compact width) or NavigationSplitView sidebar (regular width), the chat column (at most
 // `Dusk.columnWidth` wide) with ZoomChat + Conversation, the running-command strip and the
 // Composer; presents `Sheet(page:)`, `Approval`, `CommandCheckpoint` and the error alert.
@@ -332,8 +332,8 @@ private struct Header: View {
     }
 }
 
-/// New chat, projects, search, the chats and the way to the terminal and the settings
-/// (Kotlin: `Drawer`). The drawer in compact width, the sidebar in regular width.
+/// New chat, projects, search, the chats and the way to the terminal and the settings.
+/// The drawer in compact width, the sidebar in regular width.
 private struct ChatList: View {
     let s: Snapshot
     /// Shown as a drawer, with a close button.

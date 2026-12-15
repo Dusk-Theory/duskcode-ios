@@ -2,11 +2,11 @@ import DuskCore
 import Foundation
 import Observation
 
-/// The state every view reads and the only way views change it (Kotlin: ChatViewModel.kt).
+/// The state every view reads and the only way views change it.
 ///
-/// Android polled the core every 75 ms. Here the engine pushes: `Engine.updates()` delivers
-/// `TurnProgress` while a turn runs and a full `Snapshot` when it ends. All work is done
-/// one piece at a time in the order it was asked for (`enqueue`), like the Kotlin mutex.
+/// The engine pushes: `Engine.updates()` delivers `TurnProgress` while a turn runs and a
+/// full `Snapshot` when it ends. All work is done one piece at a time in the order it was
+/// asked for (`enqueue`).
 @MainActor @Observable
 final class ChatViewModel {
     @ObservationIgnored private let engine: Engine

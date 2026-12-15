@@ -52,7 +52,7 @@ protocol Shell: Sendable {
     func cancel() async
 }
 
-/// What the UI and the model see of a finished command (Kotlin: `Execution` in Terminal.kt).
+/// What the UI and the model see of a finished command.
 /// `output` is "exit <code>\n<text>" (string `exit_output`) or an explanation.
 struct Execution: Sendable, Equatable {
     var command: String
@@ -62,7 +62,7 @@ struct Execution: Sendable, Equatable {
     var root: String = ""
 }
 
-/// Kotlin: `ShellResult`. Merged output and exit code of the low-level call.
+/// Merged output and exit code of the low-level call.
 struct ShellResult: Sendable, Equatable {
     var code: Int?
     var text: String

@@ -1,5 +1,5 @@
-// Owner: Shell agent. Port of terminal/Console.kt: one command at a time, a short history
-// for the terminal panel, and the result of the model's command awaiting review.
+// One command at a time, a short history for the terminal panel, and the result of the
+// model's command awaiting review.
 import DuskCore
 import Foundation
 import Observation

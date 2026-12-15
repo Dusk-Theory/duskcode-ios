@@ -1,5 +1,4 @@
-// Owner: Shell agent. Port of terminal/CommandGate.kt: the permission mode and the
-// decision what happens to each command the model asks for.
+// The permission mode and the decision what happens to each command the model asks for.
 import DuskCore
 import Foundation
 import Observation

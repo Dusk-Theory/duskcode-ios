@@ -7,8 +7,7 @@ import UserNotifications
 import BackgroundTasks
 #endif
 
-/// Display state of the running turn for the system (Kotlin: background/AgentRuns.kt plus
-/// AgentService.kt). Neither the prompt nor tool I/O goes into it.
+/// Display state of the running turn for the system. Neither the prompt nor tool I/O goes into it.
 struct RunProgress: Sendable, Equatable {
     var id: String
     var step: Int64 = 0

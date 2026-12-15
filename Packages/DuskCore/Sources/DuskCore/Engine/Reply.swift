@@ -1,7 +1,7 @@
 import Foundation
 import os
 
-/// The place one command result arrives at (Rust: the `oneshot` channel of `Event::Ask`).
+/// The place one command result arrives at.
 /// The provider's task waits here; the engine fulfils it from `submit` or cancels it.
 /// Either side may come first, and cancelling the waiting task ends the wait by itself.
 final class Reply: Sendable {

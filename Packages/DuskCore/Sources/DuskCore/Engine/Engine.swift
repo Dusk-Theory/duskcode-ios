@@ -1,10 +1,8 @@
-// Owner: Engine agent. Port of native/src/app.rs (`App`, `Turn`, `dispatch`) and of the
-// routing in native/src/bridge.rs `handle`. Add further files of this subsystem to this
-// folder. The public API below is the contract with the app; keep it stable.
+// The public API below is the contract with the app; keep it stable.
 import Foundation
 
 /// The core of the app: one chat database, one provider connection and at most one running
-/// turn. The UI talks only to this type (Kotlin: `ChatBridge`/`Bridge`).
+/// turn. The UI talks only to this type.
 ///
 /// State machine (see `App::run`, `App::send`, `App::collect`, `App::submit`):
 /// - `execute(.open)` must come first; anything else throws `dusk.not_open`.
@@ -71,7 +69,7 @@ public actor Engine {
     private let dependencies: Dependencies
     private var store: (any ChatStore)?
     private var subscribers: [UUID: AsyncStream<EngineUpdate>.Continuation] = [:]
-    /// A provider is connected in this process (Rust: `App::remote`).
+    /// A provider is connected in this process.
     private var remote = false
     /// The API key. Memory only.
     private var key = ""
@@ -96,7 +94,7 @@ public actor Engine {
 
     // MARK: State
 
-    /// Apply a request and return the new state. Port of `App::run` behind `dispatch`.
+    /// Apply a request and return the new state.
     /// `.open` opens the store on first use. `.poll` behaves as `.refresh`. The direct cases
     /// (`.summarize`, `.diff`, `.estimate`, `.markdown`, `.count`, `.models`) are not state
     /// changes: use the typed methods; here they throw `dusk.unavailable`.
@@ -113,7 +111,7 @@ public actor Engine {
         return snapshot
     }
 
-    /// Answer the pending command and resume the turn. Port of `App::submit` (the
+    /// Answer the pending command and resume the turn (the
     /// incremental path): records the step with the turn's user message, adds the command
     /// and output to `live`, and returns only the new step. Merge it with
     /// `Snapshot.applying(_:)`. Throws `dusk.finished` without a turn, `dusk.stale` when
@@ -158,17 +156,17 @@ public actor Engine {
 
     // MARK: Queries
 
-    /// Usage of the next request of `chat` if `text` were sent now. Port of the `Estimate`
-    /// branch of `dispatch`: `ContextPlanner.plan` with the trimmed draft's token count.
+    /// Usage of the next request of `chat` if `text` were sent now: `ContextPlanner.plan`
+    /// with the trimmed draft's token count.
     public func estimate(chat: Int64, text: String) async throws -> Usage {
         guard let store else { throw DuskError.notOpen }
         let draft = dependencies.tokens.count(text.trimmingCharacters(in: .whitespacesAndNewlines))
         return try plan(store, chat: chat, settings: store.settings(), remote: remote, draft: draft).plan.usage
     }
 
-    /// Ask the provider for handoff notes of the active chat. Port of the `Summarize` branch
-    /// of `dispatch`: throws `dusk.stale` unless connected, idle, `chat` is active and
-    /// endpoint and model still match the settings; the engine stays usable while it runs.
+    /// Ask the provider for handoff notes of the active chat. Throws `dusk.stale` unless
+    /// connected, idle, `chat` is active and endpoint and model still match the settings; the
+    /// engine stays usable while it runs.
     public func summarize(chat: Int64, endpoint: String, model: String) async throws -> String {
         guard let store else { throw DuskError.notOpen }
         let settings = try store.settings()
@@ -180,7 +178,7 @@ public actor Engine {
     }
 
     /// The provider's model catalog. With `key` nil the key in memory is used when
-    /// `endpoint` is the configured one, else no key. Port of the `Models` branch.
+    /// `endpoint` is the configured one, else no key.
     public func models(endpoint: String, key: String?) async throws -> [ModelInfo] {
         guard let store else { throw DuskError.notOpen }
         let saved = try store.settings().endpoint == endpoint ? self.key : ""
@@ -320,7 +318,7 @@ extension Engine {
 // MARK: - The turn (`App::send`, `App::collect`, `App::submit`)
 
 extension Engine {
-    /// Rust: `Turn`. `serial` tells a running turn from one that was stopped: whatever a
+    /// `serial` tells a running turn from one that was stopped: whatever a
     /// stopped provider call still reports is dropped.
     private struct Turn {
         let serial: UInt64
@@ -539,7 +537,7 @@ extension Engine {
 
     // MARK: Helpers
 
-    /// The text of a failed turn (Rust: `e.to_string()`): a "dusk." code or what the
+    /// The text of a failed turn: a "dusk." code or what the
     /// provider said.
     private static func describe(_ error: any Error) -> String {
         (error as? DuskError)?.code ?? error.localizedDescription

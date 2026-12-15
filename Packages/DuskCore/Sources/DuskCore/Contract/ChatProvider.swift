@@ -11,7 +11,7 @@ public struct CompletionRequest: Sendable, Equatable {
     /// leave the device.
     public var history: [Message]
     /// Percent of the window at which old tool rounds are dropped during the turn, 0 = never
-    /// (Rust: `Settings::trim_at`, set from the chat policy threshold).
+    /// (set from the chat policy threshold).
     public var trimAt: Int
 
     public init(settings: Settings, key: String, history: [Message], trimAt: Int = Settings.defaultTrimAt) {
@@ -22,7 +22,7 @@ public struct CompletionRequest: Sendable, Equatable {
     }
 }
 
-/// What a running completion reports (Rust: `app::Event` without `Ask` and `Done`).
+/// What a running completion reports.
 public enum CompletionEvent: Sendable, Equatable {
     /// More answer text. Between tool rounds the provider itself sends "\n\n".
     case delta(String)
@@ -54,8 +54,7 @@ public struct CompletionHandlers: Sendable {
     public static let none = CompletionHandlers(event: { _ in }, ask: { _ in throw DuskError.unknownTool })
 }
 
-/// OpenAI-compatible Chat Completions client: native/src/provider/ (mod.rs, response.rs,
-/// behaviour pinned by tests.rs). On iOS: URLSession, https only, no redirects.
+/// OpenAI-compatible Chat Completions client: URLSession, https only, no redirects.
 public protocol ChatProvider: Sendable {
     /// POST `{endpoint}/chat/completions` and return the whole answer.
     ///

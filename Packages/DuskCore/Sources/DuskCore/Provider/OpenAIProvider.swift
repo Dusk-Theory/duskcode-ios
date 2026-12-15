@@ -1,4 +1,4 @@
-// Port of native/src/provider/mod.rs on URLSession. The response reader is Response.swift.
+// Chat Completions over URLSession. The response reader is Response.swift.
 import Foundation
 
 /// Chat Completions client for any OpenAI-compatible endpoint.

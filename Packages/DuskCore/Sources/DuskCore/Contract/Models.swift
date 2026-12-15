@@ -84,7 +84,7 @@ public struct Report: Codable, Sendable, Equatable {
 }
 
 /// A finished (or stopped) tool step stored with the user message that started the turn.
-/// Rust name: `databases::Activity`. `output` is capped at 4096 characters by the engine.
+/// `output` is capped at 4096 characters by the engine.
 public struct ActivityStep: Codable, Sendable, Equatable {
     public var command: String
     public var termux: Bool
@@ -240,7 +240,7 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
-/// Token estimate of the next request, by part. See native/src/context.rs `plan`.
+/// Token estimate of the next request, by part.
 /// `reserve` is the output limit, `omitted` a message count, `pinned` the pinned share of
 /// `history`, `live` the tool traffic of the running turn. `mcp` is always 0.
 public struct Usage: Codable, Sendable, Equatable {

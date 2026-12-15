@@ -1,4 +1,3 @@
-// Port of native/src/context.rs and context/windows.rs.
 import Foundation
 
 public struct DefaultContextPlanner: ContextPlanner {

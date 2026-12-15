@@ -1,8 +1,8 @@
-// Port of `Snapshot` (native/src/bridge.rs, Contract.kt) and of the two local merges the
-// Kotlin `Bridge` did after an incremental reply (`submit`, `poll`).
+// The UI state and the two local merges after an incremental reply (`submit`, `poll`).
+// JSON keys are the ones Android uses (ContractTests).
 import Foundation
 
-/// Everything the UI shows. Built by `Engine.execute`; see `App::run` in native/src/app.rs.
+/// Everything the UI shows. Built by `Engine.execute`.
 public struct Snapshot: Codable, Sendable, Equatable {
     /// The selected chat.
     public var active: Int64
@@ -67,7 +67,7 @@ extension Snapshot {
 }
 
 /// Reply to an incremental tool result: just the new step, so a long turn does not reload
-/// the transcript after every command. Rust: `Receipt` in app.rs.
+/// the transcript after every command.
 public struct Receipt: Codable, Sendable, Equatable {
     public var chat: Int64
     public var message: Int64
@@ -82,7 +82,7 @@ public struct Receipt: Codable, Sendable, Equatable {
     }
 }
 
-/// Cheap state of the running turn (the non-snapshot half of the Kotlin `Progress`).
+/// Cheap state of the running turn.
 public struct TurnProgress: Codable, Sendable, Equatable {
     /// Chat of the turn.
     public var chat: Int64
@@ -105,7 +105,7 @@ public struct TurnProgress: Codable, Sendable, Equatable {
 }
 
 extension Snapshot {
-    /// Port of `Bridge.submit`: append the recorded step and clear the pending command.
+    /// Append the recorded step and clear the pending command.
     public func applying(_ receipt: Receipt) -> Snapshot {
         var next = self
         next.command = nil
@@ -117,7 +117,7 @@ extension Snapshot {
         return next
     }
 
-    /// Port of the progress half of `Bridge.poll`.
+    /// Take the cheap state of the running turn.
     public func applying(_ progress: TurnProgress) -> Snapshot {
         var next = self
         let watching = active == generating

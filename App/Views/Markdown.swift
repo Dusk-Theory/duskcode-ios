@@ -1,4 +1,4 @@
-// Owner: UI main agent. Port of Markdown.kt: draws `[MarkdownBlock]` (text, lists, quotes,
+// Draws `[MarkdownBlock]` (text, lists, quotes,
 // rules, tables, code cards with collapse, wrap, copy and run).
 import DuskCore
 import SwiftUI

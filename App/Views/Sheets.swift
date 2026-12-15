@@ -1,4 +1,4 @@
-// Owner: UI sheets agent. Port of Sheets.kt: the content of every `Page` and the small
+// The content of every `Page` and the small
 // building blocks the panels share.
 import DuskCore
 import SwiftUI
@@ -192,7 +192,7 @@ private struct RenamePage: View {
 }
 
 extension String {
-    /// Empty or only whitespace (Kotlin: `isBlank`).
+    /// Empty or only whitespace.
     var isBlank: Bool { trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
@@ -208,7 +208,7 @@ private func pretty(_ number: Int) -> String {
 }
 
 extension Settings {
-    /// Where the context window size came from, in words (Kotlin: `windowDescription`).
+    /// Where the context window size came from, in words.
     var windowDescription: String {
         if autoLimit <= 0 { return uiString("window_unknown") }
         if limitSource == "family" { return uiString("window_estimate", pretty(autoLimit)) }
@@ -321,7 +321,7 @@ private struct ContextPanel: View {
     }
 }
 
-/// A small muted heading inside a sheet (Kotlin: `Section`).
+/// A small muted heading inside a sheet.
 struct SheetSection: View {
     let title: String
 
@@ -337,8 +337,7 @@ struct SheetSection: View {
     }
 }
 
-/// A tappable row with an optional icon, a hint line and a check mark when selected
-/// (Kotlin: `Option`).
+/// A tappable row with an optional icon, a hint line and a check mark when selected.
 struct SheetOption: View {
     var icon: String?
     let title: String
@@ -375,7 +374,7 @@ struct SheetOption: View {
     }
 }
 
-/// Muted explanatory text (Kotlin: `Hint`).
+/// Muted explanatory text.
 struct Hint: View {
     let text: String
 
@@ -392,7 +391,7 @@ struct Hint: View {
     }
 }
 
-/// A labelled text field (Kotlin: `Field`). The label stays above the text; the outline
+/// A labelled text field. The label stays above the text; the outline
 /// turns amber while the field has the keyboard.
 struct SheetField: View {
     enum Kind { case text, url, number, secret }
@@ -497,7 +496,7 @@ private extension View {
     }
 }
 
-/// A row with a title and a switch (Kotlin: `Toggle`).
+/// A row with a title and a switch.
 struct SheetToggle: View {
     let title: String
     @Binding var enabled: Bool
@@ -511,7 +510,7 @@ struct SheetToggle: View {
     }
 }
 
-/// The full-width Save button at the bottom of a form (Kotlin: `Save`).
+/// The full-width Save button at the bottom of a form.
 struct SaveButton: View {
     let enabled: Bool
     let action: () -> Void
@@ -531,7 +530,7 @@ struct SaveButton: View {
     }
 }
 
-/// A text-only button (Kotlin: `TextButton`).
+/// A text-only button.
 struct SheetLink: View {
     let title: String
     var color: Color = Dusk.amber
@@ -558,7 +557,7 @@ struct SheetLink: View {
     }
 }
 
-/// A filled button for the main action of a dialog or panel (Kotlin: `Button`).
+/// A filled button for the main action of a dialog or panel.
 struct SheetButton: View {
     let title: String
     let action: () -> Void
@@ -583,14 +582,14 @@ struct SheetButton: View {
     }
 }
 
-/// A thin separator in the palette's line colour (Kotlin: `HorizontalDivider(color = Line)`).
+/// A thin separator in the palette's line colour.
 struct SheetRule: View {
     var body: some View {
         Rectangle().fill(Dusk.line).frame(height: 1).frame(maxWidth: .infinity)
     }
 }
 
-/// One choice out of a few, side by side (Kotlin: `Segment`). `current` may be -1 for none.
+/// One choice out of a few, side by side. `current` may be -1 for none.
 struct SheetSegment: View {
     let labels: [String]
     let current: Int
@@ -620,8 +619,8 @@ struct SheetSegment: View {
     }
 }
 
-/// A scroll area that is as tall as its content up to `maxHeight` (Kotlin:
-/// `heightIn(max =).verticalScroll`). `flexible` lets a tight parent shrink it further.
+/// A scroll area that is as tall as its content up to `maxHeight`.
+/// `flexible` lets a tight parent shrink it further.
 struct BoundedScroll<Content: View>: View {
     let maxHeight: CGFloat
     var axes: Axis.Set = .vertical

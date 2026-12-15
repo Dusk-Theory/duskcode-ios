@@ -1,5 +1,4 @@
-// Owner: UI sheets agent. Port of ActivityPanel.kt: what the agent did in a turn and what
-// it changed.
+// What the agent did in a turn and what it changed.
 import DuskCore
 import SwiftUI
 

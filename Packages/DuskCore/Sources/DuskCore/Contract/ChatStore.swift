@@ -1,7 +1,6 @@
 import Foundation
 
-/// Persistence: everything native/src/databases/ does (mod.rs, projects.rs, schema.sql,
-/// v3.sql). One SQLite file with tables `chats`, `messages`, `preferences`, `projects`,
+/// Persistence. One SQLite file with tables `chats`, `messages`, `preferences`, `projects`,
 /// `actions`; schema versions 1...4 are applied in order through `PRAGMA user_version`, so
 /// the file format stays the one Android uses. A new file gets default settings and one
 /// empty chat, which is active. There is always at least one chat and an active chat.

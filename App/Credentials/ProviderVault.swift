@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// The provider key in the Keychain (Kotlin: credentials/ProviderVault.kt on the Keystore).
+/// The provider key in the Keychain.
 /// One item at most, bound to the endpoint it was saved for, readable after first unlock so
 /// a background run can reconnect, and never synced or restored to another device.
 struct ProviderVault: Sendable {

@@ -6,7 +6,7 @@ public protocol TokenCounter: Sendable {
     func count(_ text: String) -> Int
 }
 
-/// Result of planning one request (Rust: `context::Plan`).
+/// Result of planning one request.
 public struct ContextPlan: Sendable, Equatable {
     public var usage: Usage
     /// One flag per history message: true = sent.
@@ -21,9 +21,9 @@ public struct ContextPlan: Sendable, Equatable {
     }
 }
 
-/// Context estimation: native/src/context.rs and context/windows.rs.
+/// Context estimation.
 public protocol ContextPlanner: Sendable {
-    /// Port of `context::plan`. Splits history into exchanges (a user message and what
+    /// Splits history into exchanges (a user message and what
     /// follows), always keeps pinned exchanges, then keeps the newest ones while the policy
     /// allows (`turns`) and the total stays under the threshold share of the window.
     /// `usage.live` is left 0; `draft` is the token count of the text being typed.
@@ -31,7 +31,7 @@ public protocol ContextPlanner: Sendable {
     func plan(settings: Settings, remote: Bool, history: [Message], project: Project?,
               policy: Policy, draft: Int) -> ContextPlan
 
-    /// Port of `context::summary_input`: the tool-free request that summarizes everything
+    /// The tool-free request that summarizes everything
     /// before the last three user turns. Throws `dusk.short_history` or `dusk.context_full`.
     func summaryInput(settings: Settings, history: [Message]) throws -> (settings: Settings, history: [Message])
 

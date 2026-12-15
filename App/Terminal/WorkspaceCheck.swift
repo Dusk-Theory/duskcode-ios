@@ -1,4 +1,3 @@
-// Port of terminal/WorkspaceCheck.kt.
 import Foundation
 
 extension Terminal {
@@ -47,7 +46,7 @@ extension Terminal {
 }
 
 private extension String {
-    /// Kotlin `trimEnd()`.
+    /// The text without trailing whitespace and newlines.
     func trimmingTrailingWhitespace() -> String {
         var text = self
         while let last = text.last, last.isWhitespace { text.removeLast() }
