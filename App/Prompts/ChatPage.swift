@@ -1,4 +1,4 @@
-// Agent › Chat: the modes a chat can run in, saved snippets, and whether a project's
+// Agent › Chat: the user's own modes (instructions on top of the chat's `ChatMode`), saved snippets, and whether a project's
 // AGENTS.md / CLAUDE.md is read. The master prompt has its own page (`SystemPromptPage`).
 import DuskCore
 import SwiftUI
@@ -20,7 +20,7 @@ struct ChatPage: View {
     }
 
     @ViewBuilder private var sections: some View {
-        list(SettingRow.modes.title, catalog.modes, kind: .mode, footer: "modes_hint")
+        list(SettingRow.customModes.title, catalog.modes, kind: .mode, footer: "modes_hint")
         list(SettingRow.snippets.title, catalog.snippets, kind: .snippet, footer: "snippets_hint")
         if !s.projects.isEmpty {
             Section {
@@ -41,7 +41,7 @@ struct ChatPage: View {
     private func list(_ title: String, _ prompts: [Prompt], kind: Prompt.Kind, footer: String) -> some View {
         Section {
             ForEach(prompts) { prompt in
-                Button { if !prompt.builtIn { editing = prompt } } label: {
+                Button { editing = prompt } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text((kind == .snippet ? "@" : "") + prompt.name).font(Dusk.mono(15))
                         Text(prompt.text).font(Dusk.text(13)).foregroundStyle(Dusk.muted).lineLimit(2)
@@ -49,9 +49,7 @@ struct ChatPage: View {
                 }
                 .buttonStyle(.pressable(.row))
                 .swipeActions {
-                    if !prompt.builtIn {
-                        Button(uiString("delete", table: .common), role: .destructive) { delete(prompt) }
-                    }
+                    Button(uiString("delete", table: .common), role: .destructive) { delete(prompt) }
                 }
             }
             Button(uiString(kind == .snippet ? "add_snippet" : "add_mode", table: .settings)) {

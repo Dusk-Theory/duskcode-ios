@@ -596,6 +596,23 @@
         }
       }
     },
+    "core_mode_prompt_too_long" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A mode's prompt is longer than 20,000 characters."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Промпт режима длиннее 20 000 символов."
+          }
+        }
+      }
+    },
     "core_model_required" : {
       "extractionState" : "manual",
       "localizations" : {

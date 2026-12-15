@@ -246,12 +246,6 @@
         "ru" : {
           "variations" : {
             "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld символ"
-                }
-              },
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
@@ -262,6 +256,12 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld символов"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld символ"
                 }
               },
               "other" : {
@@ -298,13 +298,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mode of this chat"
+            "value" : "Custom mode of this chat"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Режим этого чата"
+            "value" : "Свой режим этого чата"
           }
         }
       }
@@ -1386,13 +1386,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No mode"
+            "value" : "None"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Без режима"
+            "value" : "Нет"
           }
         }
       }
@@ -1488,13 +1488,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modes"
+            "value" : "Custom modes"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Режимы"
+            "value" : "Свои режимы"
           }
         }
       }
@@ -1505,13 +1505,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A chat in a mode follows its instructions. Plan turns the terminal tool off. Choose the mode of a chat in the composer's + menu."
+            "value" : "Your own instructions a chat follows on top of its mode (Main, Plan or Orchestrator). One with tools off turns every tool off. Choose it for a chat in the composer's + menu."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Чат в режиме следует его инструкциям. Режим plan выключает терминал. Режим чата выбирается в меню + поля ввода."
+            "value" : "Ваши инструкции, которым чат следует поверх своего режима (Основной, План или Оркестратор). Свой режим с выключенными инструментами выключает их все. Выбирается для чата в меню + поля ввода."
           }
         }
       }
@@ -1811,13 +1811,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "After your text the app adds, in this order: the chat's mode and the snippets you mention, the colour-label guide, the project's instructions and the chat's notes, then its own notes: the chat's folder, today's date, the task board and, for scheduled and Shortcuts runs, that nobody can approve anything. The tool descriptions go with the request. Your text cannot remove or come after these notes."
+            "value" : "After your text the app adds, in this order: the prompt of the chat's mode, your custom mode and the snippets you mention, the colour-label guide, the project's instructions and the chat's notes, then its own notes: the chat's folder, today's date, the task board and, for scheduled and Shortcuts runs, that nobody can approve anything. The tool descriptions go with the request. Your text cannot remove or come after these notes."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "После вашего текста приложение добавляет по порядку: режим чата и упомянутые сниппеты, памятку о цветных метках, инструкции проекта и заметки чата, а затем свои заметки: папку чата, сегодняшнюю дату, доску задач и, для запусков по расписанию и из Быстрых команд, что одобрить ничего нельзя. Описания инструментов уходят вместе с запросом. Ваш текст не может убрать эти заметки или встать после них."
+            "value" : "После вашего текста приложение добавляет по порядку: промпт режима чата, ваш свой режим и упомянутые сниппеты, памятку о цветных метках, инструкции проекта и заметки чата, а затем свои заметки: папку чата, сегодняшнюю дату, доску задач и, для запусков по расписанию и из Быстрых команд, что одобрить ничего нельзя. Описания инструментов уходят вместе с запросом. Ваш текст не может убрать эти заметки или встать после них."
           }
         }
       }

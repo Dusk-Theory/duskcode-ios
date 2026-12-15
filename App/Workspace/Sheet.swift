@@ -94,7 +94,7 @@ struct Sheet: View {
         case .delete: uiString("delete_question", table: .chat)
         case .prompts: uiString("examples", table: .composer)
         case .terminal: uiString("terminal", table: .common)
-        case .permissions: uiString("permissions", table: .terminal)
+        case .permissions: uiString("mode_access", table: .modes)
         }
     }
 
@@ -116,7 +116,8 @@ struct Sheet: View {
     }
 
     private var permissions: some View {
-        SheetOption(icon: "terminal_window", title: uiString("permissions", table: .terminal), hint: uiString(vm.commands.mode(for: s).title, table: .terminal)) {
+        SheetOption(icon: s.mode.icon, title: uiString("mode_access", table: .modes),
+                    hint: s.mode.title + " · " + uiString(vm.commands.mode(for: s).title, table: .terminal)) {
             show(.permissions)
         }
     }

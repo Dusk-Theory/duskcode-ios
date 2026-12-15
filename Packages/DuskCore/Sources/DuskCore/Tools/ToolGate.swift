@@ -33,6 +33,27 @@ public enum ToolGate {
         return ["run", "bypass"].contains(mode) ? .allow : .ask
     }
 
+    /// Whether the chat's own call to `tool` may go on in `mode`: only a tool the mode
+    /// keeps. Checked for every call, not only left out of the tools offered, so a model
+    /// that names a hidden tool is refused. An agent's calls are checked against its brief
+    /// instead (`AgentBrief`).
+    public static func permits(_ tool: String, in mode: ChatMode) -> Bool {
+        mode.allows(tool)
+    }
+
+    /// What the model reads for a call outside the chat's mode.
+    public static func modeRefusal(_ tool: String, mode: ChatMode) -> String {
+        "Refused by Duskcode: \(tool.prefix(64)) is not available in \(mode.rawValue) mode. "
+            + (mode == .plan ? "Plan mode only reads; the user switches the mode to have the plan carried out."
+                : "Hand the work to an agent with ask_agent.")
+    }
+
+    /// What the model reads for a call to a tool the turn does not offer (switched off, or
+    /// not one of the app's).
+    public static func notOffered(_ tool: String) -> String {
+        "Refused by Duskcode: \(tool.prefix(64)) is not one of the tools of this chat. Use only the tools you were given."
+    }
+
     /// What the model reads for a call refused in an unattended turn.
     public static let unattendedRefusal = "Refused by Duskcode: this run was started by a schedule or a shortcut "
         + "and nobody can approve it. Only reading tools work here; leave changes and commands to the user."

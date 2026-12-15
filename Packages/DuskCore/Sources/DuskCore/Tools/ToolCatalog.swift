@@ -17,7 +17,8 @@ public protocol ToolSource: Sendable {
 /// A turn offers the enabled ones: none while the "Allow tools" switch
 /// (`Settings.terminalTool`, the name Android kept) is off or the chat's mode has no tools,
 /// else every tool not named in `Settings.toolsOff` that its own settings allow
-/// (`AgentTool.isOffered`), then what the `source` offers.
+/// (`AgentTool.isOffered`), then what the `source` offers; of these, only those the mode
+/// (`Settings.mode`) keeps. A mode never adds a tool.
 public struct ToolCatalog: Sendable {
     public let tools: [any AgentTool]
     /// The dynamic tools (MCP); nil offers none.
@@ -78,10 +79,12 @@ public struct ToolCatalog: Sendable {
         var offered: [any AgentTool] = []
         if origin != .source {
             offered = tools.filter { !settings.toolsOff.contains($0.name) && $0.isOffered(settings) }
+                .filter { settings.mode.allows($0.name) }
         }
         if origin != .builtIn, let source {
             var seen = Set(offered.map(\.name))
-            offered += source.tools(settings).filter { Self.isName($0.name) && seen.insert($0.name).inserted }
+            offered += source.tools(settings)
+                .filter { Self.isName($0.name) && settings.mode.allows($0.name) && seen.insert($0.name).inserted }
         }
         return offered
     }

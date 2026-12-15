@@ -19,6 +19,8 @@ let package = Package(
                 .copy("Context/Tokenizer/o200k_base.tiktoken"),
                 // The skills and agents the app ships, with their license and notice.
                 .copy("Catalog/BuiltIn"),
+                // The prompts of the built-in modes.
+                .copy("Modes/BuiltInModes"),
             ],
             swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),

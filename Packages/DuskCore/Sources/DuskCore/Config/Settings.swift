@@ -59,6 +59,13 @@ public struct Settings: Codable, Sendable, Equatable {
     /// Which skills and agents are on (iOS-only key). Changed only through the engine's
     /// catalog methods, which record the approved fingerprints (`CatalogSettings`).
     public var catalog: CatalogSettings
+    /// The mode of a chat that has not chosen one (Settings › Agent › Modes, iOS-only key).
+    /// In a turn's settings (`TurnSettings`), the mode that chat runs in; its tools are
+    /// the only ones the turn offers (`ToolCatalog.offered`).
+    public var mode: ChatMode
+    /// The user's own text for a mode, in place of its template (`ModePrompts`), each at
+    /// most `ModePrompts.maxCharacters` (iOS-only key). A mode not here uses the template.
+    public var modePrompts: [ChatMode: String]
 
     public init(effort: String = "medium", prompt: String = Settings.defaultPrompt, sendEffort: Bool = false,
                 rememberProvider: Bool = false, endpoint: String = "", remoteModel: String = "",
@@ -68,7 +75,7 @@ public struct Settings: Codable, Sendable, Equatable {
                 provider: String = "", consented: [String] = [], instructionsOff: [Int64] = [],
                 theme: String = ThemeCatalog.defaultID, themeMode: String = "system", labels: Bool = true,
                 connectors: ConnectorSettings = .default, toolsOff: [String] = [], mcp: [MCPServer] = [],
-                catalog: CatalogSettings = .default) {
+                catalog: CatalogSettings = .default, mode: ChatMode = .main, modePrompts: [ChatMode: String] = [:]) {
         self.effort = effort
         self.prompt = prompt
         self.sendEffort = sendEffort
@@ -96,6 +103,8 @@ public struct Settings: Codable, Sendable, Equatable {
         self.toolsOff = toolsOff
         self.mcp = mcp
         self.catalog = catalog
+        self.mode = mode
+        self.modePrompts = modePrompts
     }
 
     /// Every field is optional in stored JSON (`#[serde(default)]`): a missing key takes its default.
@@ -129,6 +138,8 @@ public struct Settings: Codable, Sendable, Equatable {
         toolsOff = try c.decodeIfPresent([String].self, forKey: .toolsOff) ?? d.toolsOff
         mcp = (try? c.decodeIfPresent([MCPServer].self, forKey: .mcp)) ?? d.mcp
         catalog = (try? c.decodeIfPresent(CatalogSettings.self, forKey: .catalog)) ?? d.catalog
+        mode = (try? c.decodeIfPresent(ChatMode.self, forKey: .mode)) ?? d.mode
+        modePrompts = (try? c.decodeIfPresent([ChatMode: String].self, forKey: .modePrompts)) ?? d.modePrompts
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -136,7 +147,7 @@ public struct Settings: Codable, Sendable, Equatable {
         case outputLimit, timeout, terminalTool, commandTimeout, steps, wrapCode
         case profiles, provider, consented, instructionsOff
         case theme, themeMode, labels, toolsOff
-        case connectors, mcp, catalog
+        case connectors, mcp, catalog, mode, modePrompts
     }
 
     /// The keys Android knows always; the iOS-only keys only when they hold something, so
@@ -170,6 +181,8 @@ public struct Settings: Codable, Sendable, Equatable {
         if !toolsOff.isEmpty { try c.encode(toolsOff, forKey: .toolsOff) }
         if !mcp.isEmpty { try c.encode(mcp, forKey: .mcp) }
         if catalog != .default { try c.encode(catalog, forKey: .catalog) }
+        if mode != .main { try c.encode(mode, forKey: .mode) }
+        if !modePrompts.isEmpty { try c.encode(modePrompts, forKey: .modePrompts) }
     }
 }
 
@@ -205,6 +218,7 @@ extension Settings {
         }
         for server in mcp { try server.validate() }
         try catalog.validate()
+        try ModePrompts.validate(modePrompts)
         if remote || !endpoint.isEmpty {
             try Self.checkEndpoint(endpoint, local: profiles.contains { $0.endpoint == endpoint && $0.local })
             guard !remote || !remoteModel.isBlank else {

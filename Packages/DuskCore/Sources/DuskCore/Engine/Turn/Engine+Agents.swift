@@ -70,7 +70,11 @@ extension Engine {
         guard let node = AskAgentTool.reachable(library, settings.catalog).first(where: { $0.name == name }) else {
             throw ToolFailure("no agent \(name.prefix(64)) to ask; ask one of those listed in this tool's description")
         }
-        let offered = dependencies.tools.specs(settings, unattended: current.unattended)
+        // The agent's tools come from the chat's, before its mode narrowed them: an
+        // orchestrator hands out the work it cannot do itself (the original's modes.rs).
+        var chat = settings
+        chat.mode = .main
+        let offered = dependencies.tools.specs(chat, unattended: current.unattended)
         let brief = AgentBrief.make(name == AgentBrief.general ? nil : node, master: try store.settings().prompt,
                                     offered: offered.map(\.name),
                                     skillsOn: Set(library.enabled(.skill, settings.catalog).map(\.name)))

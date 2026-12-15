@@ -18,6 +18,7 @@ extension SettingsPage {
         case .tools: uiString("page_tools", table: .settings)
         case .connectors: uiString("page_connectors", table: .connectors)
         case .prompt: uiString("system_prompt", table: .settings)
+        case .modes: uiString("page_modes", table: .modes)
         case .chat: uiString("page_chat", table: .settings)
         case .skills: uiString("skills", table: .catalog)
         case .agents: uiString("agents", table: .catalog)
@@ -41,6 +42,7 @@ extension SettingsPage {
         case .tools: "terminal_window"
         case .connectors: "cloud"
         case .prompt: "note_pencil"
+        case .modes: "list"
         case .chat: "pencil"
         case .skills: "folder"
         case .agents: "fork"
@@ -70,7 +72,9 @@ extension SettingRow {
         case .searchBackend: uiString("search_backend", table: .connectors)
         case .webConnectors: uiString("web_connectors", table: .connectors)
         case .systemPrompt: uiString("system_prompt", table: .settings)
-        case .modes: uiString("modes", table: .settings)
+        case .defaultMode: uiString("default_mode", table: .modes)
+        case .modePrompts: uiString("mode_prompts", table: .modes)
+        case .customModes: uiString("modes", table: .settings)
         case .snippets: uiString("snippets", table: .settings)
         case .instructions: uiString("instructions_files", table: .settings)
         case .skills: uiString("skills", table: .catalog)

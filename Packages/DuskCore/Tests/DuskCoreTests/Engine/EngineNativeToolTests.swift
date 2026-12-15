@@ -117,3 +117,27 @@ private func native(_ id: Int64, _ tool: String, _ arguments: String) -> Command
     _ = try await f.engine.execute(.send(text: "go"))
     #expect(try await f.idle().messages.last?.content == "echo")
 }
+
+@Test func aCallToAToolNotOfferedIsRefusedEvenWithFullAccess() async throws {
+    let writes = EchoTool(name: "write_file", access: .write)
+    let f = try await Fixture(tools: ToolCatalog([TerminalTool(), EchoTool(), writes]))
+    try await f.connect { $0.toolsOff = ["terminal", "write_file"] }
+    let state = try await f.refresh()
+    _ = try await f.engine.execute(.context(chat: state.active, policy: Policy(access: "bypass")))
+    f.provider.run { _, handlers in
+        let write = try await handlers.ask(native(1, "write_file", #"{"text":"x"}"#))
+        let command = try await handlers.ask(call(2, "rm -rf src"))
+        let unknown = try await handlers.ask(native(3, "format_disk", "{}"))
+        let echo = try await handlers.ask(native(4, "echo", #"{"text":"x"}"#))
+        return [write, command, unknown, echo].joined(separator: "|")
+    }
+    _ = try await f.engine.execute(.send(text: "go"))
+    let done = try await f.idle()
+    let parts = try #require(done.messages.last?.content).components(separatedBy: "|")
+    #expect(parts[0].hasPrefix("Refused by Duskcode: write_file is not one of the tools of this chat."))
+    #expect(parts[1].hasPrefix("Refused by Duskcode: terminal is not one of the tools of this chat."))
+    #expect(parts[2].hasPrefix("Refused by Duskcode: format_disk is not one of the tools of this chat."))
+    #expect(parts[3] == "echo: x")
+    #expect(writes.runs.value == 0)
+    #expect(done.messages[0].actions.prefix(3).allSatisfy { $0.report.code == 1 })
+}

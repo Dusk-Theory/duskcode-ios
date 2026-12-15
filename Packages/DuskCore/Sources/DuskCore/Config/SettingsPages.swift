@@ -16,7 +16,7 @@ public enum SettingsGroup: String, CaseIterable, Sendable {
 
 /// A page of the settings, in list order.
 public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
-    case models, tools, connectors, prompt, chat, skills, agents, scheduled
+    case models, tools, connectors, prompt, modes, chat, skills, agents, scheduled
     case approvals, limits, secrets
     case appearance, language, notifications, usage, logs, setup, licenses
 
@@ -24,7 +24,7 @@ public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
 
     public var group: SettingsGroup {
         switch self {
-        case .models, .tools, .connectors, .prompt, .chat, .skills, .agents, .scheduled: .agent
+        case .models, .tools, .connectors, .prompt, .modes, .chat, .skills, .agents, .scheduled: .agent
         case .approvals, .limits, .secrets: .safety
         case .appearance, .language, .notifications, .usage, .logs, .setup, .licenses: .app
         }
@@ -41,6 +41,7 @@ public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
         case DuskError.invalidZoom.code: .appearance
         case DuskError.invalidPrompt.code: .chat
         case DuskError.promptTooLong.code: .prompt
+        case DuskError.modePromptTooLong.code: .modes
         case DuskError.invalidConnector.code, DuskError.invalidMCP.code: .connectors
         default: nil
         }
@@ -52,7 +53,9 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
     case providers, defaultModel, effort, stream
     case terminalTool
     case searchBackend, webConnectors
-    case systemPrompt, modes, snippets, instructions
+    case systemPrompt
+    case defaultMode, modePrompts
+    case customModes, snippets, instructions
     case skills, agents
     case scheduledTasks
     case accessMode, steps
@@ -74,7 +77,8 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .terminalTool: .tools
         case .searchBackend, .webConnectors: .connectors
         case .systemPrompt: .prompt
-        case .modes, .snippets, .instructions: .chat
+        case .defaultMode, .modePrompts: .modes
+        case .customModes, .snippets, .instructions: .chat
         case .skills: .skills
         case .agents: .agents
         case .scheduledTasks: .scheduled
@@ -102,7 +106,9 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .searchBackend: "search web duckduckgo searxng brave key"
         case .webConnectors: "connectors web fetch internet images wikimedia open url links"
         case .systemPrompt: "system prompt master base default instructions reset"
-        case .modes: "modes plan"
+        case .defaultMode: "mode modes default main plan orchestrator new chat"
+        case .modePrompts: "mode modes prompt main plan orchestrator shared rules reset"
+        case .customModes: "custom modes own instructions"
         case .snippets: "snippets prompts mentions @"
         case .instructions: "agents.md claude.md project instructions"
         case .skills: "skills skill.md load_skill instructions import zip folder workshop"

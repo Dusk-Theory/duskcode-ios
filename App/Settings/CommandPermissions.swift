@@ -1,5 +1,6 @@
-// The permissions sheet of a chat: this chat's access mode over the default, and the way
-// to the default itself (Settings › Approvals).
+// The mode and access sheet of a chat, opened from the access chip: the chat's mode
+// (`ModeOptions`), then its access mode over the default, and the way to the default itself
+// (Settings › Approvals).
 import DuskCore
 import DuskShell
 import SwiftUI
@@ -11,6 +12,8 @@ struct CommandPermissions: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            ModeOptions(s: s, vm: vm) { show(nil) }
+            SheetRule()
             Text(shellName + " · " + s.model)
                 .font(Dusk.text(16))
                 .foregroundStyle(Dusk.mint)

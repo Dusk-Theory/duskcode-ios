@@ -1,5 +1,5 @@
 // What one turn of a chat is sent with: the stored defaults, then the chat's own choices
-// (provider, model, effort, mode) and the snippets its message mentions.
+// (provider, model, effort, mode and the user's own mode) and the snippets its message mentions.
 import Foundation
 
 public enum TurnSettings {
@@ -22,6 +22,10 @@ public enum TurnSettings {
             s.effort = effort
             s.sendEffort = effort != Settings.defaultEffort
         }
+        // The mode's prompt follows the master prompt; its tools narrow the turn's.
+        s.mode = policy.effectiveMode(default: stored.mode)
+        s.prompt = [s.prompt, ModePrompts.text(s.mode, overrides: stored.modePrompts)].filter { !$0.isBlank }
+            .joined(separator: "\n\n")
         if let mode = catalog.mode(policy.mode) {
             s.prompt += "\n\nMode \"\(mode.name)\":\n\(mode.text)"
             if !mode.tools { s.terminalTool = false }

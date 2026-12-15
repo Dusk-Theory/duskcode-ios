@@ -28,9 +28,16 @@ extension Engine {
     ///
     /// An unattended turn never shows a call that would wait for the user: the terminal and
     /// every native call `ToolGate` does not let run alone are answered with a refusal and
-    /// leave a failed step (D23).
+    /// leave a failed step (D23). The chat's own call to a tool this turn does not offer, or
+    /// one outside the chat's mode, is refused the same way, whatever the access mode.
     func route(_ command: Command, turn serial: UInt64) async throws -> ToolRoute {
         guard let current = turn, current.serial == serial else { throw DuskError.stopped }
+        let requested = command.tool ?? TerminalTool.name
+        if command.agent == nil, let refusal = refusal(requested, current) {
+            var command = command
+            if command.text.isBlank { command.text = requested }
+            return .done(try record(command, output: refusal, report: Report(code: 1), turn: serial))
+        }
         if command.isTerminal, current.unattended {
             return .done(try record(command, output: ToolGate.unattendedRefusal, report: Report(code: 1), turn: serial))
         }
@@ -123,6 +130,29 @@ extension Engine {
         // The step (and whatever the tool changed, such as the board) reaches the screen now.
         if !subscribers.isEmpty, let snapshot = try? snapshot(store, error: nil) { broadcast(.snapshot(snapshot)) }
         return output
+    }
+
+    /// Why the chat's own call to `tool` is refused, if it is. Deny by default: the tool must
+    /// be one this turn offers (`ToolCatalog.offered`: Allow tools, `toolsOff`, the tool's own
+    /// switches, the turn's mode), so a model that names a hidden tool gets nothing, and one
+    /// the chat's mode keeps now. An agent's calls are checked against its brief instead.
+    private func refusal(_ tool: String, _ turn: Turn) -> String? {
+        if let mode = refusingMode(tool, turn) { return ToolGate.modeRefusal(tool, mode: mode) }
+        guard dependencies.tools.offered(turn.settings).contains(where: { $0.name == tool }) else {
+            return ToolGate.notOffered(tool)
+        }
+        return nil
+    }
+
+    /// The mode that refuses the chat's call to `tool`, if one does: the turn's, or the
+    /// chat's mode now, so a narrower mode chosen during the turn applies at once while a
+    /// wider one waits for the next turn.
+    private func refusingMode(_ tool: String, _ turn: Turn) -> ChatMode? {
+        var modes = [turn.settings.mode]
+        if let store, let policy = try? store.policy(chat: turn.chat), let stored = try? store.settings() {
+            modes.append(policy.effectiveMode(default: stored.mode))
+        }
+        return modes.first { !ToolGate.permits(tool, in: $0) }
     }
 
     func toolContext(_ turn: Turn) -> ToolContext {

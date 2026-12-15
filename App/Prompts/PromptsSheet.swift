@@ -1,4 +1,4 @@
-// The composer's prompts sheet: the mode of this chat, saved snippets to mention, the
+// The composer's prompts sheet: the user's own mode of this chat, saved snippets to mention, the
 // built-in examples, and saving the draft as a snippet.
 import DuskCore
 import SwiftUI

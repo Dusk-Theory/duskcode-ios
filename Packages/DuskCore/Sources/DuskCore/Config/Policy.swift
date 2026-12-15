@@ -16,11 +16,14 @@ public struct Policy: Codable, Sendable, Equatable {
     public var effort: String?
     /// Command access mode, `CommandMode` raw value ("ask", "run", "bypass").
     public var access: String?
-    /// Name of a prompt mode (`PromptCatalog.modes`).
+    /// Name of the user's own prompt mode (`PromptCatalog.modes`), added to the chat's
+    /// `chatMode`.
     public var mode: String?
+    /// The chat's mode; nil follows `Settings.mode` (`effectiveMode(default:)`).
+    public var chatMode: ChatMode?
 
     public init(turns: Int = 0, threshold: Int = 85, note: String = "", provider: String? = nil, model: String? = nil,
-                effort: String? = nil, access: String? = nil, mode: String? = nil) {
+                effort: String? = nil, access: String? = nil, mode: String? = nil, chatMode: ChatMode? = nil) {
         self.turns = turns
         self.threshold = threshold
         self.note = note
@@ -29,6 +32,7 @@ public struct Policy: Codable, Sendable, Equatable {
         self.effort = effort
         self.access = access
         self.mode = mode
+        self.chatMode = chatMode
     }
 
     public static let `default` = Policy()

@@ -1,6 +1,6 @@
-// The message box as the original lays it out: one card (radius 16) with the pastes, the
-// field and a row [+] [access] … [history] [context ring] [send/stop]; under it [project] …
-// [model]. On iPad the history and the ring stand in side columns. Typed during a turn, a
+// The message box as the original lays it out: one card (radius 16) with the chat's mode
+// when it is not Main, the pastes, the field and a row [+] [access] … [history] [context
+// ring] [send/stop]; under it [project] … [model]. On iPad the history and the ring stand in side columns. Typed during a turn, a
 // message waits in a queue and goes when the turn ends. `/commands` open the app's own
 // places and `@name` offers the saved snippets; nothing typed here reaches a shell.
 import DuskCore
@@ -78,6 +78,9 @@ struct Composer: View {
         let pastes = store.pastes(chat)
         let suggestions = suggestions
         return VStack(spacing: 0) {
+            if s.mode != .main {
+                ModeTag(mode: s.mode) { show(.permissions) }.entrance(.rise)
+            }
             if !vm.attachments.isEmpty || vm.attaching > 0 {
                 AttachmentStrip(attachments: vm.attachments, pending: vm.attaching, url: vm.sourceURL, remove: vm.detach)
                     .entrance(.rise)
@@ -112,6 +115,7 @@ struct Composer: View {
             }
         }
         .motion(Motion.snappy, value: focused)
+        .motion(Motion.snappy, value: s.mode)
         .motion(Motion.snappy, value: suggestions.isEmpty)
         .motion(Motion.smooth, value: vm.attachments.count + vm.attaching + pastes.count)
         .motion(Motion.smooth, value: height)

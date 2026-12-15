@@ -18,9 +18,7 @@ public struct PromptLibrary: Sendable {
     }
 
     public func catalog() -> PromptCatalog {
-        PromptCatalog(snippets: load(.snippet), modes: Prompt.builtInModes + load(.mode).filter { mode in
-            !Prompt.builtInModes.contains { $0.name == mode.name }
-        })
+        PromptCatalog(snippets: load(.snippet), modes: load(.mode))
     }
 
     private func load(_ kind: Prompt.Kind) -> [Prompt] {
@@ -28,7 +26,7 @@ public struct PromptLibrary: Sendable {
                                                                   options: [.skipsHiddenFiles])) ?? []
         return files.compactMap { file -> Prompt? in
             let name = file.deletingPathExtension().lastPathComponent
-            guard file.pathExtension == "md", Prompt.validName(name),
+            guard file.pathExtension == "md", Prompt.validName(name, kind: kind),
                   let values = try? file.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
                   values.isRegularFile == true, (values.fileSize ?? .max) <= Prompt.maxBytes + Self.toolsOff.utf8.count,
                   let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }

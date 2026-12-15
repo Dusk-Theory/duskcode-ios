@@ -22,7 +22,7 @@ import Testing
     settings.prompt += "!"
     #expect(throws: DuskError.promptTooLong) { try settings.validate(remote: false) }
     #expect(SettingsPage.owner(of: .promptTooLong) == .prompt)
-    #expect(SettingRow.systemPrompt.page == .prompt && SettingRow.modes.page == .chat)
+    #expect(SettingRow.systemPrompt.page == .prompt && SettingRow.customModes.page == .chat)
 }
 
 @Test func aTurnSendsTheMasterPromptBeforeTheAppsNotes() async throws {
