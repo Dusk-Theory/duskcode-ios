@@ -1,6 +1,7 @@
-// Settings › Connectors › MCP servers: the saved servers and Add. A tap opens the server's
-// sheet (`MCPServerSheet`); the list itself changes only through the engine, so it is
-// read from the snapshot, not from the settings draft.
+// Settings › Connectors › MCP servers: the saved servers and Add. A tap sets `editing`, which
+// the page's form presents as the server's sheet (`mcpServerSheet`, `MCPServerSheet`); the
+// list itself changes only through the engine, so it is read from the snapshot, not from the
+// settings draft.
 import DuskCore
 import SwiftUI
 
@@ -8,7 +9,7 @@ struct MCPSection: View {
     let s: Snapshot
     let vm: ChatViewModel
 
-    @State private var editing: MCPServer?
+    @Binding var editing: MCPServer?
 
     var body: some View {
         Section {
@@ -26,9 +27,6 @@ struct MCPSection: View {
         } footer: {
             Text(uiString("mcp_hint", table: .connectors))
         }
-        .sheet(item: Binding(get: { editing.map(Editing.init) }, set: { editing = $0?.server })) { item in
-            MCPServerSheet(s: s, vm: vm, server: item.server)
-        }
     }
 
     private func row(_ server: MCPServer) -> some View {
@@ -45,15 +43,25 @@ struct MCPSection: View {
         }
         .contentShape(Rectangle())
     }
+}
 
-    /// A sheet item: a new server has no id yet, so the sheet is keyed by a fresh one.
-    private struct Editing: Identifiable {
-        let server: MCPServer
-        let id: String
-
-        init(_ server: MCPServer) {
-            self.server = server
-            id = server.id.isEmpty ? "new" : server.id
+extension View {
+    /// The sheet of the server `MCPSection` opened. Attach it to the page's form, not to the
+    /// section (`SettingsForm`).
+    func mcpServerSheet(_ editing: Binding<MCPServer?>, s: Snapshot, vm: ChatViewModel) -> some View {
+        sheet(item: Binding(get: { editing.wrappedValue.map(MCPEditing.init) }, set: { editing.wrappedValue = $0?.server })) { item in
+            MCPServerSheet(s: s, vm: vm, server: item.server)
         }
+    }
+}
+
+/// A sheet item: a new server has no id yet, so the sheet is keyed by a fresh one.
+private struct MCPEditing: Identifiable {
+    let server: MCPServer
+    let id: String
+
+    init(_ server: MCPServer) {
+        self.server = server
+        id = server.id.isEmpty ? "new" : server.id
     }
 }

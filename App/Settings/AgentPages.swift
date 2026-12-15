@@ -14,6 +14,23 @@ struct ModelsPage: View {
     @State private var forgetting: ProviderProfile?
 
     var body: some View {
+        SettingsForm(page: .models, draft: draft) { sections }
+            .sheet(item: $editing) { profile in
+                ProviderForm(s: s, vm: vm, profile: profile)
+            }
+            .alert(uiString("forget_question", table: .settings, forgetting?.name ?? ""),
+                   isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }), presenting: forgetting) { profile in
+                Button(uiString("cancel", table: .common), role: .cancel) {}
+                Button(uiString("forget_provider", table: .settings), role: .destructive) { vm.execute(.forgetProvider(id: profile.id)) }
+            } message: { _ in
+                Text(uiString("provider_forget_hint", table: .settings))
+            }
+            .task {
+                if connect { editing = ProviderProfile.preset(.openai) }
+            }
+    }
+
+    @ViewBuilder private var sections: some View {
         Section {
             ForEach(s.settings.profiles) { profile in
                 Button { vm.execute(.selectProvider(id: profile.id)) } label: {
@@ -53,19 +70,6 @@ struct ModelsPage: View {
             Toggle(SettingRow.stream.title, isOn: $draft.settings.stream)
         } footer: {
             Text(uiString("effort_hint", table: .settings))
-        }
-        .sheet(item: $editing) { profile in
-            ProviderForm(s: s, vm: vm, profile: profile)
-        }
-        .alert(uiString("forget_question", table: .settings, forgetting?.name ?? ""),
-               isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }), presenting: forgetting) { profile in
-            Button(uiString("cancel", table: .common), role: .cancel) {}
-            Button(uiString("forget_provider", table: .settings), role: .destructive) { vm.execute(.forgetProvider(id: profile.id)) }
-        } message: { _ in
-            Text(uiString("provider_forget_hint", table: .settings))
-        }
-        .task {
-            if connect { editing = ProviderProfile.preset(.openai) }
         }
     }
 }

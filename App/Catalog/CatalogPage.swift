@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 struct CatalogPage: View {
     let kind: CatalogNode.Kind
     let vm: ChatViewModel
+    let draft: SettingsDraft
 
     @State private var items: [CatalogItem] = []
     @State private var opened: CatalogItem?
@@ -16,6 +17,17 @@ struct CatalogPage: View {
     @State private var note: (text: String, failed: Bool)?
 
     var body: some View {
+        SettingsForm(page: kind == .skill ? .skills : .agents, draft: draft) { sections }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.folder, .zip]) { result in
+                if case let .success(url) = result { install(url) }
+            }
+            .sheet(item: $opened, onDismiss: reload) { item in
+                NodeSheet(kind: kind, item: item, vm: vm)
+            }
+            .task { reload() }
+    }
+
+    @ViewBuilder private var sections: some View {
         Section {
             ForEach(items) { item in row(item) }
             Button(uiString(kind == .skill ? "skill_import" : "agent_import", table: .catalog)) { importing = true }
@@ -24,13 +36,6 @@ struct CatalogPage: View {
         } footer: {
             Text(uiString(kind == .skill ? "skills_hint" : "agents_hint", table: .catalog))
         }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.folder, .zip]) { result in
-            if case let .success(url) = result { install(url) }
-        }
-        .sheet(item: $opened, onDismiss: reload) { item in
-            NodeSheet(kind: kind, item: item, vm: vm)
-        }
-        .task { reload() }
         if let note {
             Section { Text(note.text).font(Dusk.text(13)).foregroundStyle(note.failed ? Dusk.red : Dusk.muted) }
         }

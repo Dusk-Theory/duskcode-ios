@@ -12,8 +12,14 @@ struct ConnectorsPage: View {
     @State private var key = ""
     @State private var keySaved = BraveKey.saved
     @State private var keyFailed = false
+    @State private var mcp: MCPServer?
 
     var body: some View {
+        SettingsForm(page: .connectors, draft: draft) { sections }
+            .mcpServerSheet($mcp, s: s, vm: vm)
+    }
+
+    @ViewBuilder private var sections: some View {
         Section {
             Toggle(uiString("tool_web_search", table: .connectors), isOn: $draft.settings.connectors.webSearch)
             Toggle(uiString("tool_web_fetch", table: .connectors), isOn: $draft.settings.connectors.webFetch)
@@ -39,7 +45,7 @@ struct ConnectorsPage: View {
                 Text(uiString(hint, table: .connectors))
             }
         }
-        MCPSection(s: s, vm: vm)
+        MCPSection(s: s, vm: vm, editing: $mcp)
     }
 
     private var hint: String {

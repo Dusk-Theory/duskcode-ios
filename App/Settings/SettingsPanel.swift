@@ -135,31 +135,54 @@ struct SettingsPanel: View {
     // MARK: Pages
 
     @ViewBuilder private func page(_ page: SettingsPage) -> some View {
-        DuskForm {
-            if let failure = draft.failure, failure.page == page {
-                Section { Text(diagnostic(failure.code)).foregroundStyle(Dusk.red) }
-            }
+        Group {
             switch page {
+            // These present sheets, alerts or a file picker, so they build their own form.
             case .models: ModelsPage(s: s, vm: vm, draft: draft, connect: start == .models && s.settings.profiles.isEmpty)
-            case .tools: ToolsPage(draft: draft)
             case .connectors: ConnectorsPage(s: s, vm: vm, draft: draft)
-            case .prompt: SystemPromptPage(draft: draft)
             case .chat: ChatPage(s: s, vm: vm, draft: draft)
-            case .skills: CatalogPage(kind: .skill, vm: vm)
-            case .agents: CatalogPage(kind: .agent, vm: vm)
-            case .scheduled: Section { ScheduledPage(s: s, vm: vm) }
-            case .approvals: ApprovalsPage(s: s, vm: vm, draft: draft)
-            case .limits: LimitsPage(s: s, draft: draft)
-            case .secrets: SecretsPage(s: s, vm: vm)
-            case .appearance: AppearancePage(s: s, vm: vm, draft: draft)
-            case .language: LanguagePage(draft: draft)
-            case .notifications, .usage: SystemPage(page: page)
-            case .setup: SetupSettingsPage(vm: vm)
-            case .logs: LogsPage()
+            case .skills: CatalogPage(kind: .skill, vm: vm, draft: draft)
+            case .agents: CatalogPage(kind: .agent, vm: vm, draft: draft)
+            case .tools: form(page) { ToolsPage(draft: draft) }
+            case .prompt: form(page) { SystemPromptPage(draft: draft) }
+            case .scheduled: form(page) { Section { ScheduledPage(s: s, vm: vm) } }
+            case .approvals: form(page) { ApprovalsPage(s: s, vm: vm, draft: draft) }
+            case .limits: form(page) { LimitsPage(s: s, draft: draft) }
+            case .secrets: form(page) { SecretsPage(s: s, vm: vm) }
+            case .appearance: form(page) { AppearancePage(s: s, vm: vm, draft: draft) }
+            case .language: form(page) { LanguagePage(draft: draft) }
+            case .notifications, .usage: form(page) { SystemPage(page: page) }
+            case .setup: form(page) { SetupSettingsPage(vm: vm) }
+            case .logs: form(page) { LogsPage() }
             }
         }
         .navigationTitle(page.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
+    }
+
+    private func form(_ page: SettingsPage, @ViewBuilder rows: () -> some View) -> some View {
+        SettingsForm(page: page, draft: draft, content: rows)
+    }
+}
+
+/// One settings page: its sections in the app's form, under the message of a field that failed
+/// the last Save.
+///
+/// A page that presents a sheet, an alert or a file picker attaches it to this form, never to
+/// a `Section`: a form copies a section's modifiers onto each of its rows, header and footer,
+/// and the copies race to present. The loser of that race closed the whole Settings sheet.
+struct SettingsForm<Content: View>: View {
+    let page: SettingsPage
+    let draft: SettingsDraft
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        DuskForm {
+            if let failure = draft.failure, failure.page == page {
+                Section { Text(diagnostic(failure.code)).foregroundStyle(Dusk.red) }
+            }
+            content
+        }
     }
 }

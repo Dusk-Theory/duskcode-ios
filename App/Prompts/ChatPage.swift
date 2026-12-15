@@ -12,11 +12,15 @@ struct ChatPage: View {
     @State private var editing: Prompt?
 
     var body: some View {
-        list(SettingRow.modes.title, catalog.modes, kind: .mode, footer: "modes_hint")
+        SettingsForm(page: .chat, draft: draft) { sections }
             .sheet(item: $editing, onDismiss: reload) { prompt in
                 PromptEditor(vm: vm, prompt: prompt)
             }
             .task { reload() }
+    }
+
+    @ViewBuilder private var sections: some View {
+        list(SettingRow.modes.title, catalog.modes, kind: .mode, footer: "modes_hint")
         list(SettingRow.snippets.title, catalog.snippets, kind: .snippet, footer: "snippets_hint")
         if !s.projects.isEmpty {
             Section {
