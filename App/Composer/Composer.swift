@@ -2,7 +2,7 @@
 // field and a row [+] [access] … [history] [context ring] [send/stop]; under it [project] …
 // [model]. On iPad the history and the ring stand in side columns. Typed during a turn, a
 // message waits in a queue and goes when the turn ends. `/commands` open the app's own
-// places; nothing typed here reaches a shell.
+// places and `@name` offers the saved snippets; nothing typed here reaches a shell.
 import DuskCore
 import SwiftUI
 import UIKit
@@ -20,6 +20,8 @@ struct Composer: View {
     @State private var height: CGFloat = 44
     @State private var history = false
     @State private var attachNotice = false
+    /// Names of the saved snippets, offered after `@`; read again each time the field gains focus.
+    @State private var snippets: [String] = []
 
     private var store: ComposerStore { .shared }
     private var chat: Int64 { s.active }
@@ -58,6 +60,9 @@ struct Composer: View {
             Button(uiString("close", table: .common), role: .cancel) {}
         }
         .onChange(of: vm.draft) { _, text in store.setText(text, chat: chat) }
+        .onChange(of: focused, initial: true) { _, now in
+            if now || snippets.isEmpty { Task { snippets = await vm.prompts().snippets.map(\.name) } }
+        }
         .onChange(of: s.active, initial: true) { restoreDraft() }
         .onChange(of: s.generating) { _, running in
             if running == nil { sendQueued() }
@@ -204,8 +209,7 @@ struct Composer: View {
         let commands = SlashCommand.matches(text)
         if !commands.isEmpty { return commands.map { Suggestion(kind: .command, value: $0) } }
         guard let word = Mention.word(in: text, cursor: cursor) else { return [] }
-        let names = s.projects.map(\.name).filter { !$0.isEmpty && $0.allSatisfy(Mention.isNameCharacter) }
-        return Mention.matches(word.typed, names: names).map { Suggestion(kind: .mention(word.range), value: $0) }
+        return Mention.matches(word.typed, names: snippets).map { Suggestion(kind: .mention(word.range), value: $0) }
     }
 
     private func choose(_ suggestion: Suggestion) {
