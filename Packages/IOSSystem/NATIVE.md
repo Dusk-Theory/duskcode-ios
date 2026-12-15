@@ -278,10 +278,14 @@ an audit hook (`PySys_AddAuditHook`, before initialisation, so it covers every i
 that refuses an `import` of these modules whatever file would provide them, loading an
 extension module whose file is not in the bundle's `Frameworks/` (the `import` event of
 `_imp.create_dynamic()`), `ctypes.dlopen` and `sys.remote_exec`; and it initialises Python with
-`remote_debug = 0`. The hook is defence in depth, not a boundary (see below). The standard library is
-compiled to unchecked-hash `.pyc` files at build time: the bundle is read-only and signed, so
-nothing is cached at run time (`sys.dont_write_bytecode` is true) and no writable bytecode
-cache can change what a later import runs.
+`remote_debug = 0`. The hook is defence in depth, not a boundary (see below).
+
+The standard library is compiled to unchecked-hash `.pyc` files at build time: the bundle is
+read-only and signed, so nothing is cached at run time (`sys.dont_write_bytecode` is true) and
+no writable bytecode cache can change what a later import runs. The compiler is the Mac's
+Python 3.14 (`python3.14` on `PATH`; the build checks the minor version, and every 3.14.x
+writes the same bytecode magic number). The current build used Homebrew's Python 3.14.6; its
+full version is part of the build stamp, so another host Python rebuilds the tree.
 
 `python3` and `python` are listed in `commandDictionary.plist`.
 
@@ -362,15 +366,31 @@ What cannot be contained in-process: a crash in C code (ios_system's SIGSEGV/SIG
 ends the thread; the shim then refuses further Python commands until the app restarts, since
 the interpreter may hold locks), `os.kill(os.getpid(), …)` or `signal.raise_signal()` with a
 fatal signal, exhausting memory (iOS ends the app), and a memory-safety bug in CPython or an
-extension module exploited from Python code.
+extension module exploited from Python code. Interval timers are refused: in a
+sub-interpreter `signal.setitimer()` and `signal.alarm()` still arm the process-wide timer, and
+on the simulator a SIGALRM 0.3 s later ended the app (no interpreter has a handler for it), so
+the runner replaces both, in `signal` and `_signal`, with a function that raises
+`PermissionError`.
+
+The runner's patches are not security boundaries: they keep ordinary code (a library that
+calls `os._exit()` or arms a timer) from ending the app, not a determined script.
+`_imp.create_builtin()` makes fresh `posix` and `_signal` modules with the real `_exit` and
+`setitimer`, and code running in-process can end the app in other ways anyway (above). The
+same holds for the loader patch below: what keeps foreign native code out is iOS code signing,
+backed by the shim's audit hook.
 
 ### pip and App Review 2.5.2
 
 pip is not shipped (`ensurepip` and its wheels are left out), and nothing downloads code on
 its own. Code runs only when the user or the model runs it, as with any script. Native code
-cannot be added: extension modules load only through `.fwork` files that point into the signed
-bundle (the runner removes CPython's loader for a bare `.so`), iOS refuses to load a library
-that is not signed with the app, and there is no `ctypes`. A pure-Python package copied into
+cannot be added: iOS refuses to load a library that is not signed with the app (library
+validation), the shim's audit hook refuses `_imp.create_dynamic()` of any file outside the
+bundle's `Frameworks/`, and there is no `ctypes`. The runner also removes CPython's loader for a
+bare `.so`, so imports go only through `.fwork` files that point into the signed bundle; that
+patch is a convenience, not a boundary. On the simulator code signing is not enforced, so the
+test (`auditHookRefusesDeniedModulesAndForeignExtensions`) proves the hook only; that an
+unsigned `.so` copied into Documents fails to load on a device follows from iOS library
+validation and has not been tried on a device. A pure-Python package copied into
 `PYTHONUSERBASE` or `PYTHONPATH` works. If pip is offered later: bundle a pinned pip wheel,
 run it with `--only-binary=:all:` (no source builds, which need subprocesses anyway), keep only
 `py3-none-any` tags, turn off its version check, and install with `--user` into

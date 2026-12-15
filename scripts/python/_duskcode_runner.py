@@ -232,7 +232,8 @@ def _bundle_only_extensions():
 
     CPython also accepts a bare .so anywhere on sys.path. iOS refuses to load native code
     that is not signed with the app, and App Review 2.5.2 forbids downloading it: a
-    downloaded .so is never offered to dlopen().
+    downloaded .so is never offered to dlopen(). Not a boundary either: code signing is, and
+    the shim's audit hook refuses _imp.create_dynamic() of a file outside the bundle.
     """
     from importlib import _bootstrap_external as external
 
@@ -245,7 +246,11 @@ def _bundle_only_extensions():
 
 
 def _contain_process_exits():
-    """os._exit() and os.abort() would end the app: they raise SystemExit instead."""
+    """os._exit() and os.abort() would end the app: they raise SystemExit instead.
+
+    Not a boundary: _imp.create_builtin() makes a fresh posix module with the real _exit. It
+    keeps ordinary code (a library that calls os._exit in a child path) from ending the app.
+    """
     import posix
 
     def _exit(status):
@@ -257,6 +262,24 @@ def _contain_process_exits():
     for module in (os, posix):
         module._exit = _exit
         module.abort = abort
+
+
+def _refuse_interval_timers():
+    """signal.setitimer() and signal.alarm() raise instead of arming a timer.
+
+    The timer is process-wide, and its SIGALRM, SIGVTALRM or SIGPROF ends the app: only the
+    main interpreter may install a handler, and it installs none. Like the os._exit() patch,
+    this is not a boundary (_imp.create_builtin() makes a fresh _signal module).
+    """
+    import _signal
+    import signal
+
+    def refused(*args, **kwargs):
+        raise PermissionError("interval timers are not available in this app: their signal would end it")
+
+    for module in (signal, _signal):
+        module.setitimer = refused
+        module.alarm = refused
 
 
 _SLEEP_SLICE = 0.05
@@ -453,6 +476,7 @@ def main(argv, env, stdin_fd, stdout_fd, stderr_fd, tty_in, tty_out):
         # The restrictions first: nothing the environment or sys.path names runs before them.
         _bundle_only_extensions()
         _contain_process_exits()
+        _refuse_interval_timers()
         _interruptible_sleep()
         _apply_environment(options)
         _extend_path(options)

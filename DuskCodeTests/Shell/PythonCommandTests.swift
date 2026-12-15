@@ -151,6 +151,20 @@ struct PythonCommandTests {
         }
     }
 
+    /// SIGALRM, SIGVTALRM and SIGPROF end the process: a timer set by one command would end
+    /// the app, so setitimer() and alarm() are refused.
+    @Test(arguments: ["signal.setitimer(signal.ITIMER_REAL, 0.3)", "signal.alarm(1)",
+                      "import _signal; _signal.setitimer(_signal.ITIMER_PROF, 0.3)"])
+    func intervalTimersAreRefused(call: String) async throws {
+        try await withFolder { folder in
+            let result = try await run("python3 -c 'import signal, time; \(call); time.sleep(1.5); print(\"survived\")'",
+                                       in: folder)
+            #expect(result.code == 1)
+            #expect(result.stdout.isEmpty)
+            #expect(result.stderr.contains("not available"), "\(result.stderr)")
+        }
+    }
+
     /// The user site (Library/Python) is hidden from Files: a .pth file there would run at
     /// every start without the user ever seeing it. Its packages still import.
     @Test func userSitePthFilesDoNotRun() async throws {
