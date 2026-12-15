@@ -73,7 +73,7 @@ App/                                       1
   Artifacts/                               2
   Attachments/                             4
   Background/                              1
-  Chat/                                    7
+  Chat/                                    8
   Composer/                                6
   Connectors/                              7
   Context/                                 2
@@ -216,7 +216,8 @@ Packages/DuskCore/Sources/DuskCore/        1
     Search/                                4
   Context/                                 5
     Tokenizer/                             4
-  Engine/                                 12
+  Engine/                                  9
+    Turn/                                  4
   Images/                                  4
   Logs/                                    4
   Project/                                 1
@@ -278,7 +279,10 @@ Packages/DuskCore/Sources/DuskCore/        1
   (`Provider/`).
 - `Engine/` — `Engine`: одна база чатов, одно подключение к провайдеру и не больше одного
   идущего хода; принимает запросы и сообщает подписчикам, как идёт ответ; серверы MCP в
-  настройках (`Engine+MCP`). Не здесь: SQL, HTTP, разбор ответов.
+  настройках (`Engine+MCP`), задачи по расписанию (`Engine+Schedules`). `Engine/Turn/` —
+  идущий ход: начало и конец (`Engine+Turn`), вызовы инструментов с ожиданием и запуском
+  (`Engine+Tools`), ход ответа для подписчиков (`Engine+Progress`), место для результата
+  команды (`Reply`). Не здесь: SQL, HTTP, разбор ответов.
 - `Images/` — картинки из сети: формат по байтам против списка (`ImageKind`), размер из
   заголовка до декодирования, уменьшенная копия (`ImageDecoder`), кэши с пределом в памяти и
   на диске (`ImageLoader`, `ImageCache`), карточки чата в его папке без перехода по ссылкам
@@ -342,7 +346,7 @@ Packages/DuskCore/Sources/DuskCore/        1
   `ToolSchema` и строгая проверка вызова `ToolCall.parse`, `ToolContext` для запуска,
   `ToolGate` (классы доступа read / write / network / shell против режима чата),
   `Command`, которого ждёт ход, и `ActivityStep` с `Report`. Не здесь: отправка `tools`
-  провайдеру (`Provider/`), ожидание и запуск в ходе (`Engine/Engine+Tools.swift`),
+  провайдеру (`Provider/`), ожидание и запуск в ходе (`Engine/Turn/Engine+Tools.swift`),
   выполнение команд терминала (приложение, `Shell/`).
   `Tools/Files/` — файловые инструменты (`read_file`, `list_dir`, `search_files`,
   `edit_file`, `write_file`) в папке проекта и папке чата и единственный разрешатель путей
