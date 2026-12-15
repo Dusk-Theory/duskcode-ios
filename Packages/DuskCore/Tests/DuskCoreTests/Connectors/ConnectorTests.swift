@@ -6,14 +6,14 @@ import Testing
 
 @Test func argumentsAreCheckedAgainstTheSchema() throws {
     #expect(throws: ConnectorError.arguments("unknown field \"urll\"")) {
-        try ToolArguments(#"{"urll":"x"}"#, allowed: ["url"])
+        try ConnectorArguments(#"{"urll":"x"}"#, allowed: ["url"])
     }
-    #expect(throws: ConnectorError.arguments("expected a JSON object")) { try ToolArguments("[1]", allowed: []) }
-    let arguments = try ToolArguments(#"{"url":"https://a.example/x","page":2,"flag":true}"#, allowed: ["url", "page", "flag"])
+    #expect(throws: ConnectorError.arguments("expected a JSON object")) { try ConnectorArguments("[1]", allowed: []) }
+    let arguments = try ConnectorArguments(#"{"url":"https://a.example/x","page":2,"flag":true}"#, allowed: ["url", "page", "flag"])
     #expect(try arguments.url("url").host() == "a.example")
     #expect(try arguments.integer("page", in: 1...5) == 2)
     #expect(throws: ConnectorError.self) { try arguments.integer("flag", in: 0...1) }
-    #expect(throws: ConnectorError.self) { try ToolArguments(#"{"url":"file:///etc/passwd"}"#, allowed: ["url"]).url("url") }
+    #expect(throws: ConnectorError.self) { try ConnectorArguments(#"{"url":"file:///etc/passwd"}"#, allowed: ["url"]).url("url") }
     for tool in [WebFetchTool().schema, WebSearchTool(backend: { DuckDuckGo(client: WebClient()) }).schema,
                  ImageSearchTool().schema, OpenURLTool(confirm: { _, _ in .declined }).schema] {
         #expect((try? JSONSerialization.jsonObject(with: Data(tool.utf8))) != nil)

@@ -89,7 +89,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .defaultModel: "model default"
         case .effort: "effort reasoning thinking"
         case .stream: "stream streaming"
-        case .terminalTool: "terminal tool commands shell"
+        case .terminalTool: "terminal tool tools commands shell files read edit write search tasks"
         case .environment: "environment shell a-shell builtin"
         case .shortcut: "shortcut a-shell"
         case .searchBackend: "search web duckduckgo searxng brave key"

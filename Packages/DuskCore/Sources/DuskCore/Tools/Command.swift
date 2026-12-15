@@ -1,7 +1,9 @@
 import Foundation
 
-/// A terminal command the model asked for and the turn is waiting on.
-/// `id` is unique per process; `server` is the endpoint that asked; `timeout` is seconds;
+/// A tool call the turn is waiting on: a terminal command the app runs, or a native tool
+/// call (`tool` set) that waits for the user to allow it (`ToolGate`).
+/// For the terminal `text` is the command; for a native tool it is the call's one-line
+/// summary and `arguments` the checked arguments JSON. `id` is unique per process; `server` is the endpoint that asked; `timeout` is seconds;
 /// `root` is the project path and `message` the user message of the turn (both filled by the
 /// engine); `step` counts commands in the turn from 1; `position`/`batch` place it inside
 /// one assistant reply with several tool calls.
@@ -19,9 +21,16 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
     /// The access mode the turn's chat chose (`Policy.access`), read by the engine just
     /// before the command is shown; nil follows the global default.
     public var access: String?
+    /// The native tool called; nil for the terminal.
+    public var tool: String?
+    /// The arguments JSON of a native tool call, as the model sent it (already checked).
+    public var arguments: String?
+    /// The access class of a native tool (`ToolGate` decides by it); nil for the terminal.
+    public var accessClass: ToolAccess?
 
     public init(id: Int64, text: String, server: String, termux: Bool, timeout: Int, root: String = "",
-                message: Int64 = 0, step: Int64 = 1, position: Int = 1, batch: Int = 1, access: String? = nil) {
+                message: Int64 = 0, step: Int64 = 1, position: Int = 1, batch: Int = 1, access: String? = nil,
+                tool: String? = nil, arguments: String? = nil, accessClass: ToolAccess? = nil) {
         self.id = id
         self.text = text
         self.server = server
@@ -33,7 +42,13 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
         self.position = position
         self.batch = batch
         self.access = access
+        self.tool = tool
+        self.arguments = arguments
+        self.accessClass = accessClass
     }
+
+    /// A terminal command, run by the app's shell.
+    public var isTerminal: Bool { tool == nil || tool == TerminalTool.name }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -48,5 +63,8 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
         position = try c.decodeIfPresent(Int.self, forKey: .position) ?? 1
         batch = try c.decodeIfPresent(Int.self, forKey: .batch) ?? 1
         access = try c.decodeIfPresent(String.self, forKey: .access)
+        tool = try c.decodeIfPresent(String.self, forKey: .tool)
+        arguments = try c.decodeIfPresent(String.self, forKey: .arguments)
+        accessClass = try c.decodeIfPresent(ToolAccess.self, forKey: .accessClass)
     }
 }

@@ -22,24 +22,9 @@ public struct OpenAIProvider: ChatProvider {
 
     // MARK: Tool definition
 
-    /// The `tools` array: one `terminal` function whose description names the shell.
+    /// The `tools` array of the terminal alone: one function whose description names the shell.
     static func toolsValue(termux: Bool) -> [[String: Any]] {
-        let environment = termux
-            ? "a-Shell in the selected working directory"
-            : "the built-in iOS shell in the selected working directory"
-        return [[
-            "type": "function",
-            "function": [
-                "name": "terminal",
-                "description": "Run one noninteractive command in \(environment). Multiple calls execute in order, each in a fresh shell. The app handles permissions. Use relative paths and do not request secrets.",
-                "parameters": [
-                    "type": "object",
-                    "properties": ["command": ["type": "string"]],
-                    "required": ["command"],
-                    "additionalProperties": false,
-                ] as [String: Any],
-            ] as [String: Any],
-        ]]
+        [ToolSpec.terminal(termux: termux).value]
     }
 
     /// `tools(termux:)` without an instance, for `DefaultContextPlanner`.
@@ -53,9 +38,10 @@ public struct OpenAIProvider: ChatProvider {
 
     // MARK: Request body
 
-    /// The first round's body (`OpenAIChatWire.body`).
+    /// The first round's body (`OpenAIChatWire.body`) with the tools a request without a
+    /// catalog offers.
     static func body(_ s: Settings, _ history: [Message], _ enclosures: [Int64: [Enclosure]] = [:]) -> [String: Any] {
-        OpenAIChatWire().body(s, history, enclosures)
+        OpenAIChatWire().body(s, history, enclosures, tools: CompletionRequest(settings: s, key: "", history: history).tools)
     }
 
     // MARK: Model catalog
@@ -127,8 +113,9 @@ public struct OpenAIProvider: ChatProvider {
         let s = input.settings
         let local = try await Self.localHTTP(s.endpoint, allowed: s.profiles.contains { $0.endpoint == s.endpoint && $0.local })
         let url = try transport.url(Self.trimSlashes(s.endpoint) + wire.path, allowsHTTP: allowsHTTP || local)
-        var request = wire.body(s, input.history, input.enclosures)
+        var request = wire.body(s, input.history, input.enclosures, tools: input.tools)
         let pictures = OpenAIChatWire.hasPictures(request)
+        let offered = Set(input.tools.map(\.name))
         // A server that refuses the effort level gets the same request once more without it.
         var effortRetry = true
         var answer = ""
@@ -159,11 +146,10 @@ public struct OpenAIProvider: ChatProvider {
                 }
                 return answer
             }
-            guard s.terminalTool else { throw DuskError.unknownTool }
-            // Validate the entire batch before starting any command. Providers sometimes
+            // Validate the entire batch before starting any call. Providers sometimes
             // reuse call_0, even on consecutive rounds.
-            let texts = try result.calls.map(Self.commandText)
-            let batch = texts.count
+            let asked = try result.calls.map { try Self.toolCall($0, offered: offered) }
+            let batch = asked.count
             var calls: [[String: Any]] = result.calls.map { $0 ?? [:] }
             for i in calls.indices {
                 let original = calls[i]["id"] as? String ?? ""
@@ -175,10 +161,11 @@ public struct OpenAIProvider: ChatProvider {
             }
             result.calls = calls
             var group: [[String: Any]] = [["role": "assistant", "content": result.text, "tool_calls": calls]]
-            for (i, text) in texts.enumerated() {
+            for (i, call) in asked.enumerated() {
                 step += 1
-                let command = Command(id: CommandIDs.next(), text: text, server: s.endpoint, termux: s.termux,
-                                      timeout: s.commandTimeout, step: step, position: i + 1, batch: batch)
+                let command = Command(id: CommandIDs.next(), text: call.text, server: s.endpoint, termux: s.termux,
+                                      timeout: s.commandTimeout, step: step, position: i + 1, batch: batch,
+                                      tool: call.tool, arguments: call.arguments)
                 let output = try await handlers.ask(command)
                 try Task.checkCancellation()
                 group.append(["role": "tool", "tool_call_id": calls[i]["id"] ?? "", "content": output])
@@ -191,6 +178,19 @@ public struct OpenAIProvider: ChatProvider {
                 await handlers.event(.delta("\n\n"))
             }
         }
+    }
+
+    /// One call of a batch: the terminal's command text, or a native tool's name and raw
+    /// arguments (checked against its schema by the engine). `dusk.unknown_tool` for a name
+    /// the request did not offer.
+    static func toolCall(_ call: [String: Any]?, offered: Set<String>) throws -> (text: String, tool: String?, arguments: String?) {
+        let function = call?["function"] as? [String: Any]
+        let name = function?["name"] as? String ?? ""
+        guard offered.contains(name) else { throw DuskError.unknownTool }
+        if name == TerminalTool.name { return (try commandText(call), nil, nil) }
+        let arguments = function?["arguments"] as? String ?? ""
+        guard arguments.utf8.count <= ToolCall.maxArgumentBytes else { throw DuskError.invalidCommand }
+        return (name, name, arguments)
     }
 
     static func commandText(_ call: [String: Any]?) throws -> String {

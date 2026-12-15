@@ -21,6 +21,8 @@ extension Engine {
         var meter: (input: Int, output: Int)?
         var partial = ""
         var pending: (command: Command, reply: Reply)?
+        /// The checked call of a pending native tool (`pending.command.tool` set).
+        var native: ToolCall?
         /// When progress was last announced, and the announcement still owed for text.
         var announced: ContinuousClock.Instant
         var flush: Task<Void, Never>?
@@ -111,15 +113,25 @@ extension Engine {
         let serial = serial
         let provider = dependencies.provider
         var request = CompletionRequest(settings: prepared.settings, key: prepared.key, history: prepared.history,
-                                        trimAt: prepared.trimAt)
+                                        trimAt: prepared.trimAt, tools: dependencies.tools.specs(prepared.settings))
         if let sources { request.enclosures = sources.enclosures(prepared.history, images: images) }
         // The provider's task does not keep the engine alive: without an engine there is
         // nobody to answer, and `deinit` cancels the call.
         let handlers = CompletionHandlers(
             event: { [weak self] event in await self?.receive(event, turn: serial) },
             ask: { [weak self] command in
-                guard let reply = try await self?.present(command, turn: serial) else { throw CancellationError() }
-                return try await reply.wait()
+                // The engine is held only while it routes or runs a call, never while the
+                // call waits for the app or the user.
+                guard let route = try await self?.route(command, turn: serial) else { throw CancellationError() }
+                switch route {
+                case let .done(output):
+                    return output
+                case let .waiting(reply, id, native):
+                    let answer = try await reply.wait()
+                    guard native else { return answer }
+                    guard let output = try await self?.resume(id, answer: answer, turn: serial) else { throw CancellationError() }
+                    return output
+                }
             }
         )
         let task = Task { [weak self] in
@@ -189,7 +201,8 @@ extension Engine {
     }
 
     /// A tool call: show the command and hand back the place its result will arrive at.
-    private func present(_ command: Command, turn serial: UInt64) throws -> Reply {
+    /// `native` is the checked call of a native tool that waits for the user.
+    func present(_ command: Command, native: ToolCall? = nil, turn serial: UInt64) throws -> Reply {
         guard var turn, turn.serial == serial else { throw DuskError.stopped }
         // The provider asks one command at a time; a second question replaces the first.
         turn.pending?.reply.cancel()
@@ -200,6 +213,7 @@ extension Engine {
         if let store, let policy = try? store.policy(chat: turn.chat) { command.access = policy.access }
         let reply = Reply()
         turn.pending = (command, reply)
+        turn.native = native
         self.turn = turn
         announce()
         return reply
@@ -208,14 +222,11 @@ extension Engine {
     func answer(_ result: ToolResult, _ store: any ChatStore) throws -> Receipt {
         guard var turn else { throw DuskError.finished }
         guard let (command, reply) = turn.pending, command.id == result.id else { throw DuskError.stale }
-        let action = ActivityStep(
-            command: command.text, termux: command.termux, path: command.root,
-            output: String(String.UnicodeScalarView(result.output.unicodeScalars.prefix(4096))),
-            stopped: false, report: result.report ?? Report()
-        )
+        let action = ActivityStep(command, output: result.output, report: result.report ?? Report())
         try store.record(message: turn.message, activity: action)
         turn.live += dependencies.tokens.count(command.text) + dependencies.tokens.count(result.output)
         turn.pending = nil
+        turn.native = nil
         self.turn = turn
         guard reply.fulfil(result.output) else { throw DuskError.cancelled }
         announce()
@@ -251,8 +262,7 @@ extension Engine {
         guard let turn else { return }
         abandon(turn)
         if let command = turn.pending?.command {
-            try store.record(message: turn.message, activity: ActivityStep(
-                command: command.text, termux: command.termux, path: command.root, output: "", stopped: true))
+            try store.record(message: turn.message, activity: ActivityStep(command, output: "", stopped: true))
         }
         if !turn.partial.isEmpty {
             try store.append(chat: turn.chat, role: "assistant", content: turn.partial,
@@ -271,6 +281,7 @@ extension Engine {
         turn.flush?.cancel()
         turn.pending?.reply.cancel()
         self.turn = nil
+        approved.removeAll()
     }
 
     // MARK: Helpers

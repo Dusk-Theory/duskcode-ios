@@ -47,6 +47,8 @@ extension Engine {
             }
         case let .toolResult(result):
             _ = try answer(result, store)
+        case let .approveTool(id):
+            try approve(id)
         case let .pin(chat, message, pinned):
             guard chat == id else { throw DuskError.stale }
             try store.pin(chat: chat, message: message, pinned: pinned)

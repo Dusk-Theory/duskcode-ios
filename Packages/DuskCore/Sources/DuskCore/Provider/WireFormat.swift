@@ -7,8 +7,9 @@ import Foundation
 protocol WireFormat: Sendable {
     /// Appended to the endpoint for a completion, e.g. "/chat/completions".
     var path: String { get }
-    /// The JSON body of the first round; `enclosures` are the attachments by message id.
-    func body(_ settings: Settings, _ history: [Message], _ enclosures: [Int64: [Enclosure]]) -> [String: Any]
+    /// The JSON body of the first round; `enclosures` are the attachments by message id,
+    /// `tools` what is offered.
+    func body(_ settings: Settings, _ history: [Message], _ enclosures: [Int64: [Enclosure]], tools: [ToolSpec]) -> [String: Any]
     /// One round's answer from the response bytes, reporting deltas through `handlers`.
     func read(_ bytes: URLSession.AsyncBytes, _ response: HTTPURLResponse,
               _ handlers: CompletionHandlers) async throws -> Response.Completion
@@ -23,7 +24,7 @@ protocol WireFormat: Sendable {
 struct OpenAIChatWire: WireFormat {
     var path: String { "/chat/completions" }
 
-    func body(_ s: Settings, _ history: [Message], _ enclosures: [Int64: [Enclosure]]) -> [String: Any] {
+    func body(_ s: Settings, _ history: [Message], _ enclosures: [Int64: [Enclosure]], tools: [ToolSpec]) -> [String: Any] {
         var messages: [[String: Any]] = []
         if !s.prompt.isEmpty {
             messages.append(["role": "system", "content": s.prompt])
@@ -35,8 +36,8 @@ struct OpenAIChatWire: WireFormat {
         if s.stream {
             request["stream"] = true
         }
-        if s.terminalTool {
-            request["tools"] = OpenAIProvider.toolsValue(termux: s.termux)
+        if !tools.isEmpty {
+            request["tools"] = tools.map(\.value)
         }
         if s.outputLimit > 0 {
             request["max_completion_tokens"] = s.outputLimit

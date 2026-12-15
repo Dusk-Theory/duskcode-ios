@@ -108,7 +108,7 @@ struct Workspace: View {
                 }
                 .id(s.active)
                 .environment(find)
-                if let command = s.command, !vm.commands.needsApproval(command) {
+                if let command = s.command, command.isTerminal, !vm.commands.needsApproval(command) {
                     Button {
                         show(.terminal)
                     } label: {

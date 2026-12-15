@@ -13,7 +13,10 @@ struct StepRow: View {
 
     var body: some View {
         let report = step.report
-        let status = step.stopped ? uiString("core_stopped", table: .diagnostics) : report.code.map { uiString("exit_code", table: .activity, $0) } ?? uiString("error", table: .common)
+        let status = step.stopped ? uiString("core_stopped", table: .diagnostics)
+            : !step.isTerminal ? uiString(report.code == 0 ? "tool_done" : "tool_failed", table: .activity)
+            : report.code.map { uiString("exit_code", table: .activity, $0) } ?? uiString("error", table: .common)
+        let place = step.isTerminal ? environmentName(step.termux) : step.tool ?? ""
         SheetRule()
         VStack(alignment: .leading, spacing: 0) {
             Button {
@@ -26,7 +29,7 @@ struct StepRow: View {
                             .font(Dusk.mono(13 * zoom))
                             .foregroundStyle(Dusk.ink)
                             .lineLimit(1)
-                        Text(environmentName(step.termux) + " · " + status + " · " + duration(report.elapsed))
+                        Text(place + " · " + status + " · " + duration(report.elapsed))
                             .font(Dusk.text(12 * zoom))
                             .foregroundStyle(report.code == 0 && !step.stopped ? Dusk.mint : Dusk.warning)
                     }

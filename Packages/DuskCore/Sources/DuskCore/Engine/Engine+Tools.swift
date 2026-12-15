@@ -1,0 +1,124 @@
+// The tool calls of the running turn. The terminal, and every native call the user must
+// allow, wait as the turn's `Command`; a read-class native tool runs here at once; an
+// allowed call runs once the app sends `.approveTool`. Every native call is checked
+// against its schema first and leaves a step with its summary.
+import Foundation
+
+/// Where a tool call stands after `Engine.route`.
+enum ToolRoute: Sendable {
+    /// Answered: what the model reads.
+    case done(String)
+    /// Waiting for the app or the user. `native` calls run after `approve`
+    /// (`Engine.resume`); for the rest the reply is the answer.
+    case waiting(Reply, id: Int64, native: Bool)
+}
+
+extension Engine {
+    /// A native call the user allowed, with its checked arguments.
+    struct Allowed {
+        let tool: any AgentTool
+        let call: ToolCall
+        let command: Command
+    }
+
+    /// One tool call of the turn with `serial`. The caller waits on a reply without
+    /// holding the engine, so an engine nobody uses can go away mid-turn. A call the model
+    /// got wrong (bad arguments, a refused path) is answered with the reason and the turn
+    /// goes on; only a stop ends it.
+    func route(_ command: Command, turn serial: UInt64) async throws -> ToolRoute {
+        guard !command.isTerminal else { return .waiting(try present(command, turn: serial), id: command.id, native: false) }
+        guard let name = command.tool, let tool = dependencies.tools.tool(named: name) else { throw DuskError.unknownTool }
+        var command = command
+        command.accessClass = tool.access
+        let call: ToolCall
+        do {
+            call = try ToolCall.parse(command.arguments ?? "", for: tool)
+        } catch let failure as ToolFailure {
+            return .done(try record(command, output: Self.failed(failure), report: Report(code: 1), turn: serial))
+        }
+        command.text = Self.line(tool.summary(call.arguments), or: name)
+        guard ToolGate.runsUnasked(tool.access) else {
+            return .waiting(try present(command, native: call, turn: serial), id: command.id, native: true)
+        }
+        return .done(try await perform(tool, call, command, turn: serial))
+    }
+
+    /// After the user answered native call `id`: run it if allowed; a declined call's
+    /// answer is the result (already recorded by `answer`).
+    func resume(_ id: Int64, answer: String, turn serial: UInt64) async throws -> String {
+        guard let allowed = approved.removeValue(forKey: id) else { return answer }
+        return try await perform(allowed.tool, allowed.call, allowed.command, turn: serial)
+    }
+
+    /// The user allowed the pending native call `id`: the waiting `dispatch` runs it and
+    /// records its step. `dusk.finished` without a turn, `dusk.stale` when `id` is not the
+    /// pending native call.
+    func approve(_ id: Int64) throws {
+        guard var turn else { throw DuskError.finished }
+        guard let (command, reply) = turn.pending, command.id == id, let call = turn.native,
+              let tool = dependencies.tools.tool(named: call.tool) else { throw DuskError.stale }
+        turn.pending = nil
+        turn.native = nil
+        self.turn = turn
+        approved[id] = Allowed(tool: tool, call: call, command: command)
+        guard reply.fulfil("") else {
+            approved[id] = nil
+            throw DuskError.cancelled
+        }
+        announce()
+    }
+
+    /// Run a checked call off the actor and record what came of it.
+    private func perform(_ tool: any AgentTool, _ call: ToolCall, _ command: Command, turn serial: UInt64) async throws -> String {
+        guard let turn, turn.serial == serial else { throw DuskError.stopped }
+        let context = toolContext(turn)
+        let started = ContinuousClock.now
+        var report = Report(code: 0)
+        let text: String
+        do {
+            let output = try await tool.run(call.arguments, context: context)
+            text = output.text
+            report.changes = output.changes
+        } catch let failure as ToolFailure {
+            text = Self.failed(failure)
+            report.code = 1
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            // Words from the system may name paths outside the scope: the model gets none.
+            text = "Error: \(tool.name) failed."
+            report.code = 1
+        }
+        let passed = (ContinuousClock.now - started).components
+        report.elapsed = passed.seconds * 1000 + passed.attoseconds / 1_000_000_000_000_000
+        try Task.checkCancellation()
+        return try record(command, output: text, report: report, turn: serial)
+    }
+
+    /// Store the step of a native call with the turn's message and show it; the turn goes
+    /// on with `output`.
+    private func record(_ command: Command, output: String, report: Report, turn serial: UInt64) throws -> String {
+        guard var turn, turn.serial == serial, let store else { throw DuskError.stopped }
+        var command = command
+        command.root = turn.root
+        command.message = turn.message
+        try store.record(message: turn.message, activity: ActivityStep(command, output: output, report: report))
+        turn.live += dependencies.tokens.count(command.text) + dependencies.tokens.count(output)
+        self.turn = turn
+        // The step (and whatever the tool changed, such as the board) reaches the screen now.
+        if !subscribers.isEmpty, let snapshot = try? snapshot(store, error: nil) { broadcast(.snapshot(snapshot)) }
+        return output
+    }
+
+    func toolContext(_ turn: Turn) -> ToolContext {
+        ToolContext(chat: turn.chat, differ: dependencies.differ, now: dependencies.now)
+    }
+
+    static func failed(_ failure: ToolFailure) -> String { "Error: " + failure.message }
+
+    /// The first line of a summary, capped for the step row; `fallback` when it is blank.
+    static func line(_ summary: String, or fallback: String) -> String {
+        let first = summary.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+        return first.isBlank ? fallback : String(first.prefix(200))
+    }
+}

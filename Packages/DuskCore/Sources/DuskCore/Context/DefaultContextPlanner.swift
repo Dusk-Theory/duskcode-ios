@@ -2,13 +2,21 @@ import Foundation
 
 public struct DefaultContextPlanner: ContextPlanner {
     private let tokens: any TokenCounter
-    /// The `tools` JSON for a shell (`ChatProvider.tools`), counted into `usage.tools`.
-    private let tools: @Sendable (_ termux: Bool) -> String
+    /// The `tools` JSON a turn with these settings sends (`ToolCatalog.json`), counted into
+    /// `usage.tools`. `termux` is already the chat's shell.
+    private let tools: @Sendable (_ settings: Settings) -> String
 
     public init(tokens: any TokenCounter = O200kTokenCounter(),
-                tools: @escaping @Sendable (_ termux: Bool) -> String = { OpenAIProvider.toolsJSON(termux: $0) }) {
+                tools: @escaping @Sendable (_ settings: Settings) -> String = { ToolCatalog.standard.json($0) }) {
         self.tokens = tokens
         self.tools = tools
+    }
+
+    /// `settings` with the shell of the chat's project.
+    private static func shell(_ settings: Settings, _ project: Project?) -> Settings {
+        var settings = settings
+        settings.termux = project?.termux ?? settings.termux
+        return settings
     }
 
     /// Drop whole exchanges from the outgoing request only. A pin protects the question and
@@ -23,7 +31,7 @@ public struct DefaultContextPlanner: ContextPlanner {
         let system = settings.prompt + (remote && settings.labels ? Marks.promptNote : "")
         var usage = Usage(
             system: tokens.count(system),
-            tools: remote && settings.terminalTool ? tokens.count(tools(project?.termux ?? settings.termux)) : 0,
+            tools: remote && settings.terminalTool ? tokens.count(tools(Self.shell(settings, project))) : 0,
             project: tokens.count(projectNote),
             note: tokens.count(note),
             reserve: settings.outputLimit,

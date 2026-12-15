@@ -13,6 +13,9 @@ import Foundation
 ///   `live`, usage meter, window) and is broadcast as `EngineUpdate.progress`. A tool call
 ///   suspends the provider in `ask` and shows up as `command` (with `root` and `message`
 ///   filled) until a matching `submit`/`.toolResult` arrives; a wrong id throws `dusk.stale`.
+/// - A native tool call (`Engine+Tools.swift`) is checked against its schema; a read-class
+///   tool runs at once, any other waits as `command` until `.approveTool` (then it runs) or
+///   a `.toolResult` (the user declined). Each leaves an `ActivityStep` with the tool.
 /// - When the task returns, the answer is stored with `detail` and elapsed time, or the
 ///   error is kept, and `EngineUpdate.snapshot` is broadcast.
 /// - `execute(.stop)` cancels the task, records a pending command as stopped and stores the
@@ -55,6 +58,8 @@ public actor Engine {
         /// Where errors and failed turns are reported (the app's `LogStore`); nil reports
         /// nothing.
         public var incidents: (any IncidentSink)?
+        /// The tools a turn may offer (`ToolCatalog.standard`; tests pass fakes).
+        public var tools: ToolCatalog
 
         public init(openStore: @escaping @Sendable (_ path: String) throws -> any ChatStore,
                     provider: any ChatProvider, tokens: any TokenCounter, planner: any ContextPlanner,
@@ -63,7 +68,7 @@ public actor Engine {
                     now: @escaping @Sendable () -> Date = { Date() }, folders: ChatFolders? = nil,
                     prompts: PromptLibrary? = nil,
                     instructions: @escaping @Sendable (_ project: Project) -> (file: String, text: String)? = { _ in nil },
-                    incidents: (any IncidentSink)? = nil) {
+                    incidents: (any IncidentSink)? = nil, tools: ToolCatalog = .standard) {
             self.openStore = openStore
             self.provider = provider
             self.tokens = tokens
@@ -76,13 +81,15 @@ public actor Engine {
             self.prompts = prompts
             self.instructions = instructions
             self.incidents = incidents
+            self.tools = tools
         }
 
         /// The real subsystems. `sealer` is asked for the database key each time the store
         /// opens; the app reads it from the Keychain.
         public static func live(sealer: @escaping @Sendable () throws -> Sealer, prompts: PromptLibrary? = nil,
                                 instructions: @escaping @Sendable (_ project: Project) -> (file: String, text: String)? = { _ in nil },
-                                folders: ChatFolders? = nil, incidents: (any IncidentSink)? = nil) -> Dependencies {
+                                folders: ChatFolders? = nil, incidents: (any IncidentSink)? = nil,
+                                tools: ToolCatalog = .standard) -> Dependencies {
             let tokens = O200kTokenCounter()
             let provider = RoutingProvider(fallback: OpenAIProvider(tokens: tokens, planner: DefaultContextPlanner(tokens: tokens)),
                                            wire: { settings in
@@ -93,14 +100,15 @@ public actor Engine {
                 openStore: { try SQLiteStore(path: $0, sealer: sealer()) },
                 provider: provider,
                 tokens: tokens,
-                planner: DefaultContextPlanner(tokens: tokens, tools: { provider.tools(termux: $0) }),
+                planner: DefaultContextPlanner(tokens: tokens, tools: { tools.json($0) }),
                 markdown: DuskMarkdownParser(),
                 differ: LineDiffer(),
                 textStats: { TextStats.count($0) },
                 folders: folders,
                 prompts: prompts,
                 instructions: instructions,
-                incidents: incidents
+                incidents: incidents,
+                tools: tools
             )
         }
     }
@@ -117,6 +125,8 @@ public actor Engine {
     /// Diagnostic of a turn that ended while nobody listened to `updates()`; the next
     /// snapshot carries it.
     var unreported: String?
+    /// Native tool calls the user allowed, waiting for their run (`approve`).
+    var approved: [Int64: Allowed] = [:]
 
     public init(dependencies: Dependencies) {
         self.dependencies = dependencies

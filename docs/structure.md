@@ -201,7 +201,7 @@ Packages/DuskCore/Sources/DuskCore/        1
     Search/                                4
   Context/                                 5
     Tokenizer/                             4
-  Engine/                                 10
+  Engine/                                 11
   Images/                                  4
   Logs/                                    4
   Project/                                 1
@@ -216,7 +216,7 @@ Packages/DuskCore/Sources/DuskCore/        1
     Syntax/                                2
   Theme/                                   2
   Thread/                                  5
-  Tools/                                   2
+  Tools/                                   8
   Web/                                     9
 ```
 
@@ -300,9 +300,13 @@ Packages/DuskCore/Sources/DuskCore/        1
   предел тела, тип содержимого и срок (`WebPolicy`), HTTP/1.1 с пределами (`HTTPWire`);
   HTML в Markdown за один проход (`HTMLText`, `MarkdownWriter`), кодировки и страницы
   (`WebText`). Не здесь: что делать с ответом (`Connectors/`).
-- `Tools/` — вызов инструмента моделью: `Command`, которого ждёт ход, и `ActivityStep` с
-  `Report` о том, что вышло. Не здесь: описание инструмента для модели (`Provider/`) и
-  исполнение (приложение, `Shell/`).
+- `Tools/` — инструменты агента: протокол `AgentTool`, каталог `ToolCatalog` (что
+  предлагается ходу по `Settings.terminalTool` и `toolsOff`), схема аргументов
+  `ToolSchema` и строгая проверка вызова `ToolCall.parse`, `ToolContext` для запуска,
+  `ToolGate` (классы доступа read / write / network / shell против режима чата),
+  `Command`, которого ждёт ход, и `ActivityStep` с `Report`. Не здесь: отправка `tools`
+  провайдеру (`Provider/`), ожидание и запуск в ходе (`Engine/Engine+Tools.swift`),
+  выполнение команд терминала (приложение, `Shell/`).
 
 ### DuskShell
 
@@ -345,7 +349,7 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
   Config/                                  2
   Connectors/                              1
   Context/                                 1
-  Engine/                                  8
+  Engine/                                  9
   Images/                                  1
   Logs/                                    2
   Prompts/                                 1
@@ -358,6 +362,7 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
   Text/                                    4
   Theme/                                   1
   Thread/                                  2
+  Tools/                                   1
   Web/                                     3
 ```
 
@@ -429,11 +434,12 @@ DuskCode (`xcodebuild test`, схема DuskCode), поэтому ios_system и 
 - **Таблица строк.** Файл `App/Resources/Strings/<Area>.xcstrings` с en и ru и `case` в
   `StringTable` (`App/Localization/AppLanguage.swift`). `scripts/check-strings.py` сверяет
   перечень с файлами, ключи с вызовами `uiString`/`uiPlural` и формы множественного числа.
-- **Инструмент модели.** Описание и разбор вызова — в `DuskCore/Provider/` (сейчас есть
-  только `terminal`, остальное отклоняется как `dusk.unknown_tool`), тип вызова и
-  результата — в `DuskCore/Tools/`, ожидание результата в ходе — в `Engine/`. Исполнение —
-  в приложении: команды оболочки в `App/Shell/`, состояние одобрения в `App/Terminal/`;
-  правила разбора и разрешения — в `DuskShell` (`Script/`, `Permission/`).
+- **Инструмент модели.** Один тип и одна строка: `struct MyTool: AgentTool` в папке своего
+  домена (имя, описание, `ToolSchema` с пределами у каждого поля, класс доступа,
+  `summary`, `run`) и строка `MyTool()` в `ToolCatalog.standard`. Провайдер, проверка
+  аргументов, `ToolGate`, шаг в «Работал N» и переключатель на Agent › Tools — общие.
+  Файлы трогаются только через `context.scope`, ошибки для модели — `ToolFailure`.
+  Терминал остаётся `Command` и выполняется приложением (`App/Shell/`, `CommandGate`).
 - **Провайдер.** Тип, реализующий `ChatProvider`, в `DuskCore/Provider/`; `Engine` получает
   его через `Engine.Dependencies`. Второй провайдер со своим транспортом получает подпапку
   `Provider/<Name>/`, а файлы OpenAI переезжают в `Provider/OpenAI/` отдельным коммитом

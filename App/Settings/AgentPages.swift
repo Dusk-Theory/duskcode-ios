@@ -108,6 +108,19 @@ struct ToolsPage: View {
             Text(uiString("tools_hint", table: .settings))
         }
         Section {
+            ForEach(ToolCatalog.standard.tools, id: \.name) { tool in
+                Toggle(isOn: enabled(tool.name)) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(tool.name).font(Dusk.mono(15))
+                        Text(Self.access(tool.access)).font(Dusk.text(13)).foregroundStyle(Dusk.muted)
+                    }
+                }
+            }
+        } header: {
+            Text(uiString("tool_switches", table: .settings))
+        }
+        .disabled(!draft.settings.terminalTool)
+        Section {
             Picker(SettingRow.environment.title, selection: $draft.settings.termux) {
                 Text(environment(false)).tag(false)
                 Text(environment(true)).tag(true)
@@ -131,6 +144,24 @@ struct ToolsPage: View {
                     .onDisappear(perform: saveShortcut)
                 AShellAccess()
             }
+        }
+    }
+
+    /// A tool's switch: on unless its name is in `toolsOff`.
+    private func enabled(_ name: String) -> Binding<Bool> {
+        Binding(get: { !draft.settings.toolsOff.contains(name) }, set: { on in
+            draft.settings.toolsOff.removeAll { $0 == name }
+            if !on { draft.settings.toolsOff.append(name) }
+        })
+    }
+
+    /// What a tool may touch and whether it asks, in a few words.
+    static func access(_ access: ToolAccess) -> String {
+        switch access {
+        case .read: uiString("tool_access_read", table: .settings)
+        case .write: uiString("tool_access_write", table: .settings)
+        case .network: uiString("tool_access_network", table: .settings)
+        case .shell: uiString("tool_access_shell", table: .settings)
         }
     }
 

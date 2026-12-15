@@ -30,7 +30,7 @@ public struct WebFetchTool: ConnectorTool {
     }
 
     public func run(_ arguments: String) async throws -> String {
-        let arguments = try ToolArguments(arguments, allowed: ["url", "page"])
+        let arguments = try ConnectorArguments(arguments, allowed: ["url", "page"])
         let url = try arguments.url("url")
         let number = try arguments.integer("page", in: 1...10_000) ?? 1
         let fetched: DocumentCache.Entry

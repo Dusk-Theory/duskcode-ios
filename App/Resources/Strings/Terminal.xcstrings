@@ -1,6 +1,23 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "allow_tool" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешить"
+          }
+        }
+      }
+    },
     "ashell_busy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -441,6 +458,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "создание"
+          }
+        }
+      }
+    },
+    "decline_tool" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decline this call"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отклонить этот вызов"
           }
         }
       }
@@ -1259,6 +1293,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Время ожидания истекло\n%1$@"
+          }
+        }
+      }
+    },
+    "tool_network_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The agent wants to reach the network."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент хочет обратиться к сети."
+          }
+        }
+      }
+    },
+    "tool_question" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow this tool call?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешить вызов инструмента?"
+          }
+        }
+      }
+    },
+    "tool_write_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The agent wants to change files in the project or in the chat's folder."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент хочет изменить файлы в проекте или в папке чата."
           }
         }
       }

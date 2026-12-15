@@ -16,14 +16,19 @@ public struct CompletionRequest: Sendable, Equatable {
     /// What the attachments of history messages add, by message id: pictures as
     /// `image_url` parts, text files and notes after the message's text.
     public var enclosures: [Int64: [Enclosure]]
+    /// The tools offered, in order (`ToolCatalog.specs`); empty offers none.
+    public var tools: [ToolSpec]
 
+    /// `tools` nil offers the terminal alone when `settings.terminalTool` is on (requests
+    /// built without a catalog, such as summaries, which turn the switch off).
     public init(settings: Settings, key: String, history: [Message], trimAt: Int = Settings.defaultTrimAt,
-                enclosures: [Int64: [Enclosure]] = [:]) {
+                enclosures: [Int64: [Enclosure]] = [:], tools: [ToolSpec]? = nil) {
         self.settings = settings
         self.key = key
         self.history = history
         self.trimAt = trimAt
         self.enclosures = enclosures
+        self.tools = tools ?? (settings.terminalTool ? [ToolSpec.terminal(termux: settings.termux)] : [])
     }
 }
 
@@ -47,9 +52,10 @@ public enum CompletionEvent: Sendable, Equatable {
 public struct CompletionHandlers: Sendable {
     /// Called in order, awaited before the provider goes on.
     public var event: @Sendable (CompletionEvent) async -> Void
-    /// Run one terminal command and return what the model should read. Suspends until the
-    /// user or the command gate answers; throws when the turn is stopped. `command.root` and
-    /// `command.message` are left empty by the provider.
+    /// Carry out one tool call and return what the model should read: a terminal command
+    /// (`tool` nil) or a native tool call (`tool` and raw `arguments` set, `text` the tool's
+    /// name). Suspends until the tool, the user or the command gate answers; throws when the
+    /// turn is stopped. `command.root` and `command.message` are left empty by the provider.
     public var ask: @Sendable (Command) async throws -> String
 
     public init(event: @escaping @Sendable (CompletionEvent) async -> Void,
@@ -66,12 +72,13 @@ public struct CompletionHandlers: Sendable {
 public protocol ChatProvider: Sendable {
     /// POST `{endpoint}/chat/completions` and return the whole answer.
     ///
-    /// - Body as in `body()`: optional system message, history, `stream`, `tools` when
-    ///   `terminalTool`, `max_completion_tokens` when `outputLimit > 0`, `reasoning_effort`
+    /// - Body as in `body()`: optional system message, history, `stream`, `tools` from
+    ///   `request.tools` when there are any, `max_completion_tokens` when `outputLimit > 0`, `reasoning_effort`
     ///   when `sendEffort`.
     /// - Reads SSE or a plain JSON reply (`response::read`), reporting `.delta` and `.meter`.
-    /// - Tool loop as in `converse()`: validate the whole batch of `terminal` calls
-    ///   (`command_text`), repair missing or repeated call ids, ask for each command in
+    /// - Tool loop as in `converse()`: validate the whole batch of calls (every name among
+    ///   `request.tools`, else `dusk.unknown_tool`; `terminal` through `command_text`, native
+    ///   arguments capped at `ToolCall.maxArgumentBytes`; nothing runs when one fails), repair missing or repeated call ids, ask for each command in
     ///   order through `handlers.ask` with `step`/`position`/`batch` set and a process-unique
     ///   `Command.id`, append the results and call again. `ToolWindow` drops the oldest
     ///   rounds past `trimAt` and fails with `dusk.result_too_large` past the hard limit.

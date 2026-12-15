@@ -165,7 +165,9 @@ private func history(_ count: Int, pinned: Int? = nil, content: String = String(
     #expect(plan.usage.system == tokens.count("Be brief."))
     #expect(plan.usage.project == tokens.count("\n\nProject instructions:\nUse tabs."))
     // The project's shell decides the tool description.
-    #expect(plan.usage.tools == tokens.count(OpenAIProvider.toolsJSON(termux: true)))
+    var shell = s
+    shell.termux = true
+    #expect(plan.usage.tools == tokens.count(ToolCatalog.standard.json(shell)))
     #expect(plan.usage.note == 0 && plan.usage.reserve == 300 && plan.usage.draft == 7)
     // turns = -1 sends no history at all.
     #expect(plan.keep == [false, false, false, false] && plan.usage.omitted == 4 && plan.usage.history == 0)

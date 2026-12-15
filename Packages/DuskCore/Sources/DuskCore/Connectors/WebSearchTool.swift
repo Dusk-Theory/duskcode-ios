@@ -32,7 +32,7 @@ public struct WebSearchTool: ConnectorTool {
     }
 
     public func run(_ arguments: String) async throws -> String {
-        let arguments = try ToolArguments(arguments, allowed: ["query", "count"])
+        let arguments = try ConnectorArguments(arguments, allowed: ["query", "count"])
         let query = try arguments.string("query", max: 400, required: true) ?? ""
         let count = try arguments.integer("count", in: 1...10) ?? 5
         let backend = try backend()

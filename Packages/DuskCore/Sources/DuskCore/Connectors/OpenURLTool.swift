@@ -34,7 +34,7 @@ public struct OpenURLTool: ConnectorTool {
     }
 
     public func run(_ arguments: String) async throws -> String {
-        let arguments = try ToolArguments(arguments, allowed: ["url", "reason"])
+        let arguments = try ConnectorArguments(arguments, allowed: ["url", "reason"])
         let url = try Self.checked(arguments.url("url"))
         let reason = try arguments.string("reason", max: 200).map(DisplayImageTool.printable)
         switch await confirm(url, reason) {

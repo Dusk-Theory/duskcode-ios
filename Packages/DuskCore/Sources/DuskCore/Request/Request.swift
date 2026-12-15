@@ -80,6 +80,9 @@ public enum Request: Sendable, Equatable {
     /// Direct: `Engine.models`.
     case models(endpoint: String, key: String?)
     case toolResult(ToolResult)
+    /// The user allowed the pending native tool call `id` (`Command.tool` set): the engine
+    /// runs it and records its step. `dusk.stale` for any other id.
+    case approveTool(id: Int64)
     /// Stop the running turn, keeping the partial answer.
     case stop
     /// Start a chat in `project` (nil: none) and select it; a temporary one lives in memory
@@ -141,6 +144,7 @@ extension Request {
         case .theme: "theme"
         case .models: "models"
         case .toolResult: "toolResult"
+        case .approveTool: "approveTool"
         case .stop: "stop"
         case .start: "start"
         case .createProject: "createProject"
@@ -213,6 +217,7 @@ extension Request: Codable {
         case "models":
             self = .models(endpoint: try c.decode(String.self, forKey: .endpoint), key: try c.decodeIfPresent(String.self, forKey: .key))
         case "toolResult": self = .toolResult(try ToolResult(from: decoder))
+        case "approveTool": self = .approveTool(id: try c.decode(Int64.self, forKey: .id))
         case "stop": self = .stop
         case "start":
             self = .start(project: try c.decodeIfPresent(Int64.self, forKey: .project),
@@ -280,7 +285,7 @@ extension Request: Codable {
             try c.encode(chat, forKey: .chat)
             try c.encode(id, forKey: .id)
             try c.encode(title, forKey: .title)
-        case let .select(id):
+        case let .select(id), let .approveTool(id):
             try c.encode(id, forKey: .id)
         case let .configure(settings, remote, key):
             try c.encode(settings, forKey: .settings)

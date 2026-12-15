@@ -40,7 +40,7 @@ public struct DisplayImageTool: ConnectorTool {
 
     /// The stored card, for callers that draw it.
     public func display(_ arguments: String) async throws -> StoredImage {
-        let arguments = try ToolArguments(arguments, allowed: ["url", "title", "caption"])
+        let arguments = try ConnectorArguments(arguments, allowed: ["url", "title", "caption"])
         let url = try arguments.url("url")
         let title = try arguments.string("title", max: 160).map(Self.printable)
         let caption = try arguments.string("caption", max: 2000).map(Self.printable)

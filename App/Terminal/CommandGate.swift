@@ -152,6 +152,9 @@ final class CommandGate {
     static let refusal = "Refused by Duskcode: the command names the app's own data (Library/ or dusk.db). "
         + "Work inside the project folder."
 
+    /// What the model reads for a native tool call the user declined.
+    static let declined = "The user declined this tool call. Do not repeat it; ask the user or take another way."
+
     func stop() {
         pause = nil
         unavailable = nil
@@ -163,14 +166,31 @@ final class CommandGate {
         manual = command?.id
     }
 
-    /// The user must act on this command: approve it, or approve sending its output.
+    /// The user must act on this command: approve it, or approve sending its output. A
+    /// native tool call waits for the user when `ToolGate` asks in the chat's mode.
     func needsApproval(_ command: Command) -> Bool {
-        policy(command).needsApproval(markedForReview: manual == command.id, hasResult: console.reviewed?.id == command.id)
+        guard command.isTerminal else { return toolDecision(command) == .ask }
+        return policy(command).needsApproval(markedForReview: manual == command.id, hasResult: console.reviewed?.id == command.id)
+    }
+
+    /// `ToolGate`'s decision for a native call in its chat's mode; an unknown class asks.
+    private func toolDecision(_ command: Command) -> ToolDecision {
+        ToolGate.decide(command.accessClass ?? .write, mode: AccessPolicy.mode(global: mode, chat: command.access).rawValue)
+    }
+
+    /// The pending native tool call when the chat's mode lets it run without asking; it is
+    /// handed out once (`ChatViewModel` then sends `.approveTool`).
+    func allowed(_ s: Snapshot) -> Command? {
+        guard let command = s.command, !command.isTerminal, s.generating != nil, !stopping, submitted != command.id,
+              toolDecision(command) == .allow else { return nil }
+        submitted = command.id
+        return command
     }
 
     /// The turn stands still until the user does something.
     func waiting(_ command: Command?) -> Bool {
         guard let command else { return false }
+        guard command.isTerminal else { return needsApproval(command) }
         if console.runningTool { return console.waitingOutside }
         return pause != nil || unavailable == command.id || needsApproval(command)
     }
@@ -192,6 +212,8 @@ final class CommandGate {
         }
         guard let command = s.command else { return nil }
         if stopping || submitted == command.id { return nil }
+        // A native tool call is never a shell command: the engine runs it (`allowed`).
+        guard command.isTerminal else { return nil }
         // Whatever the mode: a command that names the app's own data never runs.
         if AccessPolicy.touchesAppData(command.text) {
             submitted = command.id

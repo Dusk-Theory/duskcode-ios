@@ -322,6 +322,8 @@ final class ChatViewModel {
 
     private func publish(_ next: Snapshot) async {
         show(next)
+        // A native call the chat's mode lets through runs without a dialog.
+        if let command = commands.allowed(next) { return execute(.approveTool(id: command.id)) }
         guard let result = commands.update(next) else { return }
         do {
             show(try await exchange(.toolResult(result)))

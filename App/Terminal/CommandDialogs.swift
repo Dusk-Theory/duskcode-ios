@@ -110,7 +110,9 @@ struct CommandQuestion: View {
 
     var body: some View {
         if let command = vm.state?.command {
-            if let pause = vm.commands.pause {
+            if !command.isTerminal {
+                if vm.commands.needsApproval(command) { ToolApproval(cmd: command, vm: vm).id(command.id) }
+            } else if let pause = vm.commands.pause {
                 CommandCheckpoint(cmd: command, reason: pause, vm: vm)
             } else if vm.commands.unavailable == command.id {
                 ShellFallback(cmd: command, vm: vm, setup: setup)
@@ -144,5 +146,55 @@ struct ShellFallback: View {
         .onChange(of: phase) { _, now in
             if now == .active { vm.retryShell() }
         }
+    }
+}
+
+/// Shown while a native tool call waits for the user (`ToolGate` asks in Manual approve):
+/// allow it, decline it (the turn goes on without it) or end the request.
+struct ToolApproval: View {
+    let cmd: Command
+    let vm: ChatViewModel
+
+    var body: some View {
+        DialogCard(
+            title: uiString("tool_question", table: .terminal),
+            dismiss: (uiString("end_request", table: .terminal), { vm.execute(.stop) }),
+            confirm: (uiString("allow_tool", table: .terminal), true, { vm.allowTool(cmd) })
+        ) {
+            Text(uiString(cmd.accessClass == .network ? "tool_network_hint" : "tool_write_hint", table: .terminal))
+                .foregroundStyle(Dusk.warning)
+            if !cmd.root.isEmpty { Text(cmd.root).foregroundStyle(Dusk.mint) }
+            Text(uiString("step_position", table: .terminal, cmd.step, cmd.position, cmd.batch)).foregroundStyle(Dusk.muted)
+            Output(cmd.text).padding(.top, 12)
+            ForEach(Array(ToolApproval.fields(cmd.arguments).enumerated()), id: \.offset) { _, field in
+                Text(field.name).font(Dusk.text(13, .medium)).foregroundStyle(Dusk.secondary).padding(.top, 6)
+                Output(field.value)
+            }
+            SheetLink(uiString("decline_tool", table: .terminal)) { vm.declineTool(cmd) }
+                .padding(.top, 8)
+        }
+        .font(Dusk.text(15))
+    }
+
+    /// The call's arguments as name and text, each cut to 2000 characters, for review.
+    static func fields(_ json: String?) -> [(name: String, value: String)] {
+        guard let data = json?.data(using: .utf8),
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return [] }
+        return object.keys.sorted().map { key in
+            let value = object[key].map { $0 as? String ?? "\($0)" } ?? ""
+            return (key, value.count > 2000 ? String(value.prefix(2000)) + " …" : value)
+        }
+    }
+}
+
+extension ChatViewModel {
+    /// Let the waiting native tool call run (the user tapped Allow).
+    func allowTool(_ command: Command) {
+        execute(.approveTool(id: command.id))
+    }
+
+    /// Answer the waiting native tool call with a refusal; the turn goes on without it.
+    func declineTool(_ command: Command) {
+        execute(.toolResult(ToolResult(id: command.id, output: CommandGate.declined)))
     }
 }

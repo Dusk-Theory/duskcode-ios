@@ -43,7 +43,7 @@ public enum ConnectorError: Error, Sendable, Equatable, CustomStringConvertible 
 
 /// The model's arguments: a JSON object with known keys only (unknown keys are refused,
 /// so a typo is an error instead of a silently ignored option).
-struct ToolArguments {
+struct ConnectorArguments {
     static let maxBytes = 16 * 1024
     private let object: [String: Any]
 

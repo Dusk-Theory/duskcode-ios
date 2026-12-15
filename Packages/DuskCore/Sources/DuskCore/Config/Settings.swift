@@ -27,7 +27,8 @@ public struct Settings: Codable, Sendable, Equatable {
     /// Default shell when a chat has no project: false = built-in (iOS: ios_system),
     /// true = external (Android: Termux, iOS: a-Shell).
     public var termux: Bool
-    /// Offer the `terminal` tool to the model.
+    /// Offer tools to the model at all ("Allow tools"; Android's name, when the terminal was
+    /// the only tool). Which ones: every tool of the catalog not in `toolsOff`.
     public var terminalTool: Bool
     /// Command timeout in seconds, 1...300.
     public var commandTimeout: Int
@@ -50,6 +51,9 @@ public struct Settings: Codable, Sendable, Equatable {
     public var labels: Bool
     /// Web connectors: tools, search backend and its server (iOS only).
     public var connectors: ConnectorSettings
+    /// Names of the tools switched off on Agent › Tools (iOS-only key). A tool added later
+    /// is on until switched off.
+    public var toolsOff: [String]
 
     public init(effort: String = "medium", prompt: String = Settings.defaultPrompt, sendEffort: Bool = false,
                 rememberProvider: Bool = false, endpoint: String = "", remoteModel: String = "",
@@ -58,7 +62,7 @@ public struct Settings: Codable, Sendable, Equatable {
                 commandTimeout: Int = 30, steps: Int = 0, wrapCode: Bool = false, profiles: [ProviderProfile] = [],
                 provider: String = "", consented: [String] = [], instructionsOff: [Int64] = [],
                 theme: String = ThemeCatalog.defaultID, themeMode: String = "system", labels: Bool = true,
-                connectors: ConnectorSettings = .default) {
+                connectors: ConnectorSettings = .default, toolsOff: [String] = []) {
         self.effort = effort
         self.prompt = prompt
         self.sendEffort = sendEffort
@@ -84,6 +88,7 @@ public struct Settings: Codable, Sendable, Equatable {
         self.themeMode = themeMode
         self.labels = labels
         self.connectors = connectors
+        self.toolsOff = toolsOff
     }
 
     /// Every field is optional in stored JSON (`#[serde(default)]`): a missing key takes its default.
@@ -115,13 +120,14 @@ public struct Settings: Codable, Sendable, Equatable {
         themeMode = try c.decodeIfPresent(String.self, forKey: .themeMode) ?? d.themeMode
         labels = try c.decodeIfPresent(Bool.self, forKey: .labels) ?? d.labels
         connectors = (try? c.decodeIfPresent(ConnectorSettings.self, forKey: .connectors)) ?? d.connectors
+        toolsOff = try c.decodeIfPresent([String].self, forKey: .toolsOff) ?? d.toolsOff
     }
 
     private enum CodingKeys: String, CodingKey {
         case effort, prompt, sendEffort, rememberProvider, endpoint, remoteModel, autoLimit, limitSource, zoom, stream
         case outputLimit, timeout, termux, terminalTool, commandTimeout, steps, wrapCode
         case profiles, provider, consented, instructionsOff
-        case theme, themeMode, labels
+        case theme, themeMode, labels, toolsOff
         case connectors
     }
 
@@ -154,6 +160,7 @@ public struct Settings: Codable, Sendable, Equatable {
         if themeMode != "system" { try c.encode(themeMode, forKey: .themeMode) }
         if !labels { try c.encode(labels, forKey: .labels) }
         if connectors != .default { try c.encode(connectors, forKey: .connectors) }
+        if !toolsOff.isEmpty { try c.encode(toolsOff, forKey: .toolsOff) }
     }
 }
 
@@ -179,7 +186,9 @@ extension Settings {
             throw DuskError.invalidLimits
         }
         guard profiles.count <= ProviderProfile.limit, consented.count <= 256,
-              instructionsOff.count <= 10_000 else { throw DuskError.invalidLimits }
+              instructionsOff.count <= 10_000, toolsOff.count <= 64, toolsOff.allSatisfy({ $0.utf8.count <= 64 }) else {
+            throw DuskError.invalidLimits
+        }
         try connectors.validate()
         if remote || !endpoint.isEmpty {
             try Self.checkEndpoint(endpoint, local: profiles.contains { $0.endpoint == endpoint && $0.local })

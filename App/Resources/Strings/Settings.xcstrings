@@ -2400,6 +2400,91 @@
         }
       }
     },
+    "tool_access_network" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uses the network · asks in Manual approve"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ходит в сеть · спрашивает в ручном режиме"
+          }
+        }
+      }
+    },
+    "tool_access_read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reads files and the task board · never asks"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Читает файлы и доску задач · не спрашивает"
+          }
+        }
+      }
+    },
+    "tool_access_shell" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runs commands · follows the access mode"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выполняет команды · по режиму доступа"
+          }
+        }
+      }
+    },
+    "tool_access_write" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes files · asks in Manual approve"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Меняет файлы · спрашивает в ручном режиме"
+          }
+        }
+      }
+    },
+    "tool_switches" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tools the agent may call"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Инструменты, которые может вызывать агент"
+          }
+        }
+      }
+    },
     "tools_hint" : {
       "extractionState" : "manual",
       "localizations" : {
