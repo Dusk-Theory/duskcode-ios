@@ -40,11 +40,14 @@ public actor Engine {
         /// Character count for the `dusk.stats` detail of a sent message; nil leaves the
         /// detail as the bare model name (Android: plugin failed to load).
         public var textStats: @Sendable (_ text: String) -> Int64?
+        /// The current time, for the times stored with messages and chats.
+        public var now: @Sendable () -> Date
 
         public init(openStore: @escaping @Sendable (_ path: String) throws -> any ChatStore,
                     provider: any ChatProvider, tokens: any TokenCounter, planner: any ContextPlanner,
                     markdown: any MarkdownParser, differ: any Differ,
-                    textStats: @escaping @Sendable (_ text: String) -> Int64?) {
+                    textStats: @escaping @Sendable (_ text: String) -> Int64?,
+                    now: @escaping @Sendable () -> Date = { Date() }) {
             self.openStore = openStore
             self.provider = provider
             self.tokens = tokens
@@ -52,6 +55,7 @@ public actor Engine {
             self.markdown = markdown
             self.differ = differ
             self.textStats = textStats
+            self.now = now
         }
 
         /// The real subsystems. `sealer` is asked for the database key each time the store
@@ -93,6 +97,9 @@ public actor Engine {
         turn?.task.cancel()
         for continuation in subscribers.values { continuation.finish() }
     }
+
+    /// Now in Unix milliseconds, as stored in `created` and `updated`.
+    var stamp: Int64 { Int64((dependencies.now().timeIntervalSince1970 * 1000).rounded()) }
 
     // MARK: State
 

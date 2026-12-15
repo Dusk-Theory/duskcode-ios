@@ -41,9 +41,9 @@ extension Engine {
             try store.pin(chat: chat, message: message, pinned: pinned)
         case let .fork(chat, message, title):
             guard chat == id else { throw DuskError.stale }
-            try store.fork(chat: chat, through: message, title: title)
+            try store.fork(chat: chat, through: message, title: title, created: stamp)
         case .new:
-            if try !store.history(id).isEmpty { try store.newChat() }
+            if try !store.history(id).isEmpty { try store.newChat(project: store.projectID(chat: id), created: stamp) }
         case let .select(chat):
             try store.select(chat)
         case let .rename(text):

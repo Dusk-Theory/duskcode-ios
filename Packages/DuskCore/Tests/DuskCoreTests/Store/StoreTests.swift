@@ -62,7 +62,7 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
         try store.pin(chat: 1, message: 2, pinned: true)
     }
     let store = try SQLiteStore(path: path)
-    #expect(try store.db.userVersion == 4)
+    #expect(try store.db.userVersion == 5)
     expectError(.stale) { try store.fork(chat: 1, through: 99, title: "invalid") }
     let branch = try store.fork(chat: 1, through: 2, title: "Branch")
     #expect(try store.active() == branch)
@@ -128,7 +128,7 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
     #expect(try store.history(1).isEmpty)
     #expect(try store.projects().isEmpty)
     #expect(try store.policy(chat: 1) == .default)
-    #expect(try store.db.userVersion == 4)
+    #expect(try store.db.userVersion == 5)
 }
 
 @Test func reopeningDoesNotAddChatsOrResetSettings() throws {

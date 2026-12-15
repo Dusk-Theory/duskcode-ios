@@ -152,6 +152,12 @@ final class SQLiteConnection {
         get throws { try row("PRAGMA user_version") { try $0.int64(0) } }
     }
 
+    /// Whether `table` has `column`. Both are names from the code, never input.
+    func hasColumn(_ table: String, _ column: String) throws -> Bool {
+        try query("SELECT 1 FROM pragma_table_info(?) WHERE name=?", [.text(table), .text(column)]) { _ in true }
+            .isEmpty == false
+    }
+
     /// BEGIN DEFERRED … COMMIT; any thrown error rolls back (a dropped rusqlite `Transaction`).
     func transaction<T>(_ body: () throws -> T) throws -> T {
         try batch("BEGIN")

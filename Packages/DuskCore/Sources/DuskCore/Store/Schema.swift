@@ -1,5 +1,8 @@
-// The SQL of native/src/databases/schema.sql and v3.sql, verbatim, so the file format is
-// the one Android uses.
+// The SQL of native/src/databases/schema.sql and v3.sql, verbatim, so versions 1...4 are
+// the file format Android uses. Version 5 and the `seals` table are iOS-only (decision D2):
+// a database stays on its device and Android never opens an iOS one, so the formats may
+// part. Android's migrator only checks `user_version < n`, so it would leave v5 alone, but it
+// would not keep `created`, `updated`, `pinned` or `folder` up to date.
 
 enum Schema {
     /// schema.sql: run on every open (all statements are idempotent).
@@ -52,6 +55,40 @@ enum Schema {
         UPDATE preferences SET settings = json_set(settings, '$.steps', 0)
         WHERE json_extract(settings, '$.steps') IN (4, 100);
         PRAGMA user_version = 4;
+        """
+
+    /// iOS-only, additive. `messages.created` and `chats.updated` are Unix milliseconds the
+    /// engine stamps; rows from before stay NULL (as `elapsed` did in v1). `chats.folder` is
+    /// the chat's session folder: NULL for a chat that already had messages here (it keeps
+    /// working in the workspace root), '' until the first send creates it, then its path
+    /// relative to the workspace (`SessionFolder`). `tasks` holds the agent's task board and
+    /// `attachments` the files sent with a message, both as JSON payloads like `actions`.
+    ///
+    /// The columns are added one by one where missing (`v5Columns`), then `v5` runs; every
+    /// step may run again on a file whose version was set back.
+    static let v5Columns = [
+        (table: "messages", column: "created", type: "INTEGER"),
+        (table: "chats", column: "folder", type: "TEXT"),
+        (table: "chats", column: "pinned", type: "INTEGER NOT NULL DEFAULT 0"),
+        (table: "chats", column: "updated", type: "INTEGER"),
+    ]
+
+    static let v5 = """
+        UPDATE chats SET folder='' WHERE folder IS NULL AND NOT EXISTS(SELECT 1 FROM messages WHERE chat=chats.id);
+        CREATE TABLE IF NOT EXISTS tasks (
+            id TEXT PRIMARY KEY,
+            chat INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            payload TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS task_order ON tasks(chat,position);
+        CREATE TABLE IF NOT EXISTS attachments (
+            id TEXT PRIMARY KEY,
+            message INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+            payload TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS attachment_order ON attachments(message);
+        PRAGMA user_version = 5;
         """
 
     /// Not in Android's format: the MAC of every sealed record (see `Sealer`), run on every

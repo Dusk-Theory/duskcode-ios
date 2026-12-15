@@ -37,9 +37,9 @@ final class MemoryStore: ChatStore, @unchecked Sendable {
         }
     }
 
-    @discardableResult func newChat() throws -> Int64 {
+    @discardableResult func newChat(project: Int64?, created: Int64?) throws -> Int64 {
         lock.withLock {
-            let chat = Chat(id: nextChat, title: "", project: chats.first { $0.id == current }?.project)
+            let chat = Chat(id: nextChat, title: "", project: project, updated: created)
             nextChat += 1
             chats.append(chat)
             current = chat.id
@@ -70,10 +70,10 @@ final class MemoryStore: ChatStore, @unchecked Sendable {
 
     func history(_ chat: Int64) throws -> [Message] { lock.withLock { messages[chat] ?? [] } }
 
-    func append(chat: Int64, role: String, content: String, detail: String, elapsed: Int64?) throws {
+    func append(chat: Int64, role: String, content: String, detail: String, elapsed: Int64?, created: Int64?) throws {
         lock.withLock {
             messages[chat, default: []].append(
-                Message(role: role, content: content, detail: detail, elapsed: elapsed, id: nextMessage))
+                Message(role: role, content: content, detail: detail, elapsed: elapsed, id: nextMessage, created: created))
             nextMessage += 1
             if role == "user", let index = chats.firstIndex(where: { $0.id == chat }), chats[index].title.isEmpty {
                 chats[index].title = String(content.prefix(48))
@@ -95,7 +95,7 @@ final class MemoryStore: ChatStore, @unchecked Sendable {
         }
     }
 
-    @discardableResult func fork(chat: Int64, through: Int64, title: String) throws -> Int64 {
+    @discardableResult func fork(chat: Int64, through: Int64, title: String, created: Int64?) throws -> Int64 {
         try lock.withLock {
             guard let source = messages[chat], let index = source.firstIndex(where: { $0.id == through }) else {
                 throw DuskError.stale

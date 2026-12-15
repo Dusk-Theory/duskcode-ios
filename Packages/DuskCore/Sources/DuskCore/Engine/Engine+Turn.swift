@@ -54,7 +54,7 @@ extension Engine {
         if let project { settings.termux = project.termux }
         let model = settings.remoteModel
         let detail = dependencies.textStats(text).map { "dusk.stats:\($0):\(tokens):\(model)" } ?? model
-        try store.append(chat: chat, role: "user", content: text, detail: "", elapsed: nil)
+        try store.append(chat: chat, role: "user", content: text, detail: "", elapsed: nil, created: stamp)
         let message = try store.lastMessage(chat)
         history.append(Message(role: "user", content: text))
 
@@ -151,7 +151,8 @@ extension Engine {
         do {
             let answer = try result.get()
             let detail = turn.meter.map { "dusk.meter:\($0.input):\($0.output):\(turn.detail)" } ?? turn.detail
-            try store.append(chat: turn.chat, role: "assistant", content: answer, detail: detail, elapsed: turn.elapsed)
+            try store.append(chat: turn.chat, role: "assistant", content: answer, detail: detail, elapsed: turn.elapsed,
+                             created: stamp)
         } catch is CancellationError {
             failure = DuskError.interrupted.code
         } catch {
@@ -174,7 +175,7 @@ extension Engine {
         }
         if !turn.partial.isEmpty {
             try store.append(chat: turn.chat, role: "assistant", content: turn.partial,
-                             detail: DuskError.stopped.code, elapsed: turn.elapsed)
+                             detail: DuskError.stopped.code, elapsed: turn.elapsed, created: stamp)
         }
     }
 

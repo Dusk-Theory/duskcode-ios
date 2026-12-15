@@ -1,5 +1,5 @@
 // Chats, projects and settings in SQLite (`import SQLite3`). The file format is the one
-// Android uses plus the `seals` table; see Schema.swift.
+// Android uses plus the iOS-only version 5 and the `seals` table; see Schema.swift.
 import Foundation
 
 /// SQLite-backed `ChatStore`. `path` is a file path or ":memory:".
@@ -38,11 +38,17 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
             if try db.userVersion < 2 { try db.batch(Schema.v2) }
             if try db.userVersion < 3 { try db.batch(Schema.v3) }
             if try db.userVersion < 4 { try db.batch(Schema.v4) }
+            if try db.userVersion < 5 {
+                for added in Schema.v5Columns where try !db.hasColumn(added.table, added.column) {
+                    try db.batch("ALTER TABLE \(added.table) ADD COLUMN \(added.column) \(added.type)")
+                }
+                try db.batch(Schema.v5)
+            }
             try db.batch(Schema.seals)
             let defaults = try Self.json(Settings.default)
             let inserted = try db.execute("INSERT OR IGNORE INTO preferences VALUES(1, 1, ?)", [.text(defaults)])
             if inserted > 0 {
-                try db.execute("INSERT INTO chats(title) VALUES ('')")
+                try db.execute("INSERT INTO chats(title,folder) VALUES ('','')")
                 try sealLocked(Self.settingsRecord, [defaults])
             }
             if sealer.adopting { try adoptLocked() }
@@ -142,11 +148,16 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
 
     public func list() throws -> [Chat] {
         try locked {
+            // Times (since v5) are far above message ids, so a chat used since then comes
+            // before every chat only used before.
             try db.query("""
-                SELECT id,title,project FROM chats ORDER BY COALESCE((SELECT MAX(id) FROM messages \
-                WHERE chat=chats.id),9223372036854775807) DESC, id DESC
+                SELECT id,title,project,pinned,updated,folder FROM chats ORDER BY pinned DESC, \
+                COALESCE(updated,(SELECT MAX(id) FROM messages WHERE chat=chats.id),9223372036854775807) DESC, id DESC
                 """) { row in
-                Chat(id: try row.int64(0), title: try row.string(1), project: row.optionalInt64(2))
+                let folder = row.optionalString(5)
+                return Chat(id: try row.int64(0), title: try row.string(1), project: row.optionalInt64(2),
+                            pinned: try row.bool(3), updated: row.optionalInt64(4),
+                            folder: folder?.isEmpty == false ? folder : nil)
             }
         }
     }
@@ -160,11 +171,14 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
     }
 
     @discardableResult
-    public func newChat() throws -> Int64 {
+    public func newChat(project: Int64?, created: Int64?) throws -> Int64 {
         try locked {
-            let project = try projectIDLocked(chat: activeLocked())
-            return try db.transaction {
-                try db.execute("INSERT INTO chats(title,project) VALUES ('',?)", [.optional(project)])
+            try db.transaction {
+                let inserted = try db.execute("""
+                    INSERT INTO chats(title,project,folder,updated) SELECT '',?1,'',?2
+                    WHERE ?1 IS NULL OR EXISTS(SELECT 1 FROM projects WHERE id=?1)
+                    """, [.optional(project), .optional(created)])
+                guard inserted == 1 else { throw DuskError.stale }
                 let id = db.lastInsertRowID
                 try db.execute("UPDATE preferences SET active=?", [.int(id)])
                 return id
@@ -185,7 +199,7 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
             try db.transaction {
                 try db.execute("DELETE FROM chats WHERE id=?", [.int(id)])
                 try unsealLocked(Self.policyRecord(id))
-                try db.execute("INSERT INTO chats(title) SELECT '' WHERE NOT EXISTS(SELECT 1 FROM chats)")
+                try db.execute("INSERT INTO chats(title,folder) SELECT '','' WHERE NOT EXISTS(SELECT 1 FROM chats)")
                 try db.execute("UPDATE preferences SET active=(SELECT MAX(id) FROM chats) WHERE active=?", [.int(id)])
             }
         }
@@ -196,11 +210,12 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
     public func history(_ chat: Int64) throws -> [Message] {
         try locked {
             var history = try db.query(
-                "SELECT role, content, detail, elapsed, id, pinned FROM messages WHERE chat=? ORDER BY id",
+                "SELECT role, content, detail, elapsed, id, pinned, created FROM messages WHERE chat=? ORDER BY id",
                 [.int(chat)]
             ) { row in
                 Message(role: try row.string(0), content: try row.string(1), detail: try row.string(2),
-                        elapsed: row.optionalInt64(3), id: try row.int64(4), pinned: try row.bool(5))
+                        elapsed: row.optionalInt64(3), id: try row.int64(4), pinned: try row.bool(5),
+                        created: row.optionalInt64(6))
             }
             var index: [Int64: Int] = [:]
             for (position, message) in history.enumerated() { index[message.id] = position }
@@ -217,15 +232,18 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
         }
     }
 
-    public func append(chat: Int64, role: String, content: String, detail: String, elapsed: Int64?) throws {
+    public func append(chat: Int64, role: String, content: String, detail: String, elapsed: Int64?,
+                       created: Int64?) throws {
         try locked {
             try db.transaction {
                 if role == "user" {
                     try db.execute("UPDATE chats SET title=? WHERE id=? AND title=''",
                                    [.text(Self.title(from: content)), .int(chat)])
                 }
-                try db.execute("INSERT INTO messages(chat,role,content,detail,elapsed) VALUES (?,?,?,?,?)",
-                               [.int(chat), .text(role), .text(content), .text(detail), .optional(elapsed)])
+                try db.execute("INSERT INTO messages(chat,role,content,detail,elapsed,created) VALUES (?,?,?,?,?,?)",
+                               [.int(chat), .text(role), .text(content), .text(detail), .optional(elapsed),
+                                .optional(created)])
+                if let created { try db.execute("UPDATE chats SET updated=? WHERE id=?", [.int(created), .int(chat)]) }
             }
         }
     }
@@ -254,13 +272,15 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
     }
 
     @discardableResult
-    public func fork(chat: Int64, through: Int64, title: String) throws -> Int64 {
+    public func fork(chat: Int64, through: Int64, title: String, created: Int64?) throws -> Int64 {
         try locked {
             try db.transaction {
-                let created = try db.execute(
-                    "INSERT INTO chats(title) SELECT ? WHERE EXISTS(SELECT 1 FROM messages WHERE chat=? AND id=?)",
-                    [.text(title), .int(chat), .int(through)])
-                guard created == 1 else { throw DuskError.stale }
+                // A fork gets a session folder of its own at its first send.
+                let inserted = try db.execute("""
+                    INSERT INTO chats(title,folder,updated) SELECT ?,'',? \
+                    WHERE EXISTS(SELECT 1 FROM messages WHERE chat=? AND id=?)
+                    """, [.text(title), .optional(created), .int(chat), .int(through)])
+                guard inserted == 1 else { throw DuskError.stale }
                 let fork = db.lastInsertRowID
                 // The policy is copied as verified, never as found: a forged one is not passed on.
                 let policy = try storedPolicyLocked(chat: chat)
@@ -268,8 +288,8 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
                                [.int(chat), policy.map { .text($0) } ?? .null, .int(fork)])
                 if let policy { try sealLocked(Self.policyRecord(fork), [policy]) }
                 try db.execute("""
-                    INSERT INTO messages(chat,role,content,detail,elapsed,pinned)
-                    SELECT ?,role,content,detail,elapsed,pinned FROM messages WHERE chat=? AND id<=? ORDER BY id
+                    INSERT INTO messages(chat,role,content,detail,elapsed,pinned,created)
+                    SELECT ?,role,content,detail,elapsed,pinned,created FROM messages WHERE chat=? AND id<=? ORDER BY id
                     """, [.int(fork), .int(chat), .int(through)])
                 try db.execute("""
                     WITH original AS (SELECT id,row_number() OVER(ORDER BY id) AS n FROM messages WHERE chat=? AND id<=?),

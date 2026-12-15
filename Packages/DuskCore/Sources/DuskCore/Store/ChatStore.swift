@@ -1,9 +1,12 @@
 import Foundation
 
 /// Persistence. One SQLite file with tables `chats`, `messages`, `preferences`, `projects`,
-/// `actions`; schema versions 1...4 are applied in order through `PRAGMA user_version`, so
-/// the file format stays the one Android uses. A new file gets default settings and one
-/// empty chat, which is active. There is always at least one chat and an active chat.
+/// `actions`, `tasks`, `attachments`; schema versions 1...5 are applied in order through
+/// `PRAGMA user_version` (1...4 are Android's format, 5 is iOS-only, see `Schema`). A new
+/// file gets default settings and one empty chat, which is active. There is always at
+/// least one chat and an active chat.
+///
+/// Times (`created`) are Unix milliseconds chosen by the engine; nil leaves them unknown.
 ///
 /// Errors are `DuskError` with the codes named below; SQLite failures may be thrown as any
 /// error. The engine calls a store from its own actor only, one call at a time; the
@@ -25,12 +28,14 @@ public protocol ChatStore: AnyObject, Sendable {
 
     // MARK: Chats
 
-    /// All chats, ordered by their newest message (chats without messages first), then id, descending.
+    /// All chats: pinned first, then by `updated`, else by their newest message (chats with
+    /// neither first), then id, all descending.
     func list() throws -> [Chat]
     /// Make `id` the active chat. `dusk.missing_chat` when it does not exist.
     func select(_ id: Int64) throws
-    /// Create an empty chat that inherits the active chat's project, make it active, return its id.
-    @discardableResult func newChat() throws -> Int64
+    /// Create an empty chat in `project` (`dusk.stale` when that project does not exist),
+    /// make it active, return its id.
+    @discardableResult func newChat(project: Int64?, created: Int64?) throws -> Int64
     /// Set a trimmed title. `dusk.empty_title` when it is blank.
     func rename(_ id: Int64, title: String) throws
     /// Delete the chat with its messages and actions. When it was the last chat a new empty
@@ -42,8 +47,9 @@ public protocol ChatStore: AnyObject, Sendable {
     /// The transcript of a chat in order, each message with its recorded actions.
     func history(_ chat: Int64) throws -> [Message]
     /// Add a message. The first user message of an untitled chat also sets the chat title
-    /// to the first 48 characters of its first line (see `Database::append`).
-    func append(chat: Int64, role: String, content: String, detail: String, elapsed: Int64?) throws
+    /// to the first 48 characters of its first line (see `Database::append`). `created` also
+    /// becomes the chat's `updated`.
+    func append(chat: Int64, role: String, content: String, detail: String, elapsed: Int64?, created: Int64?) throws
     /// Id of the newest message of the chat.
     func lastMessage(_ chat: Int64) throws -> Int64
     /// Pin or unpin. `dusk.stale` when the message is not in that chat.
@@ -51,7 +57,7 @@ public protocol ChatStore: AnyObject, Sendable {
     /// Copy the chat up to and including message `through` (messages, their actions, project
     /// and policy) into a new chat with `title`, make it active, return its id.
     /// `dusk.stale` when the message is not in that chat.
-    @discardableResult func fork(chat: Int64, through: Int64, title: String) throws -> Int64
+    @discardableResult func fork(chat: Int64, through: Int64, title: String, created: Int64?) throws -> Int64
     /// Store one tool step with the user message that started the turn.
     func record(message: Int64, activity: ActivityStep) throws
 
@@ -78,4 +84,19 @@ public protocol ChatStore: AnyObject, Sendable {
     /// `dusk.invalid_limits` unless turns is -1...10000, threshold is 0 or 50...95 and the
     /// note is at most `Limits.noteCharacters` characters.
     func setPolicy(chat: Int64, policy: Policy) throws
+}
+
+extension ChatStore {
+    /// A new chat in the active chat's project (`Request.new`).
+    @discardableResult func newChat() throws -> Int64 {
+        try newChat(project: projectID(chat: active()), created: nil)
+    }
+
+    func append(chat: Int64, role: String, content: String, detail: String, elapsed: Int64?) throws {
+        try append(chat: chat, role: role, content: content, detail: detail, elapsed: elapsed, created: nil)
+    }
+
+    @discardableResult func fork(chat: Int64, through: Int64, title: String) throws -> Int64 {
+        try fork(chat: chat, through: through, title: title, created: nil)
+    }
 }
