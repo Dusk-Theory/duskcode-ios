@@ -1,0 +1,73 @@
+import SwiftUI
+
+/// The full-width Save button at the bottom of a form.
+struct SaveButton: View {
+    let enabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(uiString("save", table: .common))
+                .font(Dusk.text(15, .medium))
+                .frame(maxWidth: .infinity, minHeight: 36)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .tint(Dusk.amber)
+        .foregroundStyle(enabled ? Dusk.panel : Dusk.muted)
+        .disabled(!enabled)
+        .padding(.top, 16)
+    }
+}
+
+/// A text-only button.
+struct SheetLink: View {
+    let title: String
+    var color: Color = Dusk.amber
+    let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    init(_ title: String, color: Color = Dusk.amber, action: @escaping () -> Void) {
+        self.title = title
+        self.color = color
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(Dusk.text(14, .medium))
+                .foregroundStyle(isEnabled ? color : Dusk.muted.opacity(0.6))
+                .multilineTextAlignment(.leading)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// A filled button for the main action of a dialog or panel.
+struct SheetButton: View {
+    let title: String
+    let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    init(_ title: String, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(Dusk.text(14, .medium))
+                .foregroundStyle(isEnabled ? Dusk.panel : Dusk.muted)
+                .padding(.horizontal, 22)
+                .frame(minHeight: 40)
+                .background(isEnabled ? Dusk.amber : Dusk.ink.opacity(0.12), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}

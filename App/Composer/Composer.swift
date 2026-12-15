@@ -164,3 +164,15 @@ extension View {
         modifier(KeyboardWatch())
     }
 }
+
+/// The name of a reasoning effort from `Settings.efforts`; an unknown value as it is.
+func effortTitle(_ effort: String) -> String {
+    switch effort {
+    case "low": uiString("effort_low", table: .composer)
+    case "medium": uiString("effort_medium", table: .composer)
+    case "high": uiString("effort_high", table: .composer)
+    case "xhigh": uiString("effort_xhigh", table: .composer)
+    case "max": uiString("effort_max", table: .composer)
+    default: effort
+    }
+}
