@@ -100,9 +100,12 @@ struct Workspace: View {
     private func chat(_ s: Snapshot) -> some View {
         VStack(spacing: 0) {
             IncidentBanner(watch: .shared)
-            Header(s: s, mode: vm.commands.mode(for: s), menu: toggleChats, show: { show($0) },
-                   act: perform)
-            Dusk.line.frame(height: 1)
+            VStack(spacing: 0) {
+                Header(s: s, mode: vm.commands.mode(for: s), menu: toggleChats, show: { show($0) },
+                       act: perform)
+                Dusk.line.frame(height: 1)
+            }
+            .intro(.interface(quiet: !s.messages.isEmpty))
             if find.open {
                 VStack(spacing: 0) {
                     FindBar(find: find, messages: s.messages)
@@ -142,6 +145,7 @@ struct Workspace: View {
                 TaskBoardCard(tasks: s.tasks ?? []) { show(.tasks) }
                 AwayCard(s: s, vm: vm)
                 Composer(vm: vm, s: s, show: { show($0) })
+                    .intro(.interface(quiet: !s.messages.isEmpty))
             }
             .frame(maxWidth: Dusk.columnWidth)
             .frame(maxWidth: .infinity)
