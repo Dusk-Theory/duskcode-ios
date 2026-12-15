@@ -17,9 +17,9 @@
 # What happens:
 #   - the BeeWare Python-Apple-support package is downloaded and checked against the SHA-256
 #     pinned below (BeeWare does not sign it); a mismatch stops the build;
-#   - the standard library loses its tests, IDLE, Tk, turtle and ensurepip, and ctypes (no
-#     native calls from Python); extension modules for tests, ctypes, resource limits and
-#     remote debugging are dropped;
+#   - the standard library loses its tests, IDLE, Tk, turtle and ensurepip, ctypes (no
+#     native calls from Python) and concurrent.interpreters; extension modules for tests,
+#     ctypes, resource limits, remote debugging and sub-interpreter control are dropped;
 #   - each extension module becomes a framework, as App Store review requires: the .so turns
 #     into Frameworks/<module>.framework/<module> and a .fwork file takes its place;
 #   - the standard library is compiled to unchecked-hash .pyc files: the bundle is read-only
@@ -46,14 +46,20 @@ PY_URL=https://github.com/beeware/Python-Apple-support/releases/download/$PY_MIN
 PY_SHA256=543c275cf92687e6a89d11e30ffe864ce2cddfd66329103d692dc7aec2fb1a47
 
 # Standard library parts that are not shipped: tests, GUI and turtle (no Tk on iOS), the pip
-# installer (pip is not offered, NATIVE.md) and ctypes (its extension module is dropped).
-STDLIB_EXCLUDES="test idlelib tkinter turtledemo turtle.py ensurepip ctypes __phello__ lib-dynload site-packages"
+# installer (pip is not offered, NATIVE.md), and the packages of dropped extension modules:
+# ctypes, and concurrent.interpreters with InterpreterPoolExecutor (_interpreters). Paths are
+# relative to lib/python3.14; lib-dynload is made again from the support package's slices.
+STDLIB_EXCLUDES="test idlelib tkinter turtledemo turtle.py ensurepip ctypes __phello__ lib-dynload
+site-packages concurrent/interpreters concurrent/futures/interpreter.py"
 # Extension modules that are not shipped: CPython's test modules, ctypes (calls any C function
 # of the process, the Keychain included), resource (setrlimit would starve the app of file
-# descriptors) and _remote_debugging (reads the memory of a process).
+# descriptors), _remote_debugging (reads the memory of a process), and the three modules of
+# PEP 734: _interpreters runs code in any interpreter of the process, the main one included,
+# and creates interpreters without the shim's limits. The shim's audit hook refuses them too.
 DROPPED_MODULES="_ctypes _ctypes_test _testbuffer _testcapi _testclinic _testclinic_limited
 _testimportmultiple _testinternalcapi _testlimitedcapi _testmultiphase _testsinglephase
-_xxtestfuzz xxlimited xxlimited_35 xxsubtype resource _remote_debugging"
+_xxtestfuzz xxlimited xxlimited_35 xxsubtype resource _remote_debugging _interpreters
+_interpchannels _interpqueues"
 
 # The reason each framework declares for a required-reason API category it uses. The manifest
 # of a framework lists exactly the categories that the scan (used_categories) finds in its
@@ -402,7 +408,15 @@ check_tree() { # check_tree SDK TREE
     nm -gU "$tree/Frameworks/python3_ios.framework/python3_ios" | grep -q ' _python3_main$' ||
         die "python3_ios does not export python3_main ($sdk)"
     grep -aq "$PY_VERSION" "$tree/Frameworks/Python.framework/Python" || die "Python is not $PY_VERSION ($sdk)"
-    [ ! -e "$tree/Frameworks/_ctypes.framework" ] || die "_ctypes is still there ($sdk)"
+    local name lib=$tree/python/lib/python$PY_MINOR
+    for name in $DROPPED_MODULES; do
+        [ ! -e "$tree/Frameworks/$name.framework" ] && [ -z "$(find "$lib/lib-dynload" -name "$name.*")" ] ||
+            die "the dropped module $name is still there ($sdk)"
+    done
+    for name in $STDLIB_EXCLUDES; do
+        [ "$name" = lib-dynload ] && continue # made again, holding only .fwork files
+        [ ! -e "$lib/$name" ] || die "the excluded $name is still in the standard library ($sdk)"
+    done
     [ -z "$(find "$tree/python" -name '*.so')" ] || die "a bare .so is left in the standard library ($sdk)"
     [ -f "$tree/python/lib/python$PY_MINOR/__pycache__/os.cpython-${PY_MINOR/./}.pyc" ] ||
         die "the standard library is not precompiled ($sdk)"

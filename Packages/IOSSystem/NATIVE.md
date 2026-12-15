@@ -254,10 +254,20 @@ artifacts, which cannot be pinned.
 | one per extension module (`_ssl`, `_json`, `zlib`, …, 50 in all) | the module's binary, as App Store review requires; its `.fwork` file in `lib-dynload` points at it, as CPython's `AppleFrameworkLoader` expects |
 
 Not shipped: the standard library's tests (37 MB), `idlelib`, `tkinter`, `turtle`,
-`ensurepip` (see pip below), the test extension modules, and three modules that would reach
+`ensurepip` (see pip below), the test extension modules, and the modules that would reach
 past a command: `_ctypes` with the `ctypes` package (calls any C function of the app process,
 the Keychain API included), `resource` (`setrlimit` would leave the app without file
-descriptors) and `_remote_debugging` (reads the memory of a process). The standard library is
+descriptors), `_remote_debugging` (reads the memory of a process), and `_interpreters`,
+`_interpchannels` and `_interpqueues` with `concurrent.interpreters` and
+`concurrent.futures.interpreter` (PEP 734: `_interpreters.run_string()` runs code in any
+interpreter of the process, the main one and other commands' included, and
+`create('legacy')` makes interpreters that may keep daemon threads and load any extension
+module). `build-python.sh` fails when any of them is left in the tree. The shim also installs
+an audit hook (`PySys_AddAuditHook`, before initialisation, so it covers every interpreter)
+that refuses an `import` of these modules whatever file would provide them, loading an
+extension module whose file is not in the bundle's `Frameworks/` (the `import` event of
+`_imp.create_dynamic()`), `ctypes.dlopen` and `sys.remote_exec`; and it initialises Python with
+`remote_debug = 0`. The hook is defence in depth, not a boundary (see below). The standard library is
 compiled to unchecked-hash `.pyc` files at build time: the bundle is read-only and signed, so
 nothing is cached at run time (`sys.dont_write_bytecode` is true) and no writable bytecode
 cache can change what a later import runs.
@@ -272,7 +282,9 @@ process. The shim therefore:
 - initialises the main interpreter on first use with a configuration that ignores the
   environment (`PYTHONHOME`, `PYTHONPATH`, …): the standard library always comes from the
   bundle. It installs no signal handlers: ios_kill() calls a process-wide SIGINT handler from
-  another thread. The main interpreter never runs user code;
+  another thread. After initialisation the shim runs nothing in the main interpreter, and no
+  shipped module can name it or another command's interpreter (`_interpreters` is gone and
+  refused, above): user code runs only in its own command's sub-interpreter;
 - runs every command in a new sub-interpreter with its own GIL (PEP 684; no fork, no exec, no
   daemon threads, only extension modules that support sub-interpreters) and ends it with the
   command: modules, `sys.path`, `sys.argv`, `__main__` and monkey-patches of one command never

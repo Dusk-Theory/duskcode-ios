@@ -93,6 +93,44 @@ struct PythonCommandTests {
         }
     }
 
+    /// _interpreters would let a command run code in the main interpreter or in another
+    /// command's, and create interpreters without the shim's limits (daemon threads).
+    @Test(arguments: ["_interpreters", "_interpchannels", "_interpqueues", "concurrent.interpreters"])
+    func subInterpreterModulesAreNotShipped(module: String) async throws {
+        try await withFolder { folder in
+            let result = try await run("python3 -c 'import \(module)'", in: folder)
+            #expect(result.code == 1)
+            #expect(result.stderr.contains("ModuleNotFoundError"), "\(result.stderr)")
+        }
+    }
+
+    /// The shim's audit hook: denied modules stay out even when a file of that name is on
+    /// sys.path, and an extension module loads only from the bundle's Frameworks folder.
+    @Test func auditHookRefusesDeniedModulesAndForeignExtensions() async throws {
+        try await withFolder { folder in
+            try "print('planted')\n".write(to: folder.appending(path: "resource.py"), atomically: true, encoding: .utf8)
+            let planted = try await run("python3 -c 'import resource'", in: folder)
+            #expect(planted.code == 1)
+            #expect(planted.stdout.isEmpty, "the planted resource.py ran")
+            #expect(planted.stderr.contains("ModuleNotFoundError"), "\(planted.stderr)")
+
+            let binary = try #require(Bundle.main.privateFrameworksURL).appending(path: "_json.framework/_json")
+            let copy = folder.appending(path: "_json.so")
+            try FileManager.default.copyItem(at: binary, to: copy)
+            let foreign = try await run("""
+                python3 -c 'import _imp, importlib.machinery as m; \
+                _imp.create_dynamic(m.ModuleSpec("_json", None, origin="\(copy.path(percentEncoded: false))")); \
+                print("loaded")'
+                """, in: folder)
+            #expect(foreign.code == 1)
+            #expect(foreign.stdout.isEmpty, "an extension module outside the bundle loaded")
+            #expect(foreign.stderr.contains("outside the app bundle"), "\(foreign.stderr)")
+
+            let remote = try await run("python3 -c 'import sys; print(sys.is_remote_debug_enabled())'", in: folder)
+            #expect(remote.stdout == "False\n")
+        }
+    }
+
     @Test func userSiteAndPythonPathComeFromTheEnvironment() async throws {
         try await withFolder { folder in
             let lib = folder.appending(path: "lib", directoryHint: .isDirectory)

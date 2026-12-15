@@ -4,7 +4,9 @@ python3_ios.c calls main() with the command's argv and private copies of its std
 and stderr descriptors. This module does what CPython's own main() would: parses the command
 line, applies the PYTHON* environment variables, makes sys.stdin/stdout/stderr, runs the code
 and turns SystemExit and uncaught exceptions into an exit status. It never lets an exception
-escape, and nothing in it outlives the sub-interpreter.
+escape. The streams and patches it makes belong to the sub-interpreter and end with it; what a
+command can still leave in the process (environment, working directory, descriptors, a thread
+that ignored the interrupt) is listed in Packages/IOSSystem/NATIVE.md.
 
 Installed into the bundled standard library by scripts/build-python.sh.
 """

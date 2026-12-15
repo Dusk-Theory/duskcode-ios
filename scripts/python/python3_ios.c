@@ -3,10 +3,12 @@
 //
 // ios_system runs every command as a thread of the app, and CPython runs once per process, so:
 //
-// - The main interpreter is initialised once, on first use, and never runs user code. Every
-//   command runs in a fresh sub-interpreter with its own GIL (PEP 684) and is ended with it:
-//   modules, sys.path, sys.argv, sys.stdout and __main__ of one command never reach the next,
-//   and two commands of a pipeline run side by side.
+// - The main interpreter is initialised once, on first use; the shim runs nothing in it after
+//   that. Every command runs in a fresh sub-interpreter with its own GIL (PEP 684) and is
+//   ended with it: modules, sys.path, sys.argv, sys.stdout and __main__ of one command never
+//   reach the next, and two commands of a pipeline run side by side. No shipped module can
+//   run code in another interpreter: _interpreters and its kin are not built, and the audit
+//   hook below refuses them and any extension module from outside the app bundle.
 // - CPython reads and writes the process descriptors 0, 1 and 2. The command's thread_stdin,
 //   thread_stdout and thread_stderr are duplicated, and the runner (_duskcode_runner.py) makes
 //   sys.stdin, sys.stdout and sys.stderr of the sub-interpreter from the duplicates.
@@ -78,6 +80,9 @@ static Run *runs;
 static pthread_mutex_t init_lock = PTHREAD_MUTEX_INITIALIZER;
 static int init_state;         // 0 not yet, 1 ready, -1 failed
 static _Atomic(bool) broken;   // a worker died inside the interpreter: do not use it again
+// "<App>.app/Frameworks/", resolved: the only place extension modules load from. Written
+// once by initialize(), before the audit hook can run.
+static char frameworks[PATH_MAX];
 
 // --- Small helpers ---------------------------------------------------------------------------
 
@@ -124,21 +129,118 @@ static int private_fd(FILE *stream, int flags) {
     return fd >= 0 ? fcntl(fd, F_DUPFD_CLOEXEC, 3) : open("/dev/null", flags | O_CLOEXEC);
 }
 
+// --- The audit hook --------------------------------------------------------------------------
+
+// Modules no command may import, whatever file would provide them. build-python.sh does not
+// ship them; the hook also keeps a file of that name on sys.path from standing in for one.
+// _interpreters, _interpchannels and _interpqueues reach every interpreter of the process
+// (the main one included); _ctypes calls any C function; _remote_debugging reads process
+// memory; resource's setrlimit would starve the app of descriptors.
+static const char *const denied_modules[] = {
+    "_interpreters", "_interpchannels", "_interpqueues", "_ctypes", "_remote_debugging", "resource",
+};
+
+// Compares the last part of a dotted name: an extension's init function is named after it.
+static bool denied_module(const char *name) {
+    const char *dot = strrchr(name, '.');
+    const char *last = dot != NULL ? dot + 1 : name;
+    for (size_t i = 0; i < sizeof(denied_modules) / sizeof(*denied_modules); i++) {
+        if (strcmp(last, denied_modules[i]) == 0) return true;
+    }
+    return false;
+}
+
+// True when `path` resolves to a file under `frameworks`, the signed bundle's Frameworks.
+static bool in_frameworks(PyObject *path) {
+    PyObject *bytes = NULL;
+    if (!PyUnicode_FSConverter(path, &bytes)) {
+        PyErr_Clear();
+        return false;
+    }
+    char resolved[PATH_MAX];
+    bool inside = realpath(PyBytes_AS_STRING(bytes), resolved) != NULL &&
+                  strncmp(resolved, frameworks, strlen(frameworks)) == 0;
+    Py_DECREF(bytes);
+    return inside;
+}
+
+// Runs for every audited event of every interpreter, with that interpreter's GIL held. The
+// "import" event names the module and, when _imp.create_dynamic() loads an extension module,
+// its file. This is defence in depth, not a boundary: code that already runs in-process can
+// do harm without imports, and iOS code signing is what keeps foreign native code out.
+static int audit(const char *event, PyObject *args, void *data) {
+    if (strcmp(event, "ctypes.dlopen") == 0 || strcmp(event, "sys.remote_exec") == 0) {
+        PyErr_Format(PyExc_PermissionError, "%s is not available in this app", event);
+        return -1;
+    }
+    if (strcmp(event, "import") != 0 || !PyTuple_Check(args) || PyTuple_GET_SIZE(args) < 2) return 0;
+    PyObject *name = PyTuple_GET_ITEM(args, 0);
+    PyObject *file = PyTuple_GET_ITEM(args, 1);
+    const char *utf8 = PyUnicode_Check(name) ? PyUnicode_AsUTF8(name) : NULL;
+    if (utf8 == NULL) {
+        PyErr_Clear();
+        PyErr_SetString(PyExc_ImportError, "import of a module without a name");
+        return -1;
+    }
+    if (denied_module(utf8)) {
+        PyErr_Format(PyExc_ModuleNotFoundError, "No module named '%s'", utf8);
+        return -1;
+    }
+    if (file != Py_None && !in_frameworks(file)) {
+        PyErr_Format(PyExc_ImportError, "%s: extension modules outside the app bundle are not loaded", utf8);
+        return -1;
+    }
+    return 0;
+}
+
 // --- The main interpreter --------------------------------------------------------------------
+
+// Finds the app bundle from this framework's path (<App>.app/Frameworks/python3_ios.framework/
+// python3_ios): sets `frameworks` and writes the standard library's home, <App>.app/python.
+static bool locate_bundle(int err, char *home, size_t size) {
+    Dl_info info;
+    if (dladdr((const void *)&python3_main, &info) == 0 || info.dli_fname == NULL) {
+        say(err, "python3: cannot locate the app bundle\n");
+        return false;
+    }
+    const char *marker = NULL;
+    for (const char *p = strstr(info.dli_fname, "/Frameworks/"); p != NULL; p = strstr(p + 1, "/Frameworks/")) {
+        marker = p; // the last one
+    }
+    char bundle[PATH_MAX], resolved[PATH_MAX];
+    if (marker == NULL || (size_t)(marker - info.dli_fname) >= sizeof(bundle)) {
+        say(err, "python3: unexpected framework location\n");
+        return false;
+    }
+    snprintf(bundle, sizeof(bundle), "%.*s", (int)(marker - info.dli_fname), info.dli_fname);
+    if (realpath(bundle, resolved) == NULL ||
+        snprintf(frameworks, sizeof(frameworks), "%s/Frameworks/", resolved) >= (int)sizeof(frameworks) ||
+        snprintf(home, size, "%s/python", resolved) >= (int)size) {
+        say(err, "python3: unexpected framework location\n");
+        return false;
+    }
+    return true;
+}
 
 // Initialises CPython on the calling thread with a configuration that reads nothing from the
 // environment: the standard library comes from the app bundle (python/lib/python3.14) whatever
 // PYTHONHOME or PYTHONPATH say, nothing installs signal handlers (ios_kill() calls a SIGINT
 // handler from another thread), and no bytecode is written (the bundled standard library is
-// precompiled; a writable cache would let one command change what later imports run).
+// precompiled; a writable cache would let one command change what later imports run). The
+// audit hook goes in first, so that it sees every interpreter.
 // Per-command settings (PYTHONPATH, the user site, -I, -E) are applied by the runner.
 static bool initialize(int err) {
+    char home[PATH_MAX];
+    if (!locate_bundle(err, home, sizeof(home))) return false;
+    PyStatus status = PySys_AddAuditHook(audit, NULL) == 0 ? PyStatus_Ok() : PyStatus_Error("no audit hook");
+    if (PyStatus_Exception(status)) goto failed;
+
     PyPreConfig preconfig;
     PyPreConfig_InitPythonConfig(&preconfig);
     preconfig.use_environment = 0;
     preconfig.utf8_mode = 1;
     preconfig.configure_locale = 0;
-    PyStatus status = Py_PreInitialize(&preconfig);
+    status = Py_PreInitialize(&preconfig);
     if (PyStatus_Exception(status)) goto failed;
 
     PyConfig config;
@@ -151,25 +253,8 @@ static bool initialize(int err) {
     config.write_bytecode = 0;
     config.site_import = 1;
     config.pathconfig_warnings = 0;
+    config.remote_debug = 0; // sys.remote_exec() into this process
 
-    char home[PATH_MAX];
-    Dl_info info;
-    // This framework is in <App>.app/Frameworks; the standard library in <App>.app/python.
-    if (dladdr((const void *)&python3_main, &info) == 0 || info.dli_fname == NULL) {
-        say(err, "python3: cannot locate the app bundle\n");
-        PyConfig_Clear(&config);
-        return false;
-    }
-    const char *marker = NULL;
-    for (const char *p = strstr(info.dli_fname, "/Frameworks/"); p != NULL; p = strstr(p + 1, "/Frameworks/")) {
-        marker = p; // the last one: <App>.app/Frameworks/python3_ios.framework/python3_ios
-    }
-    if (marker == NULL || (size_t)(marker - info.dli_fname) + sizeof("/python") > sizeof(home)) {
-        say(err, "python3: unexpected framework location\n");
-        PyConfig_Clear(&config);
-        return false;
-    }
-    snprintf(home, sizeof(home), "%.*s/python", (int)(marker - info.dli_fname), info.dli_fname);
     status = PyConfig_SetBytesString(&config, &config.home, home);
     if (!PyStatus_Exception(status)) status = Py_InitializeFromConfig(&config);
     PyConfig_Clear(&config);
@@ -177,7 +262,10 @@ static bool initialize(int err) {
 
     // ios_system dlclose()s the command's library after every run. Python must stay mapped:
     // sub-interpreters of abandoned commands may still be running.
-    dlopen(info.dli_fname, RTLD_NOW | RTLD_NODELETE);
+    Dl_info info;
+    if (dladdr((const void *)&python3_main, &info) != 0 && info.dli_fname != NULL) {
+        dlopen(info.dli_fname, RTLD_NOW | RTLD_NODELETE);
+    }
     PyEval_SaveThread();
     return true;
 
