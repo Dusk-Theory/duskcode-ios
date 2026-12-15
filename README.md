@@ -21,7 +21,20 @@ xcodegen generate        # создаёт DuskCode.xcodeproj и App/Info.plist �
 open DuskCode.xcodeproj  # схема DuskCode, iPhone или iPad, iOS 17+
 ```
 
-Файл проекта и `App/Info.plist` не хранятся в git: настройки сборки и ключи Info.plist меняются в `project.yml`. При первой сборке Xcode скачивает фреймворки ios_system.
+Файл проекта и `App/Info.plist` не хранятся в git: настройки сборки и ключи Info.plist меняются в `project.yml`.
+
+### Нативные фреймворки
+
+Перед первой сборкой приложения соберите фреймворки встроенной оболочки (OpenSSL, libssh2, curl, libarchive и ios_system):
+
+```sh
+scripts/build-native.sh          # ~15 минут; повторный запуск без изменений ничего не делает
+scripts/build-native.sh --force  # собрать заново
+```
+
+Скрипт скачивает исходники по HTTPS, сверяет SHA-256 и подписи PGP авторов и останавливается при любом расхождении. Результат попадает в `Packages/IOSSystem/Frameworks/` (не хранится в git), каждый фреймворк содержит свой `PrivacyInfo.xcprivacy`. Нужны Xcode, CMake и GnuPG (`brew install cmake gnupg`). Рабочая папка задаётся `DUSK_NATIVE_WORK`, по умолчанию `$TMPDIR/duskcode-native`.
+
+OpenSSL входит в список SDK, которым App Store требует подпись. Для сборки на отправку задайте свою подпись: `DUSK_NATIVE_SIGN="Apple Distribution: …" scripts/build-native.sh --force`. Версии, источники и известные уязвимости компонентов перечислены в `Packages/IOSSystem/NATIVE.md`.
 
 Ядро собирается и тестируется без Xcode, на macOS:
 
@@ -40,7 +53,7 @@ swift build && swift test
   - `Provider` — Chat Completions поверх URLSession: SSE, вызовы инструмента, `/models`;
   - `Context` — токенизатор o200k_base, оценка контекста и окна моделей;
   - `Markdown`, `Changes`, `TextStats` — разбор ответов, построчный diff, счётчик символов.
-- `Packages/IOSSystem` — готовые фреймворки [ios_system](https://github.com/holzschu/ios_system) 3.0.6 для встроенной оболочки.
+- `Packages/IOSSystem` — фреймворки встроенной оболочки: [ios_system](https://github.com/holzschu/ios_system) 3.0.6, OpenSSL, libssh2, curl и libarchive, собираются `scripts/build-native.sh`.
 - `App` — приложение: `ChatViewModel`, тема, экраны в `Views`, терминал в `Terminal`, ключ провайдера в `Credentials`, фоновая работа в `Background`, значки, строки (en, ru) и `commandDictionary.plist` в `Resources`.
 
 Интерфейс получает состояние из `Engine.execute(_:)`, а ход ответа — из потока `Engine.updates()`, без опроса.

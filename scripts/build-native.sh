@@ -1,0 +1,685 @@
+#!/bin/bash
+# Build the native frameworks of the built-in shell from verified sources.
+#
+#   scripts/build-native.sh           build, or do nothing when the output is up to date
+#   scripts/build-native.sh --force   build again even when it is up to date
+#
+# Output: Packages/IOSSystem/Frameworks/*.xcframework (git-ignored), each with an iOS device
+# slice (arm64) and a simulator slice (arm64, x86_64), and a PrivacyInfo.xcprivacy in every
+# framework. Packages/IOSSystem/NATIVE.md lists the components, their sources and their
+# known vulnerabilities.
+#
+# What happens:
+#   - sources are downloaded over HTTPS into the work directory and checked against the
+#     SHA-256 pinned below and, where upstream signs them, against the pinned PGP key in
+#     scripts/native/keys; any mismatch stops the build;
+#   - OpenSSL, libssh2, libcurl and libarchive are built as static libraries; OpenSSL and
+#     libssh2 become the openssl and libssh2 frameworks, the curl tool and bsdtar become the
+#     curl_ios and tar frameworks that ios_system loads by name (commandDictionary.plist);
+#   - the ios_system, files, shell, text and awk frameworks are the verified prebuilt
+#     release of ios_system v3.0.6 with a privacy manifest added;
+#   - every framework binary is scanned for required-reason APIs, and the build fails when
+#     its manifest does not declare one it uses.
+#
+# Environment:
+#   DUSK_NATIVE_WORK   work directory (default: $TMPDIR/duskcode-native); never the repo
+#   DUSK_NATIVE_SIGN   optional codesign identity; signs each xcframework (see NATIVE.md)
+#
+# Needs Xcode, CMake, Perl and GnuPG (`brew install cmake gnupg`).
+set -euo pipefail
+
+# --- Pinned inputs -------------------------------------------------------------------------
+
+MIN_IOS=17.0
+
+OPENSSL_VERSION=3.5.10
+OPENSSL_URL=https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL_VERSION/openssl-$OPENSSL_VERSION.tar.gz
+OPENSSL_SHA256=809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+OPENSSL_KEY=openssl.asc
+OPENSSL_FPR=B146647E45A7B33947AB226B2A2C87D161692D40
+
+# libssh2 1.11.1 is the latest release and carries known CVEs that are fixed only on
+# master, so the build uses a pinned master commit (NATIVE.md). The snapshot is not
+# PGP-signed; the commit is signed on GitHub and the archive hash is pinned.
+LIBSSH2_COMMIT=62acd79952013163f79871eaa83271a135468b08
+LIBSSH2_VERSION=1.11.2
+LIBSSH2_URL=https://github.com/libssh2/libssh2/archive/$LIBSSH2_COMMIT.tar.gz
+LIBSSH2_SHA256=7c2848735a1ef479d1489c887c419595ae200f3a027fbc343d59a45fd3baab04
+
+CURL_VERSION=8.24.0
+CURL_URL=https://curl.se/download/curl-$CURL_VERSION.tar.xz
+CURL_SHA256=fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174
+CURL_KEY=curl-daniel-stenberg.asc
+CURL_FPR=27EDEAF22F3ABCEB50DB9A125CC908FDB71E12C2
+
+LIBARCHIVE_VERSION=3.8.11
+LIBARCHIVE_URL=https://github.com/libarchive/libarchive/releases/download/v$LIBARCHIVE_VERSION/libarchive-$LIBARCHIVE_VERSION.tar.xz
+LIBARCHIVE_SHA256=a3dc0872b1b39da34dc18ef1b944f0f11ffd37425d70ae04be679279f1cf43d2
+LIBARCHIVE_KEY=libarchive-martin-matuska.asc
+LIBARCHIVE_FPR=659C84C0E23EA1FA97E0B58CC040B508D63D2B36
+
+# Prebuilt ios_system v3.0.6 frameworks, repackaged with a privacy manifest. The hashes are
+# the SwiftPM checksums of the release assets.
+IOS_SYSTEM_RELEASE=https://github.com/holzschu/ios_system/releases/download/v3.0.6
+PREBUILT="ios_system files shell text awk"
+prebuilt_sha256() {
+    case $1 in
+        ios_system) echo c9c6dc4cde45cc271ccc8bd0553ce4d3149eced1f0ee3d9e0ce01885d93526e6 ;;
+        files) echo 5db63958f686cc79f107bafd0d50feff32fb2b64d0dd976478c5dd405f7600b0 ;;
+        shell) echo 89da3b8bd7f83e42a2311aeac54c38acc7a2f9c2fc0d0d27f75897b393cdfec2 ;;
+        text) echo 9eef16c23ddaa03d5f28ce2183737b1dbdcfb06e6dc46035a404d9e0f3828604 ;;
+        awk) echo 675d3b2e3b5ba60ae1a727528b2cf5e11eda262d404c1e9708dc7e061898df86 ;;
+        *) die "no pinned hash for $1" ;;
+    esac
+}
+
+# Required-reason API categories each framework declares, as "Category:reason,reason".
+# The scan in check_privacy fails the build when a binary uses a category not listed here.
+privacy_reasons() {
+    case $1 in
+        ios_system) echo "UserDefaults:CA92.1 FileTimestamp:C617.1" ;;
+        files | shell | text) echo "FileTimestamp:C617.1,DDA9.1 DiskSpace:85F4.1" ;;
+        awk) echo "" ;;
+        openssl) echo "FileTimestamp:C617.1" ;;
+        libssh2) echo "" ;;
+        curl_ios) echo "FileTimestamp:C617.1" ;;
+        tar) echo "FileTimestamp:C617.1,DDA9.1" ;;
+        *) die "no privacy reasons for $1" ;;
+    esac
+}
+
+FRAMEWORKS="ios_system files shell text awk openssl libssh2 curl_ios tar"
+PLATFORMS="iphoneos iphonesimulator"
+
+# --- Setup -----------------------------------------------------------------------------------
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
+NATIVE=$ROOT/scripts/native
+OUT=$ROOT/Packages/IOSSystem/Frameworks
+WORK=${DUSK_NATIVE_WORK:-${TMPDIR:-/tmp}/duskcode-native}
+mkdir -p "$WORK"
+WORK=$(cd "$WORK" && pwd -P)
+JOBS=$(sysctl -n hw.ncpu)
+export ZERO_AR_DATE=1 # archives without timestamps
+
+log() { printf '==> %s\n' "$*" >&2; }
+die() {
+    printf 'build-native: %s\n' "$*" >&2
+    exit 1
+}
+
+case $WORK/ in
+    "$ROOT"/*) die "DUSK_NATIVE_WORK must be outside the repository" ;;
+esac
+
+FORCE=0
+for arg in "$@"; do
+    case $arg in
+        --force) FORCE=1 ;;
+        *) die "unknown argument: $arg (use --force)" ;;
+    esac
+done
+
+for tool in xcrun xcodebuild cmake perl gpg shasum curl make lipo plutil; do
+    command -v "$tool" >/dev/null || die "$tool not found"
+done
+
+# The output is up to date when it was built by this script and these helper files.
+inputs_hash() {
+    (cd "$ROOT" && find scripts/build-native.sh scripts/native -type f | LC_ALL=C sort |
+        xargs shasum -a 256) | shasum -a 256 | cut -d' ' -f1
+}
+STAMP=$(inputs_hash)
+if [ "$FORCE" = 0 ] && [ -f "$OUT/.stamp" ] && [ "$(cat "$OUT/.stamp")" = "$STAMP" ]; then
+    log "Frameworks are up to date ($OUT)"
+    exit 0
+fi
+
+mkdir -p "$WORK/downloads"
+BUILD=$WORK/build
+rm -rf "$BUILD"
+mkdir -p "$BUILD"
+
+# --- Verified downloads ----------------------------------------------------------------------
+
+sha256_of() { shasum -a 256 "$1" | cut -d' ' -f1; }
+
+# fetch URL SHA256 -> path of the verified file
+fetch() {
+    local url=$1 sha=$2 file
+    file=$WORK/downloads/$(basename "$url")
+    if [ -f "$file" ] && [ "$(sha256_of "$file")" = "$sha" ]; then
+        echo "$file"
+        return
+    fi
+    log "Downloading $url"
+    rm -f "$file" "$file.part"
+    curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+        --tlsv1.2 --retry 3 --output "$file.part" "$url"
+    local got
+    got=$(sha256_of "$file.part")
+    if [ "$got" != "$sha" ]; then
+        rm -f "$file.part"
+        die "SHA-256 mismatch for $url: expected $sha, got $got"
+    fi
+    mv "$file.part" "$file"
+    echo "$file"
+}
+
+# verify_signature FILE SIG_URL KEYFILE PRIMARY_FINGERPRINT
+verify_signature() {
+    local file=$1 sig_url=$2 key=$NATIVE/keys/$3 fpr=$4 sig home status
+    sig=$file.asc
+    rm -f "$sig"
+    curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+        --tlsv1.2 --retry 3 --output "$sig" "$sig_url"
+    home=$(mktemp -d "$WORK/gnupg.XXXXXX")
+    chmod 700 "$home"
+    GNUPGHOME=$home gpg --batch --quiet --import "$key" 2>/dev/null
+    status=$(GNUPGHOME=$home gpg --batch --status-fd 1 --verify "$sig" "$file" 2>/dev/null || true)
+    rm -rf "$home"
+    # VALIDSIG <signing key> ... <primary key fingerprint>: the last field must be the pin.
+    if ! grep -q "^\[GNUPG:\] VALIDSIG .* $fpr\$" <<<"$status"; then
+        die "PGP signature of $(basename "$file") is not valid for key $fpr"
+    fi
+    log "Signature OK: $(basename "$file") (key $fpr)"
+}
+
+# unpack ARCHIVE DIR -> DIR holds the archive's single top-level directory, freshly unpacked
+unpack() {
+    local archive=$1 dir=$2 top
+    rm -rf "$dir" "$dir.tmp"
+    mkdir -p "$dir.tmp"
+    tar -xf "$archive" -C "$dir.tmp"
+    top=$(find "$dir.tmp" -mindepth 1 -maxdepth 1)
+    [ "$(printf '%s\n' "$top" | wc -l | tr -d ' ')" = 1 ] && [ -d "$top" ] ||
+        die "unexpected layout in $(basename "$archive")"
+    mv "$top" "$dir"
+    rm -rf "$dir.tmp"
+}
+
+# --- Toolchain helpers -----------------------------------------------------------------------
+
+sdk_path() { xcrun --sdk "$1" --show-sdk-path; }
+
+archs_of() {
+    case $1 in
+        iphoneos) echo arm64 ;;
+        iphonesimulator) echo "arm64 x86_64" ;;
+    esac
+}
+
+triple() {
+    case $1 in
+        iphoneos) echo "$2-apple-ios$MIN_IOS" ;;
+        iphonesimulator) echo "$2-apple-ios$MIN_IOS-simulator" ;;
+    esac
+}
+
+cc() { # cc SDK ARCH ARGS...
+    local sdk=$1 arch=$2
+    shift 2
+    xcrun --sdk "$sdk" clang -target "$(triple "$sdk" "$arch")" -isysroot "$(sdk_path "$sdk")" "$@"
+}
+
+# cmake_ios SRC BUILD SDK ARCH ARGS...: configure, build and install into $BUILD/stage/SDK-ARCH
+cmake_ios() {
+    local src=$1 bld=$2 sdk=$3 arch=$4
+    shift 4
+    cmake -S "$src" -B "$bld" -G "Unix Makefiles" -Wno-dev \
+        -DCMAKE_SYSTEM_NAME=iOS \
+        -DCMAKE_OSX_SYSROOT="$sdk" \
+        -DCMAKE_OSX_ARCHITECTURES="$arch" \
+        -DCMAKE_OSX_DEPLOYMENT_TARGET="$MIN_IOS" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX="$BUILD/stage/$sdk-$arch" \
+        -DCMAKE_C_FLAGS="-ffile-prefix-map=$WORK=." \
+        "$@" >"$bld.configure.log" 2>&1 || die "configure failed, see $bld.configure.log"
+    cmake --build "$bld" --parallel "$JOBS" >"$bld.build.log" 2>&1 ||
+        die "build failed, see $bld.build.log"
+}
+
+# --- Frameworks ------------------------------------------------------------------------------
+
+# privacy_manifest FILE "Category:reason,reason ..."
+privacy_manifest() {
+    local file=$1 spec=$2 entry category reasons reason
+    {
+        cat <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+EOF
+        for entry in $spec; do
+            category=${entry%%:*}
+            reasons=${entry#*:}
+            printf '\t\t<dict>\n\t\t\t<key>NSPrivacyAccessedAPIType</key>\n'
+            printf '\t\t\t<string>NSPrivacyAccessedAPICategory%s</string>\n' "$category"
+            printf '\t\t\t<key>NSPrivacyAccessedAPITypeReasons</key>\n\t\t\t<array>\n'
+            for reason in $(echo "$reasons" | tr ',' ' '); do
+                printf '\t\t\t\t<string>%s</string>\n' "$reason"
+            done
+            printf '\t\t\t</array>\n\t\t</dict>\n'
+        done
+        printf '\t</array>\n</dict>\n</plist>\n'
+    } >"$file"
+    plutil -lint -s "$file" || die "invalid privacy manifest $file"
+}
+
+# framework_dir SDK NAME
+framework_dir() { echo "$BUILD/frameworks/$1/$2.framework"; }
+
+# make_framework SDK NAME VERSION BINARY: a shallow iOS framework around BINARY
+make_framework() {
+    local sdk=$1 name=$2 version=$3 binary=$4 dir platform
+    dir=$(framework_dir "$sdk" "$name")
+    case $sdk in
+        iphoneos) platform=iPhoneOS ;;
+        iphonesimulator) platform=iPhoneSimulator ;;
+    esac
+    rm -rf "$dir"
+    mkdir -p "$dir"
+    cp "$binary" "$dir/$name"
+    cat >"$dir/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>$name</string>
+	<key>CFBundleIdentifier</key>
+	<string>dev.duskcode.native.$(echo "$name" | tr '_' '-')</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$name</string>
+	<key>CFBundlePackageType</key>
+	<string>FMWK</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$version</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>CFBundleSupportedPlatforms</key>
+	<array>
+		<string>$platform</string>
+	</array>
+	<key>MinimumOSVersion</key>
+	<string>$MIN_IOS</string>
+</dict>
+</plist>
+EOF
+    plutil -lint -s "$dir/Info.plist" || die "invalid Info.plist for $name"
+    privacy_manifest "$dir/PrivacyInfo.xcprivacy" "$(privacy_reasons "$name")"
+}
+
+# link_dylib SDK NAME OUTPUT ARGS...: links one dylib per arch and merges them into OUTPUT.
+# In ARGS, @ARCH@ becomes the arch, and "@objs:FILE" the object files listed in FILE.
+link_dylib() {
+    local sdk=$1 name=$2 output=$3 arch arg objs slices=()
+    shift 3
+    for arch in $(archs_of "$sdk"); do
+        local args=()
+        for arg in "$@"; do
+            arg=${arg//@ARCH@/$arch}
+            case $arg in
+                @objs:*)
+                    IFS=$'\n' read -r -d '' -a objs <"${arg#@objs:}" || true
+                    args+=("${objs[@]}")
+                    ;;
+                *) args+=("$arg") ;;
+            esac
+        done
+        cc "$sdk" "$arch" -dynamiclib -o "$output.$arch" \
+            -install_name "@rpath/$name.framework/$name" \
+            -Wl,-headerpad_max_install_names \
+            -F "$BUILD/frameworks/$sdk" "${args[@]}" 2>"$output.$arch.log" ||
+            die "link failed: $name ($sdk $arch), see $output.$arch.log"
+        strip -x "$output.$arch"
+        slices+=("$output.$arch")
+    done
+    lipo -create "${slices[@]}" -output "$output"
+}
+
+# --- Components ------------------------------------------------------------------------------
+
+prepare_prebuilt() {
+    local name zip x sdk slice
+    for name in $PREBUILT; do
+        zip=$(fetch "$IOS_SYSTEM_RELEASE/$name.xcframework.zip" "$(prebuilt_sha256 "$name")")
+        x=$BUILD/prebuilt/$name
+        rm -rf "$x"
+        mkdir -p "$x"
+        unzip -q "$zip" -d "$x"
+        for sdk in $PLATFORMS; do
+            case $sdk in
+                iphoneos) slice=ios-arm64 ;;
+                iphonesimulator) slice=ios-arm64_x86_64-simulator ;;
+            esac
+            local src=$x/$name.xcframework/$slice/$name.framework dir
+            [ -f "$src/$name" ] || die "missing $slice slice in $name.xcframework"
+            dir=$(framework_dir "$sdk" "$name")
+            rm -rf "$dir"
+            mkdir -p "$(dirname "$dir")"
+            cp -R "$src" "$dir"
+            privacy_manifest "$dir/PrivacyInfo.xcprivacy" "$(privacy_reasons "$name")"
+        done
+    done
+}
+
+build_openssl() {
+    local archive src sdk arch bld stage target minflag
+    archive=$(fetch "$OPENSSL_URL" "$OPENSSL_SHA256")
+    verify_signature "$archive" "$OPENSSL_URL.asc" "$OPENSSL_KEY" "$OPENSSL_FPR"
+    src=$BUILD/src/openssl
+    unpack "$archive" "$src"
+    for sdk in $PLATFORMS; do
+        for arch in $(archs_of "$sdk"); do
+            log "OpenSSL $OPENSSL_VERSION ($sdk $arch)"
+            bld=$BUILD/openssl-$sdk-$arch
+            stage=$BUILD/stage/$sdk-$arch
+            case $sdk-$arch in
+                iphoneos-arm64) target=ios64-xcrun minflag=-mios-version-min=$MIN_IOS ;;
+                iphonesimulator-arm64) target=iossimulator-arm64-xcrun minflag=-mios-simulator-version-min=$MIN_IOS ;;
+                iphonesimulator-x86_64) target=iossimulator-x86_64-xcrun minflag=-mios-simulator-version-min=$MIN_IOS ;;
+            esac
+            mkdir -p "$bld"
+            # Static libraries only; no engines, no loadable modules, no automatic config
+            # file: nothing outside the app bundle can add code or settings at run time.
+            (cd "$bld" && perl "$src/Configure" "$target" \
+                no-shared no-tests no-apps no-docs no-engine no-dso no-module no-autoload-config \
+                --prefix="$stage" --openssldir=/var/empty --libdir=lib \
+                "$minflag" "-ffile-prefix-map=$WORK=." \
+                >"$bld.configure.log" 2>&1) || die "configure failed, see $bld.configure.log"
+            (cd "$bld" && make -j"$JOBS" build_libs >"$bld.build.log" 2>&1 &&
+                make install_dev >>"$bld.build.log" 2>&1) || die "build failed, see $bld.build.log"
+        done
+        # One framework holds libssl and libcrypto, as in the openssl-apple build that
+        # ios_system links against.
+        link_dylib "$sdk" openssl "$BUILD/openssl-$sdk.dylib" \
+            -compatibility_version 3.5.0 -current_version "$OPENSSL_VERSION" \
+            -Wl,-all_load "$BUILD/stage/$sdk-@ARCH@/lib/libssl.a" "$BUILD/stage/$sdk-@ARCH@/lib/libcrypto.a"
+        make_framework "$sdk" openssl "$OPENSSL_VERSION" "$BUILD/openssl-$sdk.dylib"
+    done
+}
+
+build_libssh2() {
+    local archive src sdk arch bld stage sdkroot
+    archive=$(fetch "$LIBSSH2_URL" "$LIBSSH2_SHA256")
+    src=$BUILD/src/libssh2
+    unpack "$archive" "$src"
+    for sdk in $PLATFORMS; do
+        sdkroot=$(sdk_path "$sdk")
+        for arch in $(archs_of "$sdk"); do
+            log "libssh2 $LIBSSH2_VERSION-dev ${LIBSSH2_COMMIT:0:12} ($sdk $arch)"
+            bld=$BUILD/libssh2-$sdk-$arch
+            stage=$BUILD/stage/$sdk-$arch
+            cmake_ios "$src" "$bld" "$sdk" "$arch" \
+                -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON \
+                -DBUILD_EXAMPLES=OFF -DBUILD_TESTING=OFF -DLIBSSH2_BUILD_DOCS=OFF \
+                -DLIBSSH2_USE_PKGCONFIG=OFF -DLIBSSH2_USE_CMAKECONFIG=OFF \
+                -DCRYPTO_BACKEND=OpenSSL \
+                -DOPENSSL_INCLUDE_DIR="$stage/include" \
+                -DOPENSSL_SSL_LIBRARY="$stage/lib/libssl.a" \
+                -DOPENSSL_CRYPTO_LIBRARY="$stage/lib/libcrypto.a" \
+                -DENABLE_ZLIB_COMPRESSION=ON \
+                -DZLIB_INCLUDE_DIR="$sdkroot/usr/include" -DZLIB_LIBRARY="$sdkroot/usr/lib/libz.tbd"
+            cmake --install "$bld" >>"$bld.build.log" 2>&1 || die "install failed, see $bld.build.log"
+        done
+        link_dylib "$sdk" libssh2 "$BUILD/libssh2-$sdk.dylib" \
+            -compatibility_version 1.0.0 -current_version "$LIBSSH2_VERSION" \
+            -Wl,-all_load "$BUILD/stage/$sdk-@ARCH@/lib/libssh2.a" \
+            -framework openssl -lz '-Wl,-exported_symbol,_libssh2_*'
+        make_framework "$sdk" libssh2 "$LIBSSH2_VERSION" "$BUILD/libssh2-$sdk.dylib"
+    done
+}
+
+# Prints the curl tool's C files (relative to src/) as listed in src/Makefile.inc.
+curl_tool_sources() {
+    local inc=$1/src/Makefile.inc
+    for var in CURL_CFILES TOOLX_CFILES; do
+        awk -v var="$var" '
+            $1 == var && $2 == "=" { on = 1; next }
+            on && /^[[:space:]]*$/ { exit }
+            on { gsub(/\\/, ""); for (i = 1; i <= NF; i++) if ($i ~ /\.c$/) print $i }
+        ' "$inc"
+    done
+    echo tool_hugehelp.c # generated, shipped in the release tarball
+}
+
+build_curl() {
+    local archive src sdk arch bld stage sdkroot obj file
+    archive=$(fetch "$CURL_URL" "$CURL_SHA256")
+    verify_signature "$archive" "$CURL_URL.asc" "$CURL_KEY" "$CURL_FPR"
+    src=$BUILD/src/curl
+    unpack "$archive" "$src"
+    (cd "$src" && patch -p1 --quiet <"$NATIVE/patches/curl-$CURL_VERSION-tool-threadlocal.patch") ||
+        die "curl patch does not apply"
+    for sdk in $PLATFORMS; do
+        sdkroot=$(sdk_path "$sdk")
+        for arch in $(archs_of "$sdk"); do
+            log "curl $CURL_VERSION ($sdk $arch)"
+            bld=$BUILD/curl-$sdk-$arch
+            stage=$BUILD/stage/$sdk-$arch
+            # libcurl with OpenSSL for TLS and the iOS trust store (Apple SecTrust) for
+            # certificates: no CA bundle, no OpenSSL config file.
+            cmake_ios "$src" "$bld" "$sdk" "$arch" \
+                -DCMAKE_PROJECT_INCLUDE="$NATIVE/ios-stdio.cmake" \
+                -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DBUILD_CURL_EXE=OFF \
+                -DBUILD_TESTING=OFF -DBUILD_EXAMPLES=OFF -DBUILD_LIBCURL_DOCS=OFF \
+                -DBUILD_MISC_DOCS=OFF -DENABLE_CURL_MANUAL=OFF -DCURL_DISABLE_INSTALL=ON \
+                -DCURL_ENABLE_EXPORT_TARGET=OFF -DCURL_USE_PKGCONFIG=OFF -DCURL_USE_CMAKECONFIG=OFF \
+                -DCURL_USE_OPENSSL=ON -DOPENSSL_USE_STATIC_LIBS=ON \
+                -DOPENSSL_INCLUDE_DIR="$stage/include" \
+                -DOPENSSL_SSL_LIBRARY="$stage/lib/libssl.a" \
+                -DOPENSSL_CRYPTO_LIBRARY="$stage/lib/libcrypto.a" \
+                -DUSE_APPLE_SECTRUST=ON -DCURL_CA_BUNDLE=none -DCURL_CA_PATH=none \
+                -DCURL_DISABLE_OPENSSL_AUTO_LOAD_CONFIG=ON \
+                -DCURL_USE_LIBSSH2=ON \
+                -DLIBSSH2_INCLUDE_DIR="$stage/include" -DLIBSSH2_LIBRARY="$stage/lib/libssh2.a" \
+                -DCURL_ZLIB=ON -DZLIB_INCLUDE_DIR="$sdkroot/usr/include" \
+                -DZLIB_LIBRARY="$sdkroot/usr/lib/libz.tbd" \
+                -DCURL_USE_LIBPSL=OFF -DUSE_LIBIDN2=OFF -DUSE_NGHTTP2=OFF \
+                -DCURL_BROTLI=OFF -DCURL_ZSTD=OFF -DCURL_USE_GSSAPI=OFF \
+                -DCURL_DISABLE_LDAP=ON -DENABLE_THREADED_RESOLVER=ON
+            # The curl tool, as a function curl_main() that ios_system calls.
+            obj=$bld/tool
+            mkdir -p "$obj/toolx"
+            : >"$bld.objs"
+            for file in $(curl_tool_sources "$src"); do
+                # The entry point keeps default visibility so that the dylib can export it.
+                local extra=(-fvisibility=hidden)
+                [ "$file" = tool_main.c ] && extra=(-fvisibility=default -Dmain=curl_main)
+                cc "$sdk" "$arch" -c -O2 "${extra[@]}" "-ffile-prefix-map=$WORK=." \
+                    -DHAVE_CONFIG_H -DCURL_STATICLIB -DUSE_MANUAL \
+                    -I"$bld/lib" -I"$src/include" -I"$src/lib" -I"$src/src" \
+                    -include "$NATIVE/ios_command.h" \
+                    -o "$obj/${file%.c}.o" "$src/src/$file" 2>>"$bld.tool.log" ||
+                    die "compile failed: $file, see $bld.tool.log"
+                echo "$obj/${file%.c}.o" >>"$bld.objs"
+            done
+        done
+        link_dylib "$sdk" curl_ios "$BUILD/curl_ios-$sdk.dylib" \
+            -compatibility_version 1.0.0 -current_version "$CURL_VERSION" \
+            "@objs:$BUILD/curl-$sdk-@ARCH@.objs" "$BUILD/curl-$sdk-@ARCH@/lib/libcurl.a" \
+            -framework openssl -framework libssh2 -framework ios_system \
+            -framework Security -framework CoreFoundation -lz \
+            -Wl,-exported_symbol,_curl_main
+        make_framework "$sdk" curl_ios "$CURL_VERSION" "$BUILD/curl_ios-$sdk.dylib"
+    done
+}
+
+build_tar() {
+    local archive src sdk arch bld sdkroot obj file
+    archive=$(fetch "$LIBARCHIVE_URL" "$LIBARCHIVE_SHA256")
+    verify_signature "$archive" "$LIBARCHIVE_URL.asc" "$LIBARCHIVE_KEY" "$LIBARCHIVE_FPR"
+    src=$BUILD/src/libarchive
+    unpack "$archive" "$src"
+    (cd "$src" && patch -p1 --quiet <"$NATIVE/patches/libarchive-$LIBARCHIVE_VERSION-ios-stdio.patch") ||
+        die "libarchive patch does not apply"
+    for sdk in $PLATFORMS; do
+        sdkroot=$(sdk_path "$sdk")
+        for arch in $(archs_of "$sdk"); do
+            log "libarchive $LIBARCHIVE_VERSION ($sdk $arch)"
+            bld=$BUILD/libarchive-$sdk-$arch
+            # Formats and filters from the SDK's own libraries. No fork/spawn: external
+            # filter programs cannot run in the app sandbox, so they are not built in.
+            # No statfs/statvfs (a required-reason disk space API): libarchive then uses
+            # its generic file system probe, which only loses I/O size tuning.
+            cmake_ios "$src" "$bld" "$sdk" "$arch" \
+                -DCMAKE_PROJECT_INCLUDE="$NATIVE/ios-stdio.cmake" \
+                -DBUILD_SHARED_LIBS=OFF -DENABLE_INSTALL=OFF -DENABLE_TEST=OFF \
+                -DENABLE_TAR=OFF -DENABLE_CPIO=OFF -DENABLE_CAT=OFF -DENABLE_UNZIP=OFF \
+                -DENABLE_WERROR=OFF -DENABLE_OPENSSL=OFF -DENABLE_MBEDTLS=OFF -DENABLE_NETTLE=OFF \
+                -DENABLE_LIBB2=OFF -DENABLE_LZ4=OFF -DENABLE_LZO=OFF -DENABLE_LZMA=OFF -DENABLE_ZSTD=OFF \
+                -DENABLE_EXPAT=OFF -DENABLE_BSDXML=OFF -DENABLE_PCREPOSIX=OFF -DENABLE_PCRE2POSIX=OFF \
+                -DENABLE_LIBGCC=OFF -DENABLE_ACL=OFF -DENABLE_XATTR=ON -DENABLE_ICONV=ON \
+                -DENABLE_ZLIB=ON -DZLIB_INCLUDE_DIR="$sdkroot/usr/include" \
+                -DZLIB_LIBRARY="$sdkroot/usr/lib/libz.tbd" \
+                -DENABLE_BZip2=ON -DBZIP2_INCLUDE_DIR="$sdkroot/usr/include" \
+                -DBZIP2_LIBRARIES="$sdkroot/usr/lib/libbz2.tbd" \
+                -DENABLE_LIBXML2=ON -DLIBXML2_INCLUDE_DIR="$sdkroot/usr/include/libxml2" \
+                -DLIBXML2_LIBRARY="$sdkroot/usr/lib/libxml2.tbd" \
+                -DHAVE_FORK=0 -DHAVE_VFORK=0 -DHAVE_POSIX_SPAWNP=0 \
+                -DHAVE_STATFS=0 -DHAVE_FSTATFS=0 -DHAVE_STATVFS=0 -DHAVE_FSTATVFS=0
+            grep -Eq '^#define HAVE_(FORK|VFORK|POSIX_SPAWNP|STATFS|FSTATFS|STATVFS|FSTATVFS) 1' \
+                "$bld/config.h" && die "libarchive was configured with process spawning or statfs"
+            # bsdtar, as a function tar_main() that ios_system calls.
+            obj=$bld/bsdtar
+            mkdir -p "$obj"
+            : >"$bld.objs"
+            for file in tar/bsdtar.c tar/cmdline.c tar/creation_set.c tar/read.c tar/subst.c \
+                tar/util.c tar/write.c libarchive_fe/lafe_err.c libarchive_fe/lafe_explicit_bzero.c \
+                libarchive_fe/lafe_setmode.c libarchive_fe/line_reader.c libarchive_fe/passphrase.c; do
+                # The entry point keeps default visibility so that the dylib can export it.
+                local extra=(-fvisibility=hidden)
+                [ "$file" = tar/bsdtar.c ] && extra=(-fvisibility=default -Dmain=tar_main)
+                cc "$sdk" "$arch" -c -O2 "${extra[@]}" "-ffile-prefix-map=$WORK=." \
+                    -DHAVE_CONFIG_H -DLIBARCHIVE_STATIC \
+                    -I"$bld" -I"$src/libarchive" -I"$src/libarchive_fe" -I"$src/tar" \
+                    -include "$NATIVE/ios_command.h" \
+                    -o "$obj/$(basename "${file%.c}").o" "$src/$file" 2>>"$bld.tool.log" ||
+                    die "compile failed: $file, see $bld.tool.log"
+                echo "$obj/$(basename "${file%.c}").o" >>"$bld.objs"
+            done
+        done
+        link_dylib "$sdk" tar "$BUILD/tar-$sdk.dylib" \
+            -compatibility_version 1.0.0 -current_version "$LIBARCHIVE_VERSION" \
+            "@objs:$BUILD/libarchive-$sdk-@ARCH@.objs" \
+            "$BUILD/libarchive-$sdk-@ARCH@/libarchive/libarchive.a" \
+            -framework ios_system -lz -lbz2 -lxml2 -liconv \
+            -Wl,-exported_symbol,_tar_main
+        make_framework "$sdk" tar "$LIBARCHIVE_VERSION" "$BUILD/tar-$sdk.dylib"
+    done
+}
+
+# --- Checks ----------------------------------------------------------------------------------
+
+# Required-reason API categories a binary uses (Apple's list, "Describing use of required
+# reason API").
+used_categories() {
+    local bin=$1 undef text
+    # shellcheck disable=SC2016 # a literal $ in the symbol suffix
+    undef=$(nm -u -arch all "$bin" 2>/dev/null | sed 's/\$INODE64$//' | sort -u)
+    text=$(strings -a "$bin")
+    has() { grep -Eq "^_($1)\$" <<<"$undef"; }
+    if has 'stat|fstat|lstat|fstatat|getattrlist|getattrlistbulk|fgetattrlist|getattrlistat'; then
+        echo FileTimestamp
+    fi
+    if has 'statfs|statvfs|fstatfs|fstatvfs|getattrlist|fgetattrlist|getattrlistat'; then
+        echo DiskSpace
+    fi
+    if has mach_absolute_time || grep -qx systemUptime <<<"$text"; then
+        echo SystemBootTime
+    fi
+    if grep -q NSUserDefaults <<<"$undef"; then
+        echo UserDefaults
+    fi
+    if grep -qx activeInputModes <<<"$text"; then
+        echo ActiveKeyboards
+    fi
+}
+
+check_privacy() {
+    local name=$1 sdk bin category
+    for sdk in $PLATFORMS; do
+        bin=$(framework_dir "$sdk" "$name")/$name
+        for category in $(used_categories "$bin"); do
+            case " $(privacy_reasons "$name") " in
+                *" $category:"*) ;;
+                *) die "$name uses NSPrivacyAccessedAPICategory$category but does not declare it" ;;
+            esac
+        done
+    done
+}
+
+expect() { # expect DESCRIPTION COMMAND...: fail with DESCRIPTION when COMMAND fails
+    local what=$1
+    shift
+    "$@" >/dev/null 2>&1 || die "check failed: $what"
+}
+
+check_outputs() {
+    local sdk dir
+    for sdk in $PLATFORMS; do
+        dir=$BUILD/frameworks/$sdk
+        expect "OpenSSL $OPENSSL_VERSION ($sdk)" grep -aq "OpenSSL $OPENSSL_VERSION " "$dir/openssl.framework/openssl"
+        expect "no OpenSSL 1.x left ($sdk)" sh -c "! grep -aq 'OpenSSL 1\.' '$dir/openssl.framework/openssl'"
+        expect "libssh2 version ($sdk)" grep -aq "SSH-2.0-libssh2_$LIBSSH2_VERSION" "$dir/libssh2.framework/libssh2"
+        expect "libssh2 links the new OpenSSL ($sdk)" sh -c "otool -L '$dir/libssh2.framework/libssh2' | grep -q '@rpath/openssl.framework/openssl'"
+        expect "libcurl $CURL_VERSION ($sdk)" grep -aq "$CURL_VERSION" "$dir/curl_ios.framework/curl_ios"
+        expect "curl_ios links openssl, libssh2, ios_system ($sdk)" sh -c "
+            otool -L '$dir/curl_ios.framework/curl_ios' > '$BUILD/otool.txt' &&
+            grep -q '@rpath/openssl.framework/openssl' '$BUILD/otool.txt' &&
+            grep -q '@rpath/libssh2.framework/libssh2' '$BUILD/otool.txt' &&
+            grep -q '@rpath/ios_system.framework/ios_system' '$BUILD/otool.txt'"
+        expect "curl_ios exports curl_main ($sdk)" sh -c "nm -gU '$dir/curl_ios.framework/curl_ios' | grep -q ' _curl_main\$'"
+        expect "libarchive $LIBARCHIVE_VERSION ($sdk)" grep -aq "libarchive $LIBARCHIVE_VERSION" "$dir/tar.framework/tar"
+        expect "tar exports tar_main ($sdk)" sh -c "nm -gU '$dir/tar.framework/tar' | grep -q ' _tar_main\$'"
+    done
+    expect "device slices are arm64" sh -c "lipo -archs '$BUILD/frameworks/iphoneos/curl_ios.framework/curl_ios' | grep -qx arm64"
+    expect "simulator slices are arm64 and x86_64" sh -c "lipo -archs '$BUILD/frameworks/iphonesimulator/curl_ios.framework/curl_ios' | grep -qx 'x86_64 arm64'"
+}
+
+# --- Main ------------------------------------------------------------------------------------
+
+log "Work directory: $WORK"
+prepare_prebuilt
+build_openssl
+build_libssh2
+build_curl
+build_tar
+
+for name in $FRAMEWORKS; do
+    check_privacy "$name"
+done
+check_outputs
+
+STAGING=$BUILD/xcframeworks
+mkdir -p "$STAGING"
+for name in $FRAMEWORKS; do
+    xcodebuild -create-xcframework \
+        -framework "$(framework_dir iphoneos "$name")" \
+        -framework "$(framework_dir iphonesimulator "$name")" \
+        -output "$STAGING/$name.xcframework" >/dev/null || die "xcframework failed: $name"
+    if [ -n "${DUSK_NATIVE_SIGN:-}" ]; then
+        codesign --timestamp --sign "$DUSK_NATIVE_SIGN" "$STAGING/$name.xcframework" ||
+            die "codesign failed: $name"
+    fi
+done
+
+rm -rf "$OUT"
+mkdir -p "$(dirname "$OUT")"
+mv "$STAGING" "$OUT"
+echo "$STAMP" >"$OUT/.stamp"
+log "Frameworks are in $OUT"

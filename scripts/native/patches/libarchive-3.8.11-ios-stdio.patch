@@ -1,0 +1,62 @@
+--- a/libarchive/archive_read_open_filename.c
++++ b/libarchive/archive_read_open_filename.c
+@@ -285,7 +285,7 @@
+ 		 * API is intended to be a little smarter for folks who
+ 		 * want easy handling of the common case.
+ 		 */
+-		fd = 0;
++		fd = fileno(stdin);
+ #if defined(__CYGWIN__) || defined(_WIN32)
+ 		setmode(0, O_BINARY);
+ #endif
+@@ -421,7 +421,7 @@
+ 	 * Don't close file descriptors not opened or ones pointing referring
+ 	 * to `FNT_STDIN`.
+ 	 */
+-	if (fd != -1 && fd != 0)
++	if (fd != -1 && mine->filename_type != FNT_STDIN)
+ 		close(fd);
+ 	return (ARCHIVE_FATAL);
+ }
+--- a/libarchive/archive_write_open_fd.c
++++ b/libarchive/archive_write_open_fd.c
+@@ -107,7 +107,7 @@
+ 		 * or stdout, pad the last block, otherwise leave it
+ 		 * unpadded. */
+ 		if (S_ISCHR(st.st_mode) || S_ISBLK(st.st_mode) ||
+-		    S_ISFIFO(st.st_mode) || (mine->fd == 1))
++		    S_ISFIFO(st.st_mode) || (mine->fd == fileno(stdout)))
+ 			/* Last block will be fully padded. */
+ 			archive_write_set_bytes_in_last_block(a, 0);
+ 		else
+--- a/libarchive/archive_write_open_filename.c
++++ b/libarchive/archive_write_open_filename.c
+@@ -77,7 +77,7 @@
+ {
+ 
+ 	if (filename == NULL || filename[0] == '\0')
+-		return (archive_write_open_fd(a, 1));
++		return (archive_write_open_fd(a, fileno(stdout)));
+ 
+ 	return (open_filename(a, 1, filename));
+ }
+@@ -87,7 +87,7 @@
+ {
+ 
+ 	if (filename == NULL || filename[0] == L'\0')
+-		return (archive_write_open_fd(a, 1));
++		return (archive_write_open_fd(a, fileno(stdout)));
+ 
+ 	return (open_filename(a, 0, filename));
+ }
+--- a/tar/read.c
++++ b/tar/read.c
+@@ -363,7 +363,7 @@
+ 			/* TODO siginfo_printinfo(bsdtar, 0); */
+ 
+ 			if (bsdtar->flags & OPTFLAG_STDOUT)
+-				r = archive_read_data_into_fd(a, 1);
++				r = archive_read_data_into_fd(a, fileno(stdout));
+ 			else
+ 				r = archive_read_extract2(a, entry, writer);
+ 			if (r != ARCHIVE_OK) {
