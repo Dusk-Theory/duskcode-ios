@@ -101,7 +101,10 @@ struct TerminalView: UIViewRepresentable {
             case .right: field.move(1)
             case .up: handle(.up)
             case .down: handle(.down)
-            case .stop: stop()
+            case .home: field.cursor = 0
+            case .end: field.cursor = (field.text ?? "").utf16.count
+            case .pageUp: view?.page(-1)
+            case .pageDown: view?.page(1)
             case let .text(text): field.insertText(text)
             }
         }
@@ -216,6 +219,15 @@ final class ScrollbackView: UITextView {
         attributedText = text
         layoutIfNeeded()
         if atBottom { scrollToEnd() } else { setContentOffset(offset, animated: false) }
+    }
+
+    /// Scroll the scrollback one screen up (-1) or down (1), as PgUp/PgDn do.
+    func page(_ direction: Int) {
+        let step = max(bounds.height - adjustedContentInset.top - adjustedContentInset.bottom - 48, 48)
+        let top = -adjustedContentInset.top
+        let bottom = max(top, contentSize.height + adjustedContentInset.bottom - bounds.height)
+        let y = min(max(contentOffset.y + CGFloat(direction) * step, top), bottom)
+        setContentOffset(CGPoint(x: 0, y: y), animated: true)
     }
 
     func scrollToEnd() {

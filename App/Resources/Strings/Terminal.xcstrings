@@ -649,6 +649,40 @@
         }
       }
     },
+    "key_end" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Line end"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В конец строки"
+          }
+        }
+      }
+    },
+    "key_home" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Line start"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В начало строки"
+          }
+        }
+      }
+    },
     "key_left" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -679,6 +713,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Следующая команда"
+          }
+        }
+      }
+    },
+    "key_page_down" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page down"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Страница вниз"
+          }
+        }
+      }
+    },
+    "key_page_up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page up"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Страница вверх"
           }
         }
       }

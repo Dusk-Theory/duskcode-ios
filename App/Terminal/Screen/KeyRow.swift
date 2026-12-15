@@ -1,53 +1,56 @@
-// The row of terminal keys above the software keyboard: keys a phone keyboard lacks or hides
-// behind a second layer, and Stop.
+// The terminal keys above the software keyboard, laid out like Termux's default extra keys:
+// two compact rows of equal keys, no scrolling. Ctrl-C stops a running command, as in Termux.
 import UIKit
 
 final class KeyRow: UIInputView {
     enum Key: Equatable {
-        case escape, tab, control, left, right, up, down, stop
+        case escape, tab, control, left, right, up, down, home, end, pageUp, pageDown
         case text(String)
     }
 
-    private static let keys: [Key] = [
-        .escape, .tab, .control, .left, .right, .up, .down,
-        .text("|"), .text("~"), .text("/"), .text("-"), .text("*"), .text(">"), .text("&"), .text("$"), .stop,
+    /// Termux's default rows; its ALT slot holds `|`, since the prompt line has no Alt bindings.
+    private static let rows: [[Key]] = [
+        [.escape, .text("/"), .text("-"), .home, .up, .end, .pageUp],
+        [.tab, .control, .text("|"), .left, .down, .right, .pageDown],
     ]
+    private static let rowHeight: CGFloat = 36
 
     var onKey: (Key) -> Void = { _ in }
     private var controlButton: UIButton?
-    private var buttons: [(key: Key, button: UIButton)] = []
+    private var buttons: [UIButton] = []
+    private var controlArmed = false
 
     init() {
-        super.init(frame: CGRect(x: 0, y: 0, width: 0, height: 46), inputViewStyle: .keyboard)
+        let height = Self.rowHeight * CGFloat(Self.rows.count) + 4
+        super.init(frame: CGRect(x: 0, y: 0, width: 0, height: height), inputViewStyle: .keyboard)
         allowsSelfSizing = true
-        let scroll = UIScrollView()
-        scroll.showsHorizontalScrollIndicator = false
-        scroll.translatesAutoresizingMaskIntoConstraints = false
-        let stack = UIStackView()
-        stack.axis = .horizontal
-        stack.spacing = 6
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        for key in Self.keys {
-            let button = Self.button(key)
-            button.addAction(UIAction { [weak self] _ in self?.onKey(key) }, for: .touchUpInside)
-            if key == .control { controlButton = button }
-            buttons.append((key, button))
-            stack.addArrangedSubview(button)
+        let column = UIStackView()
+        column.axis = .vertical
+        column.distribution = .fillEqually
+        column.translatesAutoresizingMaskIntoConstraints = false
+        for keys in Self.rows {
+            let row = UIStackView()
+            row.axis = .horizontal
+            row.distribution = .fillEqually
+            for key in keys {
+                let button = Self.button(key)
+                button.configurationUpdateHandler = { [weak self] in self?.paint($0) }
+                button.addAction(UIAction { [weak self] _ in self?.onKey(key) }, for: .touchUpInside)
+                if key == .control { controlButton = button }
+                buttons.append(button)
+                row.addArrangedSubview(button)
+            }
+            column.addArrangedSubview(row)
         }
-        addSubview(scroll)
-        scroll.addSubview(stack)
+        addSubview(column)
         NSLayoutConstraint.activate([
-            heightAnchor.constraint(equalToConstant: 46),
-            scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
-            scroll.topAnchor.constraint(equalTo: topAnchor),
-            scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
-            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 8),
-            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -8),
-            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 5),
-            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -5),
-            stack.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor, constant: -10),
+            heightAnchor.constraint(equalToConstant: height),
+            column.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 2),
+            column.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -2),
+            column.topAnchor.constraint(equalTo: topAnchor, constant: 2),
+            column.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
         ])
+        applyTheme()
     }
 
     @available(*, unavailable)
@@ -55,26 +58,35 @@ final class KeyRow: UIInputView {
 
     /// Show whether Ctrl is armed.
     func showControl(_ armed: Bool) {
-        controlButton?.configuration?.baseBackgroundColor = armed ? UIColor(Dusk.amber) : UIColor(Dusk.raised)
-        controlButton?.configuration?.baseForegroundColor = armed ? UIColor(Dusk.onAccent) : TerminalPalette.ink
+        controlArmed = armed
+        controlButton?.setNeedsUpdateConfiguration()
     }
 
     /// Keys in the colours of the theme worn now.
     func applyTheme() {
-        for (key, button) in buttons {
-            button.configuration?.baseBackgroundColor = key == .stop ? UIColor(Dusk.red).withAlphaComponent(0.25) : UIColor(Dusk.raised)
-            button.configuration?.baseForegroundColor = key == .stop ? UIColor(Dusk.red) : TerminalPalette.ink
-        }
+        backgroundColor = TerminalPalette.background
+        buttons.forEach { $0.setNeedsUpdateConfiguration() }
+    }
+
+    /// A key's colours: armed Ctrl in the accent, a pressed key lit, the rest bare text.
+    private func paint(_ button: UIButton) {
+        let armed = controlArmed && button === controlButton
+        button.configuration?.baseForegroundColor = armed ? UIColor(Dusk.onAccent) : TerminalPalette.ink
+        button.configuration?.background.backgroundColor = armed ? UIColor(Dusk.amber)
+            : button.isHighlighted ? TerminalPalette.ink.withAlphaComponent(0.15) : .clear
     }
 
     private static func button(_ key: Key) -> UIButton {
-        var config = UIButton.Configuration.filled()
-        config.baseBackgroundColor = key == .stop ? UIColor(Dusk.red).withAlphaComponent(0.25) : UIColor(Dusk.raised)
-        config.baseForegroundColor = key == .stop ? UIColor(Dusk.red) : TerminalPalette.ink
-        config.cornerStyle = .medium
-        config.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12)
+        var config = UIButton.Configuration.plain()
+        config.baseForegroundColor = TerminalPalette.ink
+        config.background.cornerRadius = 6
+        config.contentInsets = NSDirectionalEdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0)
         let (title, label) = Self.title(key)
-        config.attributedTitle = AttributedString(title, attributes: AttributeContainer([.font: TerminalPalette.font()]))
+        let arrow = [Key.left, .right, .up, .down].contains(key)
+        let font = arrow ? UIFont.systemFont(ofSize: 20, weight: .medium)
+            : UIFont.monospacedSystemFont(ofSize: 14, weight: .regular)
+        config.attributedTitle = AttributedString(title, attributes: AttributeContainer([.font: font]))
+        config.titleLineBreakMode = .byClipping
         let button = UIButton(configuration: config)
         button.accessibilityLabel = label
         return button
@@ -83,14 +95,17 @@ final class KeyRow: UIInputView {
     /// What the key shows and what VoiceOver reads.
     private static func title(_ key: Key) -> (String, String) {
         switch key {
-        case .escape: ("esc", "Escape")
-        case .tab: ("tab", "Tab")
-        case .control: ("ctrl", "Control")
+        case .escape: ("ESC", "Escape")
+        case .tab: ("TAB", "Tab")
+        case .control: ("CTRL", "Control")
         case .left: ("←", uiString("key_left", table: .terminal))
         case .right: ("→", uiString("key_right", table: .terminal))
         case .up: ("↑", uiString("key_previous", table: .terminal))
         case .down: ("↓", uiString("key_next", table: .terminal))
-        case .stop: (uiString("stop", table: .common), uiString("stop", table: .common))
+        case .home: ("HOME", uiString("key_home", table: .terminal))
+        case .end: ("END", uiString("key_end", table: .terminal))
+        case .pageUp: ("PGUP", uiString("key_page_up", table: .terminal))
+        case .pageDown: ("PGDN", uiString("key_page_down", table: .terminal))
         case let .text(text): (text, text)
         }
     }
