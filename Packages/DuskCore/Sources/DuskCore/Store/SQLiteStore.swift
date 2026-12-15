@@ -201,6 +201,21 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
         }
     }
 
+    public func folder(chat: Int64) throws -> SessionFolder {
+        let stored = try locked {
+            try db.row("SELECT folder FROM chats WHERE id=?", [.int(chat)]) { $0.optionalString(0) }
+        }
+        guard let stored else { return .none }
+        if stored.isEmpty { return .pending }
+        return ChatFolders.isFolder(stored) ? .ready(stored) : .none
+    }
+
+    public func setFolder(chat: Int64, folder: String) throws {
+        try locked {
+            _ = try db.execute("UPDATE chats SET folder=? WHERE id=?", [.text(folder), .int(chat)])
+        }
+    }
+
     public func delete(_ id: Int64) throws {
         try locked {
             try db.transaction {
@@ -370,7 +385,7 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
     /// split at every "/" scalar, as the file system and sh see it: split by Characters,
     /// "../\u{301}" would be one component. The note is capped in characters
     /// (`Limits.noteCharacters`), as the app's field is. DuskShell checks the path again on
-    /// every use (`validPath`).
+    /// every use (`validPath`). Paths in `chats/` are reserved for the chats' folders.
     static func validProject(_ project: Project) -> Bool {
         let path = project.path
         return !project.name.isBlank
@@ -380,6 +395,7 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
             && !path.unicodeScalars.contains { [Unicode.GeneralCategory.control, .format].contains($0.properties.generalCategory) }
             && path.unicodeScalars.split(separator: "/", omittingEmptySubsequences: false)
                 .allSatisfy { !$0.isEmpty && !$0.elementsEqual(".".unicodeScalars) && !$0.elementsEqual("..".unicodeScalars) }
+            && !ChatFolders.reserves(path)
     }
 
     /// Insert and seal a new project, already validated; return its id.

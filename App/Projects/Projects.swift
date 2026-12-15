@@ -130,7 +130,7 @@ private struct ProjectEditor: View {
         if let failure {
             Text(diagnostic(failure)).font(Dusk.text(15)).foregroundStyle(Dusk.red).padding(.horizontal, 6)
         }
-        SaveButton(enabled: !busy && !checking && !name.isBlank && validPath(folder)) {
+        SaveButton(enabled: !busy && !checking && !name.isBlank && validPath(folder) && !ChatFolders.reserves(folder)) {
             checking = true
             failure = nil
             Task {

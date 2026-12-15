@@ -56,6 +56,14 @@ final class MemoryStore: ChatStore, @unchecked Sendable {
         }
     }
 
+    private var folders: [Int64: String] = [:]
+
+    func folder(chat: Int64) throws -> SessionFolder {
+        lock.withLock { folders[chat].map { .ready($0) } ?? (messages[chat] == nil ? .pending : .none) }
+    }
+
+    func setFolder(chat: Int64, folder: String) throws { lock.withLock { folders[chat] = folder } }
+
     func pinChat(_ id: Int64, pinned: Bool) throws {
         try lock.withLock {
             guard let index = chats.firstIndex(where: { $0.id == id }) else { throw DuskError.missingChat }

@@ -39,7 +39,7 @@ final class ChatViewModel {
     var draft: String { state.flatMap { drafts[$0.active] } ?? "" }
 
     /// `preferences` nil keeps the command mode in memory only (tests).
-    init(engine: Engine = Engine(dependencies: .live(sealer: { try DatabaseKey().sealer() })),
+    init(engine: Engine = Engine(dependencies: .live(sealer: { try DatabaseKey().sealer() }, folders: .app)),
          vault: ProviderVault = ProviderVault(), preferences: ProtectedPreferences? = ProtectedPreferences(),
          database: String? = nil, runs: AgentRuns = AgentRuns()) {
         self.engine = engine

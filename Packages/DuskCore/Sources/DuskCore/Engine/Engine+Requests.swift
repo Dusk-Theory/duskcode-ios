@@ -79,10 +79,14 @@ extension Engine {
         try store.newChat(project: project, created: stamp)
     }
 
-    /// Delete a chat, stopping its turn first.
+    /// Delete a chat, stopping its turn first, then its session folder once the chat is gone.
+    /// Removing the folder is best effort: the chat is deleted either way.
     private func deleteChat(_ chat: Int64, _ store: any ChatStore) throws {
         if let turn, turn.chat == chat { abandon(turn) }
+        let folder = try store.folder(chat: chat)
         try store.delete(chat)
+        guard let folders = dependencies.folders, case let .ready(path) = folder else { return }
+        if chat < 0 { folders.removeTemporary(path) } else { try? folders.remove(path) }
     }
 
     private func configure(_ requested: Settings, remote: Bool, key: String?, _ store: any ChatStore) throws {

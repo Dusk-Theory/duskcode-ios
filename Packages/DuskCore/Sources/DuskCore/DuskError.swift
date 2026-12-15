@@ -60,6 +60,8 @@ extension DuskError {
     public static let streamFailed = DuskError("dusk.stream_failed")
     public static let tooLarge = DuskError("dusk.too_large")
     public static let missingChat = DuskError("dusk.missing_chat")
+    /// A chat's session folder cannot be made or entered (`ChatFolders`).
+    public static let chatFolder = DuskError("dusk.chat_folder")
 
     public static func window(_ tokens: Int) -> DuskError { DuskError("dusk.window:\(tokens)") }
     public static func http(_ status: Int) -> DuskError { DuskError("dusk.http:\(status)") }

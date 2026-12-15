@@ -15,6 +15,11 @@ struct Sheet: View {
     let jump: (Int) -> Void
     let show: (Page?) -> Void
 
+    @Environment(\.openURL) private var openURL
+
+    /// The active chat's session folder, if it has one yet.
+    private var folder: String? { s.chats.first { $0.id == s.active }?.folder }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -132,6 +137,9 @@ struct Sheet: View {
         case .chat:
             SheetOption(icon: "folder", title: uiString("projects", table: .common), hint: s.project?.name) { show(.projects) }
             SheetOption(icon: "diff", title: uiString("changes", table: .activity)) { show(.changes) }
+            if let folder, let url = ChatFolders.filesURL(folder) {
+                SheetOption(icon: "folder", title: uiString("chat_folder", table: .chat), hint: folder) { openURL(url) }
+            }
             if !s.messages.isEmpty {
                 SheetOption(icon: "magnifying_glass", title: uiString("navigator", table: .chat)) { show(.navigator) }
             }
@@ -142,7 +150,8 @@ struct Sheet: View {
         case .rename:
             RenamePage(initial: s.title) { run(.rename(text: $0)) }
         case .delete:
-            Text(uiString("delete_hint", table: .chat, s.title))
+            Text(uiString("delete_hint", table: .chat, s.title)
+                 + (folder.map { "\n\n" + uiString("delete_folder_hint", table: .chat, $0) } ?? ""))
                 .font(Dusk.text(16))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 6)

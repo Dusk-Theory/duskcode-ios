@@ -16,6 +16,7 @@ private let core: Set<String> = [
     "cancelled", "stopped", "unavailable", "not_open", "crash", "missing_chat", "empty_title", "too_large",
     "generation", "stream_failed", "server_timeout", "connection", "window", "http", "status", "catalog",
     "empty_catalog", "empty_response", "unknown_tool", "missing_command", "invalid_command", "result_too_large",
+    "chat_folder",
 ]
 
 /// The text to show for an error message: "dusk.…" codes (with their ":" arguments) become

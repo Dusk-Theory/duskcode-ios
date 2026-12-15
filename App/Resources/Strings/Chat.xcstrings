@@ -52,6 +52,23 @@
         }
       }
     },
+    "chat_folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chat folder"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Папка чата"
+          }
+        }
+      }
+    },
     "chat_list" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -201,6 +218,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить чат"
+          }
+        }
+      }
+    },
+    "delete_folder_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its folder %1$@ and every file in it will be deleted too."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Папка чата %1$@ и все файлы в ней тоже будут удалены."
           }
         }
       }

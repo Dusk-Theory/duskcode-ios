@@ -42,12 +42,14 @@ public actor Engine {
         public var textStats: @Sendable (_ text: String) -> Int64?
         /// The current time, for the times stored with messages and chats.
         public var now: @Sendable () -> Date
+        /// Where chats keep their files; nil makes none (tests).
+        public var folders: ChatFolders?
 
         public init(openStore: @escaping @Sendable (_ path: String) throws -> any ChatStore,
                     provider: any ChatProvider, tokens: any TokenCounter, planner: any ContextPlanner,
                     markdown: any MarkdownParser, differ: any Differ,
                     textStats: @escaping @Sendable (_ text: String) -> Int64?,
-                    now: @escaping @Sendable () -> Date = { Date() }) {
+                    now: @escaping @Sendable () -> Date = { Date() }, folders: ChatFolders? = nil) {
             self.openStore = openStore
             self.provider = provider
             self.tokens = tokens
@@ -56,11 +58,12 @@ public actor Engine {
             self.differ = differ
             self.textStats = textStats
             self.now = now
+            self.folders = folders
         }
 
         /// The real subsystems. `sealer` is asked for the database key each time the store
         /// opens; the app reads it from the Keychain.
-        public static func live(sealer: @escaping @Sendable () throws -> Sealer) -> Dependencies {
+        public static func live(sealer: @escaping @Sendable () throws -> Sealer, folders: ChatFolders? = nil) -> Dependencies {
             let tokens = O200kTokenCounter()
             let provider = OpenAIProvider(tokens: tokens, planner: DefaultContextPlanner(tokens: tokens))
             return Dependencies(
@@ -70,7 +73,8 @@ public actor Engine {
                 planner: DefaultContextPlanner(tokens: tokens, tools: { provider.tools(termux: $0) }),
                 markdown: DuskMarkdownParser(),
                 differ: LineDiffer(),
-                textStats: { TextStats.count($0) }
+                textStats: { TextStats.count($0) },
+                folders: folders
             )
         }
     }

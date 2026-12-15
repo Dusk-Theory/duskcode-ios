@@ -40,6 +40,11 @@ public protocol ChatStore: AnyObject, Sendable {
     func rename(_ id: Int64, title: String) throws
     /// Pin a chat to the top of `list()` or unpin it. `dusk.missing_chat` when it does not exist.
     func pinChat(_ id: Int64, pinned: Bool) throws
+    /// The chat's session folder. A stored value that is not a `chats/<name>` folder reads
+    /// as `.none`, so a forged one is never used as a path.
+    func folder(chat: Int64) throws -> SessionFolder
+    /// Record the folder made for the chat.
+    func setFolder(chat: Int64, folder: String) throws
     /// Delete the chat with its messages and actions. When it was the last chat a new empty
     /// one is created; when it was active the newest remaining chat becomes active.
     func delete(_ id: Int64) throws

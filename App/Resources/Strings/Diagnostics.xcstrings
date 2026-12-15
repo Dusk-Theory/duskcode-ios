@@ -52,6 +52,23 @@
         }
       }
     },
+    "core_chat_folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The chat's folder could not be created. Check that workspace/chats is an ordinary folder, not a link."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось создать папку чата. Проверьте, что workspace/chats — обычная папка, а не ссылка."
+          }
+        }
+      }
+    },
     "core_connection" : {
       "extractionState" : "manual",
       "localizations" : {

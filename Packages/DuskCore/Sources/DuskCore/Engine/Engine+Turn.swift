@@ -50,7 +50,12 @@ extension Engine {
         }
         history = zip(history, plan.keep).filter(\.1).map(\.0)
         let trimAt = try store.policy(chat: chat).threshold
-        settings.prompt = plan.prompt
+        // Made before the message is stored, so a failure leaves nothing half done.
+        let folder = try sessionFolder(chat, store)
+        let saved = chat > 0 ? folder : nil
+        var prompt = [plan.prompt]
+        if let saved { prompt.append(Self.folderNote(saved, inProject: project != nil)) }
+        settings.prompt = prompt.filter { !$0.isEmpty }.joined(separator: "\n\n")
         if let project { settings.termux = project.termux }
         let model = settings.remoteModel
         let detail = dependencies.textStats(text).map { "dusk.stats:\($0):\(tokens):\(model)" } ?? model
@@ -81,9 +86,32 @@ extension Engine {
             await self?.finish(turn: serial, result)
         }
         let now = ContinuousClock.now
-        turn = Turn(serial: serial, chat: chat, message: message, root: project?.path ?? "",
+        turn = Turn(serial: serial, chat: chat, message: message, root: project?.path ?? saved ?? "",
                     endpoint: settings.endpoint, model: model, detail: detail, started: now, task: task,
                     announced: now)
+    }
+
+    /// The chat's session folder, made at its first send; nil for a chat without one.
+    func sessionFolder(_ chat: Int64, _ store: any ChatStore) throws -> String? {
+        guard let folders = dependencies.folders else { return nil }
+        switch try store.folder(chat: chat) {
+        case .none:
+            return nil
+        case let .ready(folder):
+            if chat > 0 { try folders.restore(folder) }
+            return folder
+        case .pending:
+            let folder = chat < 0 ? try folders.createTemporary() : try folders.create(on: dependencies.now())
+            try store.setFolder(chat: chat, folder: folder)
+            return folder
+        }
+    }
+
+    /// The system prompt's line about a saved chat's folder.
+    static func folderNote(_ folder: String, inProject: Bool) -> String {
+        "This chat's folder is \(folder) in the workspace. Save the files you download or make for this "
+            + "chat there; files the user attaches are in its \(ChatFolders.sources)/ folder. "
+            + (inProject ? "Commands start in the project folder." : "Commands start in the chat's folder.")
     }
 
     /// One event of the running completion (`App::collect`).
