@@ -1,7 +1,7 @@
 // image_search: freely licensed pictures from Wikimedia Commons, each with its licence and
 // author, so the answer can credit them. Nothing is downloaded here: the model shows a
-// picture with a lone `![…](url)` line, which the user loads with a tap (D22), or with
-// display_image.
+// picture with a lone `![…](url)` line, which loads by itself because its URL is in this
+// result (`ImageTrust`, D22), or with display_image.
 import Foundation
 
 public struct ImageSearchTool: ConnectorTool {

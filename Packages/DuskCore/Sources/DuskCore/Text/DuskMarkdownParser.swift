@@ -100,8 +100,9 @@ struct MarkdownDocumentBuilder {
     }
 
     /// A paragraph that is one `![alt](https://…)` and nothing else becomes an "image" block:
-    /// `runs[0]` holds the alt text and, as its link, the image URL. The app draws it as a
-    /// card that loads only when tapped (D22); an image inside text stays its alt text.
+    /// `runs[0]` holds the alt text and, as its link, the image URL. The app loads it by
+    /// itself only when a tool result held that URL, else on a tap (`ImageTrust`, D22); an
+    /// image inside text stays its alt text.
     static func loneImage(_ paragraph: Paragraph) -> MarkdownBlock? {
         let parts = paragraph.children.filter { child in
             !(child is SoftBreak || child is LineBreak || (child as? Markdown.Text)?.string.isBlank == true)

@@ -1,6 +1,6 @@
-// Images from the web for cards the user tapped (D22: nothing loads by itself): fetched
-// with the connectors' `WebClient`, checked and downsampled by `ImageDecoder`, and kept in
-// capped caches, in memory and on disk, so an image once loaded still shows offline.
+// Images from the web for Markdown image cards, tapped or trusted (`ImageTrust`, D22):
+// fetched with the connectors' `WebClient`, checked and downsampled by `ImageDecoder`, and
+// kept in capped caches, in memory and on disk, so an image once loaded still shows offline.
 import CryptoKit
 import Foundation
 

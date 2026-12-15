@@ -1,5 +1,5 @@
 // Draws `[MarkdownBlock]`: text, lists, quotes and rules; tables and code cards (collapse,
-// wrap, copy and run) have their own files, image cards (tap to load) live in Connectors/.
+// wrap, copy and run) have their own files, image cards (`RemoteImageCard`) live in Connectors/.
 import DuskCore
 import SwiftUI
 
@@ -84,8 +84,8 @@ struct ResponseText: View {
             case "table":
                 MarkdownTable(rows: block.rows, alignments: block.alignments, theme: theme).equatable()
             case "image":
-                if let run = block.runs.first, let url = run.link.flatMap(URL.init(string:)) {
-                    RemoteImageCard(url: url, alt: run.text)
+                if let run = block.runs.first, let link = run.link, let url = URL(string: link) {
+                    RemoteImageCard(url: url, alt: run.text, trusted: WebImages.trusted(link, in: s))
                 }
             default:
                 Paragraph(block: block, theme: theme).equatable()
