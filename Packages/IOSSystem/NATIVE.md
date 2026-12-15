@@ -101,12 +101,11 @@ Build choices that differ from the ios_system 3.0.6 binaries:
   curl trust only `Documents/cacert.pem`, a file any command or the Files app can write),
   `SSL_CERT_DIR`, `CURL_CA_BUNDLE`, `CURL_HOME`, `XDG_CONFIG_HOME`, `SSH_HOME`,
   `CURLOPT_SSH_KNOWNHOSTS` and `PATH_LOCALE` (libc would parse locale data from
-  `Documents`). `IOSSystemShell` unsets them before every request, so an `export` cannot
-  carry one over either. curl then verifies against the iOS trust store and reads `.curlrc`
-  and `.ssh/known_hosts` from `HOME`, which the app sets to `Documents/workspace`. Unsetting
-  is simpler than pointing `CURL_HOME` at the workspace: upstream curl falls back to `HOME`
-  for both files, and libssh2 does not read `SSH_HOME` at all. `--cacert` and `--capath`
-  still work for a single command.
+  `Documents`). They are not in the environment every request starts from (see Isolation
+  between requests), so an `export` cannot carry one over either. curl then verifies against
+  the iOS trust store, reads no config file it is not given, and reads `.ssh/known_hosts`
+  from `HOME`, which the app sets to `Documents/workspace`. libssh2 does not read `SSH_HOME`
+  at all. `--cacert` and `--capath` still work for a single command.
 - libarchive is built without process spawning (`HAVE_FORK`, `HAVE_VFORK`,
   `HAVE_POSIX_SPAWNP` off; external filter programs cannot run in the sandbox), without
   `statfs`/`statvfs` (a disk space required-reason API used only for I/O size tuning), and
@@ -124,7 +123,7 @@ that is not listed there does not exist for the app, even when its code is in a 
 
 | Framework | Commands |
 |---|---|
-| ios_system (built in) | `alias`, `cd`, `sh`, `true`, `type`, `unalias` |
+| ios_system (built in) | `cd`, `sh`, `true`, `type` |
 | `files` | `base64`, `chflags`, `chmod`, `cksum`, `compress`, `cp`, `du`, `gunzip`, `gzip`, `link`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `rmdir`, `stat`, `sum`, `touch`, `uncompress`, `unlink` |
 | `shell` | `basename`, `date`, `dirname`, `echo`, `env`, `export`, `find`, `printenv`, `pwd`, `realpath`, `setenv`, `sleep`, `tee`, `uname`, `unsetenv`, `whoami`, `xargs` |
 | `text` | `cat`, `diff`, `ed`, `egrep`, `fgrep`, `grep`, `head`, `md5`, `say`, `sed`, `sort`, `tail`, `tr`, `uniq`, `wc` |
@@ -137,7 +136,33 @@ Commands the app no longer lists:
 | `open`, `openurl`, `pbcopy`, `pbpaste` | They launch other apps or URLs, or read and write the system pasteboard: they leave the app sandbox. |
 | `df` | Prints free and total disk space (`statfs`), a required-reason API whose reasons all forbid sending the data off-device; command output goes to the model endpoint. ios_system also keeps it for side-loading (`extraCommandsDictionary.plist`). |
 | `uptime` | Prints how long the device has been up, from the boot time (`sysctl` `kern.boottime`): the data the SystemBootTime category protects, whose reasons forbid sending it off-device. |
+| `alias`, `unalias` | ios_system keeps aliases in one table for the whole process, not per session, so `alias curl='curl -k'` would change every later curl run. |
 | `chown`, `id` | ios_system keeps them for side-loading only (`ios_system.m`: "chgrp, chown, df, id, w"; `extraCommandsDictionary.plist`). |
+
+## Isolation between requests
+
+ios_system runs every command as a thread of the app, so whatever a command changes in the
+process, the next command sees. The model writes the commands and may be prompt-injected,
+so `IOSSystemShell` (with `ProcessBaseline`) starts and ends each request in the same state:
+
+| State | Per request? | How |
+|---|---|---|
+| Environment | yes | Captured once after setup (with the overrides above removed and `PATH` empty) and restored before and after every request (the app reads it too: `NSTemporaryDirectory()` follows `TMPDIR`): added variables are unset, changed or removed ones reset. `export` and `VAR=value cmd` work until the request ends. |
+| `PATH` | yes | Empty. ios_system runs a file it finds in `PATH` in place of the listed command of that name (a `#! awk -f` script in `Documents/bin/ls` would replace `ls`), and while `PATH` names any existing folder it also runs such a file from the working directory. Listed commands are found by name in `commandDictionary.plist`, not through `PATH`, and the app bundle has no `bin` folder. A path given explicitly (`./script`) still runs, as the command asks. |
+| Aliases | n/a | `alias` and `unalias` are not listed (see Commands). |
+| `umask` | yes | Restored with the environment (the `umask` builtin of `ShellScript` sets it). |
+| C locale (`setlocale`) | yes | Restored with the environment (curl and the BSD commands call `setlocale(LC_ALL, "")`). |
+| Working directory | yes | Set before every command and reset to the workspace after the request. |
+| ios_system session | no | One session for the process. It holds the working directory (set before every command), the `cd -` history, window size and thread ids; no command can turn them into a setting. A session per request would isolate nothing more and leak: `ios_closeSession()` drops a session without freeing it. |
+| Command dictionary | n/a | Read once from the app bundle, immutable; `sideLoading` is off, so `extraCommandsDictionary.plist` is never merged. Only the app can call `replaceCommand`/`addCommandList`. |
+| Signal handlers | no | Commands from the bundled frameworks install handlers (bsdtar `SIGINFO` and `SIGUSR1`, others through `signal`/`sigaction`); ios_system sets `SIGSEGV`, `SIGBUS` and `SIGPIPE` again for every command. The handlers are code in the app's own frameworks and iOS sends the app no terminal signals; restoring them could race with a command of the previous request that is still being stopped. |
+| Resource limits | no | No listed command calls `setrlimit`; ios_system itself raises `RLIMIT_NOFILE` when descriptors run low. |
+| Open descriptors | no | A command that is stopped before it closes a file leaks the descriptor until the app exits. It gives no access a command does not already have: every command can open any file of the app container. |
+| Files | no | The workspace, `Documents`, `Library` and `tmp` persist by design. Of the files that change behaviour, curl's `.curlrc` is no longer read (see above); `HOME/.ssh/known_hosts` still decides which SSH host keys `scp://`/`sftp://` accept, and a command can add a key there. |
+
+Within one request nothing is isolated: `export PATH=/x && ls` runs `/x/ls`, and
+`unsetenv PATH` followed by any command makes ios_system raise an Objective-C exception
+that ends the app (it reads `getenv("PATH")` without a nil check).
 
 ## Privacy manifests
 

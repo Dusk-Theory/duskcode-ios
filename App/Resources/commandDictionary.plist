@@ -2,13 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>alias</key>
-	<array>
-		<string>SELF</string>
-		<string>alias_main</string>
-		<string>h</string>
-		<string>no</string>
-	</array>
 	<key>awk</key>
 	<array>
 		<string>awk.framework/awk</string>
@@ -378,13 +371,6 @@
 		<string>SELF</string>
 		<string>type_main</string>
 		<string></string>
-		<string>no</string>
-	</array>
-	<key>unalias</key>
-	<array>
-		<string>SELF</string>
-		<string>unalias_main</string>
-		<string>a</string>
 		<string>no</string>
 	</array>
 	<key>uname</key>

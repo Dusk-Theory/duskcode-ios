@@ -7,6 +7,7 @@
 
 ```text
 App/                    приложение SwiftUI: экраны, оболочки, Keychain, фон, ресурсы
+DuskCodeTests/          тесты, которым нужен процесс приложения (встроенная оболочка)
 Packages/
   DuskCore/             ядро: решения и состояние, без UIKit и SwiftUI
     Sources/DuskCore/   по папке на домен
@@ -75,7 +76,7 @@ App/                                       1
   Markdown/                                5
   Projects/                                1
   Settings/                                5
-  Shell/                                   9
+  Shell/                                  10
   Terminal/                                5
   UI/                                      0
     Theme/                                 1
@@ -106,7 +107,8 @@ App/                                       1
   разрешений, доступ a-Shell. Не здесь: запись настроек, умолчания и проверка (ядро,
   `Config/`), ключ (`Credentials/`).
 - `Shell/` — где выполняются команды: протокол `Shell`, встроенная оболочка ios_system
-  (`IOSSystemShell`, `ShellScript`, `Builtins`), a-Shell через быстрые команды, адаптер
+  (`IOSSystemShell`, `ShellScript`, `Builtins`, `ProcessBaseline` — состояние процесса, с
+  которого начинается каждый запрос), a-Shell через быстрые команды, адаптер
   `Terminal`, вход в папку проекта и опись её файлов, имена сред. Не здесь: решение,
   выполнять ли команду (`Terminal/`), экраны.
 - `Terminal/` — ручной терминал (`TerminalPanel`, `Console`), режим разрешений и решение по
@@ -192,6 +194,11 @@ Packages/IOSSystem/Sources/IOSSystem/      1
 Тесты лежат в папке того же домена, что и код. Общие помощники: `WireFormat.swift`
 (JSON-формат), `Engine/EngineFixture.swift` (движок на памяти и сценарный провайдер),
 `Provider/FixtureServer.swift` (локальный HTTP-сервер).
+
+`DuskCodeTests/` — тесты, которым нужен процесс приложения: цель запускается внутри
+DuskCode (`xcodebuild test`, схема DuskCode), поэтому ios_system и фреймворки грузятся как
+в приложении. Папки повторяют `App/`: `Shell/` проверяет, что один запрос встроенной
+оболочки не меняет следующие.
 
 ### IOSSystem
 

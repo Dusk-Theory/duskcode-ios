@@ -4,6 +4,14 @@
 // ios_getCommandStatus(), timeout and stop through ios_kill(), `sideLoading = false`.
 // ios_system has no shell, so the list operators and a few builtins come from
 // `ShellScript`; see there.
+//
+// Every command runs in the app process, so one request must not change what later ones
+// do. Before and after each request the environment, umask and C locale go back to the
+// state captured after setup (`ProcessBaseline`): an `export` lasts for its own request
+// only. PATH is empty, so only commands of `commandDictionary.plist` run, never a file
+// planted in Documents or Library. `alias` is not listed: ios_system keeps aliases for the
+// whole process. What stays shared between requests (the ios_system session, signal
+// handlers, open descriptors, files) is listed in Packages/IOSSystem/NATIVE.md.
 import Foundation
 import IOSSystem
 
@@ -19,24 +27,32 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
     /// Variables that ios_system's initializeEnvironment() points at Documents or Library, for
     /// a-Shell's layout. Every command and the Files app can write there, so a planted file
     /// would decide what curl trusts (a CA file in SSL_CERT_FILE, SSL_CERT_DIR or
-    /// CURL_CA_BUNDLE replaces the iOS trust store), which .curlrc and known_hosts it reads
+    /// CURL_CA_BUNDLE replaces the iOS trust store), which config and known_hosts it reads
     /// (CURL_HOME, XDG_CONFIG_HOME, SSH_HOME, CURLOPT_SSH_KNOWNHOSTS) and which locale data
     /// libc parses (PATH_LOCALE). Without them curl verifies against the iOS trust store and
-    /// finds its config and `.ssh/known_hosts` under HOME, the workspace, and libc uses the
-    /// system locales. They are cleared before every request, so an `export` cannot carry
-    /// one over to later requests.
+    /// finds `.ssh/known_hosts` under HOME, the workspace, and libc uses the system locales.
+    /// They are left out of the baseline, so an `export` cannot carry one over either.
     private static let documentsOverrides = [
         "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "CURL_HOME", "XDG_CONFIG_HOME",
         "SSH_HOME", "CURLOPT_SSH_KNOWNHOSTS", "PATH_LOCALE",
     ]
 
-    /// ios_system keys its sessions by pointer: one for the lifetime of the process.
+    /// ios_system keys its sessions by pointer: one for the lifetime of the process. A fresh
+    /// session per request would isolate nothing more: aliases are process-wide in
+    /// ios_system, the working directory is set before every command, and what else a session
+    /// holds (`cd -` history, thread ids) no command can turn into a setting. It would also
+    /// leak, since ios_closeSession() drops a session without freeing it.
     private nonisolated(unsafe) static let session = UnsafeRawPointer(strdup("duskcode")!)
 
-    private let queue = DispatchQueue(label: "dev.duskcode.ios-system", qos: .userInitiated)
+    /// Commands change process-wide state (working directory, environment), so all
+    /// instances share one queue and one baseline.
+    private static let queue = DispatchQueue(label: "dev.duskcode.ios-system", qos: .userInitiated)
+    /// The process state every request starts from; nil until the first request. Only
+    /// touched on `queue`.
+    private nonisolated(unsafe) static var baseline: ProcessBaseline?
+
     private let lock = NSLock()
     private var current: ShellRun?
-    private var prepared = false
 
     func available() async -> Bool { true }
 
@@ -45,7 +61,7 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         let run = ShellRun(limit: request.outputLimit)
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<ShellOutput, Error>) in
-                queue.async { [self] in
+                Self.queue.async { [self] in
                     if run.reason == .cancelled {
                         continuation.resume(throwing: CancellationError())
                         return
@@ -71,9 +87,8 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
 
     // MARK: On the queue
 
-    private func prepare() {
-        guard !prepared else { return }
-        prepared = true
+    private static func prepare() -> ProcessBaseline {
+        if let baseline { return baseline }
         // Only the frameworks the app bundles; never load code from Documents.
         sideLoading = false
         initializeEnvironment()
@@ -82,12 +97,22 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         setenv("HOME", home, 1)
         setenv("TMPDIR", FileManager.default.temporaryDirectory.path(percentEncoded: false), 1)
         setenv("LC_CTYPE", "UTF-8", 1)
+        for name in Self.documentsOverrides { unsetenv(name) }
+        // initializeEnvironment() puts Documents/bin and Library/bin first in PATH, and
+        // ios_system runs a file it finds in PATH in place of the listed command of that name
+        // (a "#! awk -f" script named `ls`). With any existing folder in PATH it also runs a
+        // file of that name in the working directory. Listed commands are found by name, not
+        // through PATH, and the app bundle has no bin folder: PATH stays empty. ios_system
+        // reads PATH with getenv() and needs it set.
+        setenv("PATH", "", 1)
+        let captured = ProcessBaseline.capture()
+        baseline = captured
+        return captured
     }
 
     private func execute(_ request: ShellRequest, _ run: ShellRun) -> ShellOutput {
         let start = DispatchTime.now()
-        prepare()
-        for name in Self.documentsOverrides { unsetenv(name) }
+        Self.prepare().restore()
         let home = Self.workspace
         var cwd = (request.cwd ?? home).standardizedFileURL
 
@@ -185,6 +210,9 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         thread_stderr = nil
         readers.wait()
         FileManager.default.changeCurrentDirectoryPath(home.path(percentEncoded: false))
+        // Also after the request: the app itself reads the environment and umask between
+        // requests (NSTemporaryDirectory() follows TMPDIR, new files get the umask).
+        Self.prepare().restore()
 
         return run.output(status: status, elapsed: Self.milliseconds(since: start))
     }

@@ -32,7 +32,8 @@ targets:
     dependencies:
       - package: DuskCore
       - package: IOSSystem
-    scheme: {}
+    scheme:
+      testTargets: [DuskCodeTests]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.duskcode.ios
@@ -81,3 +82,17 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+
+  # Tests that need the app process: hosted by DuskCode, so ios_system and the bundled
+  # frameworks and commandDictionary.plist load as in the app.
+  DuskCodeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: DuskCodeTests
+    dependencies:
+      - target: DuskCode
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.duskcode.ios.tests
+        GENERATE_INFOPLIST_FILE: YES
