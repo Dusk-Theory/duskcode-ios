@@ -88,6 +88,12 @@ extension Engine {
         let projects = try store.projects()
         let attached = try store.projectID(chat: active)
         let policy = try store.policy(chat: active)
+        // After every read above, so whatever they found is reported now.
+        let tampering = store.takeTampering()
+        if tampering.contains(.settings) {
+            remote = false
+            key = ""
+        }
         var usage = dependencies.planner.plan(
             settings: settings, remote: remote, history: messages,
             project: attached.flatMap { id in projects.first { $0.id == id } }, policy: policy, draft: 0
@@ -98,7 +104,7 @@ extension Engine {
             active: active, projects: projects, policy: policy, chats: try store.list(), messages: messages,
             settings: settings, usage: usage, remote: remote, hasKey: !key.isEmpty, generating: turn?.chat,
             partial: watched?.partial ?? "", elapsed: turn?.elapsed ?? 0, command: turn?.pending?.command,
-            error: error
+            error: tampering.isEmpty ? error : DuskError.tampered.code
         )
     }
 

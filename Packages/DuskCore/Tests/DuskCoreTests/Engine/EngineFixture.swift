@@ -19,6 +19,7 @@ final class MemoryStore: ChatStore, @unchecked Sendable {
     func settings() throws -> Settings { lock.withLock { preferences } }
     func configure(_ settings: Settings) throws { lock.withLock { preferences = settings } }
     func active() throws -> Int64 { lock.withLock { current } }
+    func takeTampering() -> Tampering { [] }
 
     private func ordered() -> [Chat] {
         chats.sorted {

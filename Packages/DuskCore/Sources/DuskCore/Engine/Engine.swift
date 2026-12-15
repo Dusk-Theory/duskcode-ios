@@ -23,6 +23,10 @@ import Foundation
 ///   `CommandGate`): the engine reports `Command.step` and keeps a command pending for as
 ///   long as nobody answers it, so a pause costs nothing here.
 /// The API key lives only in memory here and never appears in a snapshot.
+///
+/// Records the store reports as changed outside the app (`ChatStore.takeTampering()`) are
+/// announced once as `dusk.tampered` in `Snapshot.error`. Reset settings have no endpoint,
+/// so the engine also disconnects and forgets the key.
 public actor Engine {
     /// The subsystems the engine is built from. Tests pass fakes.
     public struct Dependencies: Sendable {
@@ -50,12 +54,13 @@ public actor Engine {
             self.textStats = textStats
         }
 
-        /// The real subsystems.
-        public static var live: Dependencies {
+        /// The real subsystems. `sealer` is asked for the database key each time the store
+        /// opens; the app reads it from the Keychain.
+        public static func live(sealer: @escaping @Sendable () throws -> Sealer) -> Dependencies {
             let tokens = O200kTokenCounter()
             let provider = OpenAIProvider(tokens: tokens, planner: DefaultContextPlanner(tokens: tokens))
             return Dependencies(
-                openStore: { try SQLiteStore(path: $0) },
+                openStore: { try SQLiteStore(path: $0, sealer: sealer()) },
                 provider: provider,
                 tokens: tokens,
                 planner: DefaultContextPlanner(tokens: tokens, tools: { provider.tools(termux: $0) }),
@@ -79,7 +84,7 @@ public actor Engine {
     /// snapshot carries it.
     var unreported: String?
 
-    public init(dependencies: Dependencies = .live) {
+    public init(dependencies: Dependencies) {
         self.dependencies = dependencies
     }
 

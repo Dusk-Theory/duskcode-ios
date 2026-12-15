@@ -1,14 +1,25 @@
 // Chats, projects and settings in SQLite (`import SQLite3`). The file format is the one
-// Android uses; see Schema.swift.
+// Android uses plus the `seals` table; see Schema.swift.
 import Foundation
 
 /// SQLite-backed `ChatStore`. `path` is a file path or ":memory:".
 ///
 /// One connection; every call holds a lock for its whole duration, so the store is safe to
 /// use from any thread even though the engine calls it from one actor only.
+///
+/// Sealed records: the settings, every chat's stored policy and every project carry a MAC
+/// (`Sealer`), because commands of the built-in shell can write this file. Each read checks
+/// it; a record that fails is replaced by its safe state at once and reported through
+/// `takeTampering()`: settings become `Settings.default` (no endpoint), a policy becomes
+/// `Policy.default`, a project is removed. Messages, actions, titles and the chat–project
+/// links are not sealed: a command can still edit the history, until the shell gets a
+/// file-access policy that keeps it out of Application Support.
 public final class SQLiteStore: ChatStore, @unchecked Sendable {
     let db: SQLiteConnection
     private let lock = NSLock()
+    private let sealer: Sealer
+    /// Records found changed since the last `takeTampering()`.
+    private var tampering: Tampering = []
 
     private static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
@@ -16,7 +27,10 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
         return encoder
     }()
 
-    public init(path: String) throws {
+    /// Open (create, migrate) the database. With `sealer.adopting` every record is sealed
+    /// as found: the one-time step for a database from before sealing (see `Sealer`).
+    public init(path: String, sealer: Sealer) throws {
+        self.sealer = sealer
         db = try SQLiteConnection(path: path)
         try db.batch(Schema.base)
         try db.transaction {
@@ -24,11 +38,14 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
             if try db.userVersion < 2 { try db.batch(Schema.v2) }
             if try db.userVersion < 3 { try db.batch(Schema.v3) }
             if try db.userVersion < 4 { try db.batch(Schema.v4) }
-            let inserted = try db.execute("INSERT OR IGNORE INTO preferences VALUES(1, 1, ?)",
-                                          [.text(Self.json(Settings.default))])
+            try db.batch(Schema.seals)
+            let defaults = try Self.json(Settings.default)
+            let inserted = try db.execute("INSERT OR IGNORE INTO preferences VALUES(1, 1, ?)", [.text(defaults)])
             if inserted > 0 {
                 try db.execute("INSERT INTO chats(title) VALUES ('')")
+                try sealLocked(Self.settingsRecord, [defaults])
             }
+            if sealer.adopting { try adoptLocked() }
         }
     }
 
@@ -46,18 +63,70 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
         try JSONDecoder().decode(type, from: Data(json.utf8))
     }
 
+    // MARK: Seals
+
+    private static let settingsRecord = "settings"
+
+    private static func policyRecord(_ chat: Int64) -> String { "policy:\(chat)" }
+
+    private static func projectRecord(_ id: Int64) -> String { "project:\(id)" }
+
+    /// The sealed fields of a project, as stored.
+    private static func fields(_ project: Project) -> [String] {
+        [project.name, project.path, project.termux ? "1" : "0", project.note]
+    }
+
+    private func sealLocked(_ record: String, _ fields: [String]) throws {
+        try db.execute("INSERT OR REPLACE INTO seals(record,mac) VALUES(?,?)",
+                       [.text(record), .text(sealer.seal(record, fields))])
+    }
+
+    private func unsealLocked(_ record: String) throws {
+        try db.execute("DELETE FROM seals WHERE record=?", [.text(record)])
+    }
+
+    /// Seal every record as it is stored now.
+    private func adoptLocked() throws {
+        try sealLocked(Self.settingsRecord, [db.row("SELECT settings FROM preferences") { try $0.string(0) }])
+        let policies = try db.query("SELECT id,policy FROM chats WHERE policy IS NOT NULL") {
+            (try $0.int64(0), try $0.string(1))
+        }
+        for (chat, json) in policies { try sealLocked(Self.policyRecord(chat), [json]) }
+        for project in try db.query("SELECT id,name,path,termux,note FROM projects", [], Self.project) {
+            try sealLocked(Self.projectRecord(project.id), Self.fields(project))
+        }
+    }
+
+    public func takeTampering() -> Tampering {
+        locked {
+            defer { tampering = [] }
+            return tampering
+        }
+    }
+
     // MARK: Preferences
 
     public func settings() throws -> Settings {
         try locked {
-            let json = try db.row("SELECT settings FROM preferences") { try $0.string(0) }
-            return try Self.decode(Settings.self, json)
+            let (json, mac) = try db.row("""
+                SELECT settings,(SELECT mac FROM seals WHERE record=?) FROM preferences
+                """, [.text(Self.settingsRecord)]) { (try $0.string(0), $0.optionalString(1)) }
+            if sealer.verify(mac, Self.settingsRecord, [json]) { return try Self.decode(Settings.self, json) }
+            try configureLocked(.default)
+            tampering.insert(.settings)
+            return .default
         }
     }
 
     public func configure(_ settings: Settings) throws {
-        try locked {
-            _ = try db.execute("UPDATE preferences SET settings = ?", [.text(Self.json(settings))])
+        try locked { try configureLocked(settings) }
+    }
+
+    private func configureLocked(_ settings: Settings) throws {
+        let json = try Self.json(settings)
+        try db.transaction {
+            try db.execute("UPDATE preferences SET settings = ?", [.text(json)])
+            try sealLocked(Self.settingsRecord, [json])
         }
     }
 
@@ -115,6 +184,7 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
         try locked {
             try db.transaction {
                 try db.execute("DELETE FROM chats WHERE id=?", [.int(id)])
+                try unsealLocked(Self.policyRecord(id))
                 try db.execute("INSERT INTO chats(title) SELECT '' WHERE NOT EXISTS(SELECT 1 FROM chats)")
                 try db.execute("UPDATE preferences SET active=(SELECT MAX(id) FROM chats) WHERE active=?", [.int(id)])
             }
@@ -192,8 +262,11 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
                     [.text(title), .int(chat), .int(through)])
                 guard created == 1 else { throw DuskError.stale }
                 let fork = db.lastInsertRowID
-                try db.execute("UPDATE chats SET (project,policy)=(SELECT project,policy FROM chats WHERE id=?) WHERE id=?",
-                               [.int(chat), .int(fork)])
+                // The policy is copied as verified, never as found: a forged one is not passed on.
+                let policy = try storedPolicyLocked(chat: chat)
+                try db.execute("UPDATE chats SET project=(SELECT project FROM chats WHERE id=?),policy=? WHERE id=?",
+                               [.int(chat), policy.map { .text($0) } ?? .null, .int(fork)])
+                if let policy { try sealLocked(Self.policyRecord(fork), [policy]) }
                 try db.execute("""
                     INSERT INTO messages(chat,role,content,detail,elapsed,pinned)
                     SELECT ?,role,content,detail,elapsed,pinned FROM messages WHERE chat=? AND id<=? ORDER BY id
@@ -219,13 +292,33 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
 
     // MARK: Projects and policy
 
+    /// Projects whose seal verifies; any other project is removed here.
     public func projects() throws -> [Project] {
         try locked {
-            try db.query("SELECT id,name,path,termux,note FROM projects ORDER BY name COLLATE NOCASE") { row in
-                Project(id: try row.int64(0), name: try row.string(1), path: try row.string(2),
-                        termux: try row.bool(3), note: try row.string(4))
+            let rows = try db.query("""
+                SELECT id,name,path,termux,note,mac FROM projects LEFT JOIN seals ON record='project:'||id \
+                ORDER BY name COLLATE NOCASE
+                """) { row in (try Self.project(row), row.optionalString(5)) }
+            var verified: [Project] = []
+            for (project, mac) in rows {
+                let record = Self.projectRecord(project.id)
+                if sealer.verify(mac, record, Self.fields(project)) {
+                    verified.append(project)
+                } else {
+                    try db.transaction {
+                        try db.execute("DELETE FROM projects WHERE id=?", [.int(project.id)])
+                        try unsealLocked(record)
+                    }
+                    tampering.insert(.project)
+                }
             }
+            return verified
         }
+    }
+
+    private static func project(_ row: SQLiteRow) throws -> Project {
+        Project(id: try row.int64(0), name: try row.string(1), path: try row.string(2),
+                termux: try row.bool(3), note: try row.string(4))
     }
 
     public func projectID(chat: Int64) throws -> Int64? {
@@ -267,41 +360,66 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
         let name = project.name.trimmingCharacters(in: .whitespacesAndNewlines)
         try locked {
             try db.transaction {
+                var stored = project
+                stored.name = name
                 if project.id == 0 {
                     let inserted = try db.execute(
                         "INSERT OR IGNORE INTO projects(name,path,termux,note) VALUES(?,?,?,?)",
                         [.text(name), .text(project.path), .bool(project.termux), .text(project.note)])
                     guard inserted == 1 else { throw DuskError.duplicateProject }
-                    try db.execute("UPDATE chats SET project=? WHERE id=?", [.int(db.lastInsertRowID), .int(chat)])
+                    stored.id = db.lastInsertRowID
+                    try db.execute("UPDATE chats SET project=? WHERE id=?", [.int(stored.id), .int(chat)])
                 } else {
                     let changed = try db.execute(
                         "UPDATE projects SET name=?,note=? WHERE id=? AND path=? AND termux=?",
                         [.text(name), .text(project.note), .int(project.id), .text(project.path), .bool(project.termux)])
                     guard changed == 1 else { throw DuskError.stale }
                 }
+                try sealLocked(Self.projectRecord(stored.id), Self.fields(stored))
             }
         }
     }
 
     public func forgetProject(_ id: Int64) throws {
         try locked {
-            _ = try db.execute("DELETE FROM projects WHERE id=?", [.int(id)])
+            try db.transaction {
+                try db.execute("DELETE FROM projects WHERE id=?", [.int(id)])
+                try unsealLocked(Self.projectRecord(id))
+            }
         }
     }
 
+    /// The stored policy, `Policy.default` when none was stored or the stored one is not sealed.
     public func policy(chat: Int64) throws -> Policy {
         try locked {
-            let json = try db.row("SELECT policy FROM chats WHERE id=?", [.int(chat)]) { $0.optionalString(0) }
-            return try json.map { try Self.decode(Policy.self, $0) } ?? .default
+            try storedPolicyLocked(chat: chat).map { try Self.decode(Policy.self, $0) } ?? .default
         }
+    }
+
+    /// The policy JSON of a chat if its seal verifies; nil when none is stored. A policy
+    /// that fails is removed, which leaves the default.
+    private func storedPolicyLocked(chat: Int64) throws -> String? {
+        let record = Self.policyRecord(chat)
+        let (json, mac) = try db.row("SELECT policy,(SELECT mac FROM seals WHERE record=?) FROM chats WHERE id=?",
+                                     [.text(record), .int(chat)]) { ($0.optionalString(0), $0.optionalString(1)) }
+        guard let json else { return nil }
+        if sealer.verify(mac, record, [json]) { return json }
+        try db.execute("UPDATE chats SET policy=NULL WHERE id=?", [.int(chat)])
+        try unsealLocked(record)
+        tampering.insert(.policy)
+        return nil
     }
 
     public func setPolicy(chat: Int64, policy: Policy) throws {
         guard (-1...10000).contains(policy.turns),
               policy.threshold == 0 || (50...95).contains(policy.threshold),
               policy.note.count <= Limits.noteCharacters else { throw DuskError.invalidLimits }
+        let json = try Self.json(policy)
         try locked {
-            _ = try db.execute("UPDATE chats SET policy=? WHERE id=?", [.text(Self.json(policy)), .int(chat)])
+            try db.transaction {
+                let changed = try db.execute("UPDATE chats SET policy=? WHERE id=?", [.text(json), .int(chat)])
+                if changed == 1 { try sealLocked(Self.policyRecord(chat), [json]) }
+            }
         }
     }
 }

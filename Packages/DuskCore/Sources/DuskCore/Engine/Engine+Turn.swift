@@ -38,7 +38,9 @@ extension Engine {
     func send(chat: Int64, text: String, settings stored: Settings, _ store: any ChatStore) throws {
         guard turn == nil else { throw DuskError.busy }
         guard !text.isEmpty else { throw DuskError.emptyMessage }
-        guard remote else { throw DuskError.noProvider }
+        // Settings reset after a failed integrity check have no endpoint; the next snapshot
+        // also disconnects.
+        guard remote, !stored.endpoint.isEmpty else { throw DuskError.noProvider }
         var settings = stored
         var history = try store.history(chat)
         let tokens = dependencies.tokens.count(text)

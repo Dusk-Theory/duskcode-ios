@@ -938,6 +938,23 @@
         }
       }
     },
+    "settings_tampered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings were changed outside the app and were reset to safe defaults. Check the provider, projects and chat notes, then connect again."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройки были изменены вне приложения и сброшены к безопасным значениям. Проверьте провайдера, проекты и заметки чатов, затем подключитесь заново."
+          }
+        }
+      }
+    },
     "small" : {
       "extractionState" : "manual",
       "localizations" : {

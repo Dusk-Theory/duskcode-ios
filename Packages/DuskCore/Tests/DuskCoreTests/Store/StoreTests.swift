@@ -31,7 +31,8 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
             try store.db.batch("PRAGMA user_version = 3")
         }
         do {
-            let store = try SQLiteStore(path: path)
+            // The first launch of a version with sealing: the key is new.
+            let store = try SQLiteStore(path: path, sealer: .adoptingFixture)
             #expect(try store.settings().steps == expected)
             #expect(try store.settings().zoom == 125)
             try store.configure(Settings(steps: old))
@@ -140,14 +141,17 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
 }
 
 @Test func storedSettingsUseCamelCaseKeysAndMissingKeysTakeDefaults() throws {
-    let store = try SQLiteStore(path: ":memory:")
+    let path = temporaryPath("keys")
+    defer { remove(path) }
+    let store = try SQLiteStore(path: path)
     try store.configure(Settings(endpoint: "https://host/v1", remoteModel: "m", commandTimeout: 45))
     let raw = try store.db.row("SELECT settings FROM preferences") { try $0.string(0) }
     #expect(raw.contains("\"remoteModel\":\"m\""))
     #expect(raw.contains("\"endpoint\":\"https://host/v1\""))
     #expect(raw.contains("\"commandTimeout\":45"))
+    // Written by a version before sealing, adopted on the first launch with a key.
     try store.db.execute("UPDATE preferences SET settings=?", [.text(#"{"zoom":80,"unknown":1}"#)])
-    let settings = try store.settings()
+    let settings = try SQLiteStore(path: path, sealer: .adoptingFixture).settings()
     #expect(settings.zoom == 80)
     #expect(settings.prompt == Settings.defaultPrompt)
 }
@@ -416,11 +420,15 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
 }
 
 @Test func notesStoredBeforeTheLimitStillLoad() throws {
-    let store = try SQLiteStore(path: ":memory:")
+    let path = temporaryPath("notes")
+    defer { remove(path) }
+    let legacy = try SQLiteStore(path: path)
     let long = String(repeating: "x", count: 64_000)
-    try store.db.execute("INSERT INTO projects(name,path,termux,note) VALUES('Old','old',0,?)", [.text(long)])
-    try store.db.execute("UPDATE chats SET policy=? WHERE id=1",
-                         [.text(#"{"turns":3,"threshold":85,"note":""# + long + #""}"#)])
+    try legacy.db.execute("INSERT INTO projects(name,path,termux,note) VALUES('Old','old',0,?)", [.text(long)])
+    try legacy.db.execute("UPDATE chats SET policy=? WHERE id=1",
+                          [.text(#"{"turns":3,"threshold":85,"note":""# + long + #""}"#)])
+    // Stored by a version before sealing: adopted on the first launch with a key.
+    let store = try SQLiteStore(path: path, sealer: .adoptingFixture)
     #expect(try store.projects().map(\.note) == [long])
     #expect(try store.policy(chat: 1).note == long)
 }

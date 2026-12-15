@@ -12,12 +12,16 @@ import Foundation
 public protocol ChatStore: AnyObject, Sendable {
     // MARK: Preferences
 
-    /// The stored settings; missing JSON keys take their defaults.
+    /// The stored settings; missing JSON keys take their defaults. Settings changed outside
+    /// the store are reset to `Settings.default` and reported by `takeTampering()`.
     func settings() throws -> Settings
     /// Store settings as they are. Validation is the engine's job.
     func configure(_ settings: Settings) throws
     /// The active chat.
     func active() throws -> Int64
+    /// What failed its integrity check since the last call, already replaced by its safe
+    /// state (see `Tampering`); clears the report. Empty for a store nothing else can write.
+    func takeTampering() -> Tampering
 
     // MARK: Chats
 
@@ -53,7 +57,8 @@ public protocol ChatStore: AnyObject, Sendable {
 
     // MARK: Projects and policy
 
-    /// All projects ordered by name, case-insensitively.
+    /// All projects ordered by name, case-insensitively. A project changed outside the
+    /// store is removed and reported by `takeTampering()`.
     func projects() throws -> [Project]
     /// The project a chat is attached to.
     func projectID(chat: Int64) throws -> Int64?
@@ -67,7 +72,8 @@ public protocol ChatStore: AnyObject, Sendable {
     func saveProject(chat: Int64, project: Project) throws
     /// Delete a project. Its chats stay and lose the attachment.
     func forgetProject(_ id: Int64) throws
-    /// The chat's context policy, `Policy.default` when none was stored.
+    /// The chat's context policy, `Policy.default` when none was stored. A policy changed
+    /// outside the store is removed and reported by `takeTampering()`.
     func policy(chat: Int64) throws -> Policy
     /// `dusk.invalid_limits` unless turns is -1...10000, threshold is 0 or 50...95 and the
     /// note is at most `Limits.noteCharacters` characters.

@@ -156,7 +156,7 @@ import Testing
 
 @Test func engineRoutesPureHelpersToItsDependencies() async {
     struct Doubler: TokenCounter { func count(_ text: String) -> Int { text.count * 2 } }
-    var dependencies = Engine.Dependencies.live
+    var dependencies = Engine.Dependencies.live(sealer: { .fixture })
     dependencies.tokens = Doubler()
     dependencies.openStore = { _ in throw DuskError.crash }
     let engine = Engine(dependencies: dependencies)

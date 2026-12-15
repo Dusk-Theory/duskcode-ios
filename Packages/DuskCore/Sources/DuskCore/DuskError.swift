@@ -43,6 +43,8 @@ extension DuskError {
     public static let emptyTitle = DuskError("dusk.empty_title")
     public static let invalidProject = DuskError("dusk.invalid_project")
     public static let duplicateProject = DuskError("dusk.duplicate_project")
+    /// Stored records failed their integrity check and were reset (`Tampering`).
+    public static let tampered = DuskError("dusk.tampered")
     // provider/
     public static let serverTimeout = DuskError("dusk.server_timeout")
     public static let connection = DuskError("dusk.connection")

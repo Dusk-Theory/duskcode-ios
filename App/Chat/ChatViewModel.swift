@@ -39,8 +39,8 @@ final class ChatViewModel {
     var draft: String { state.flatMap { drafts[$0.active] } ?? "" }
 
     /// `preferences` nil keeps the command mode in memory only (tests).
-    init(engine: Engine = Engine(), vault: ProviderVault = ProviderVault(),
-         preferences: ProtectedPreferences? = ProtectedPreferences(),
+    init(engine: Engine = Engine(dependencies: .live(sealer: { try DatabaseKey().sealer() })),
+         vault: ProviderVault = ProviderVault(), preferences: ProtectedPreferences? = ProtectedPreferences(),
          database: String? = nil, runs: AgentRuns = AgentRuns()) {
         self.engine = engine
         self.vault = vault
@@ -258,6 +258,12 @@ final class ChatViewModel {
     }
 
     private func show(_ next: Snapshot) {
+        var next = next
+        if next.error == DuskError.tampered.code {
+            // Shown once: the state keeps no copy that a later merge could show again.
+            error = uiString("settings_tampered", table: .settings)
+            next.error = nil
+        }
         state = next
         if let message = next.error { error = message }
         if next.generating == nil {

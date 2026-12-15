@@ -53,4 +53,14 @@ enum Schema {
         WHERE json_extract(settings, '$.steps') IN (4, 100);
         PRAGMA user_version = 4;
         """
+
+    /// Not in Android's format: the MAC of every sealed record (see `Sealer`), run on every
+    /// open. A table of its own leaves Android's tables as they are; a record whose row is
+    /// deleted loses its seal with it (`SQLiteStore.delete`, `forgetProject`).
+    static let seals = """
+        CREATE TABLE IF NOT EXISTS seals (
+            record TEXT PRIMARY KEY,
+            mac TEXT NOT NULL
+        ) WITHOUT ROWID;
+        """
 }
