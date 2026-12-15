@@ -259,6 +259,35 @@ def _contain_process_exits():
         module.abort = abort
 
 
+_SLEEP_SLICE = 0.05
+
+
+def _interruptible_sleep():
+    """time.sleep() in slices of 50 ms, so that Stop ends a sleeping command.
+
+    The shim stops a command by raising KeyboardInterrupt in it, which Python checks between
+    bytecodes; CPython's sleep in a sub-interpreter waits out its whole length first, and a
+    command still running 3 s after Stop is abandoned (python3_ios.c).
+    """
+    import time
+
+    sleep, monotonic = time.sleep, time.monotonic
+
+    def sliced(seconds, /):
+        try:
+            short = not seconds > _SLEEP_SLICE
+        except TypeError:
+            short = True
+        if short:  # also negative, NaN and non-numbers: the original raises the usual error
+            return sleep(seconds)
+        deadline = monotonic() + seconds
+        while (left := deadline - monotonic()) > 0:
+            sleep(min(left, _SLEEP_SLICE))
+
+    sliced.__doc__ = sleep.__doc__
+    time.sleep = sliced
+
+
 # --- Running code ------------------------------------------------------------------------------
 
 
@@ -424,6 +453,7 @@ def main(argv, env, stdin_fd, stdout_fd, stderr_fd, tty_in, tty_out):
         # The restrictions first: nothing the environment or sys.path names runs before them.
         _bundle_only_extensions()
         _contain_process_exits()
+        _interruptible_sleep()
         _apply_environment(options)
         _extend_path(options)
         if options.warnings:

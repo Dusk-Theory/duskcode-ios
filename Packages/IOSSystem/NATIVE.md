@@ -310,9 +310,10 @@ process. The shim therefore:
 - runs Python on its own thread (16 MB stack) with cancellation disabled. ios_kill() stops a
   command with `pthread_cancel()`, which would unwind C frames that hold the interpreter's
   locks; Python commands ignore it, and `IOSSystemShell` calls `python3_ios_interrupt()` with
-  every ios_kill(), which raises KeyboardInterrupt in each running command. A command that
-  does not end within 3 seconds of the first interrupt (blocked in a system call such as a long
-  `time.sleep`, or in C code that keeps its GIL) is abandoned: its descriptors are pointed at
+  every ios_kill(), which raises KeyboardInterrupt in each running command. Python checks it
+  between bytecodes, so the runner makes `time.sleep()` sleep in slices of 50 ms. A command that
+  does not end within 3 seconds of the first interrupt (blocked in a system call such as a
+  socket read, in C code that keeps its GIL, or catching KeyboardInterrupt) is abandoned: its descriptors are pointed at
   `/dev/null`, so the pipes it holds close, the command returns 130, and its thread and
   sub-interpreter finish in the background, or never;
 - closes the command's stdin when it is a pipe or a redirected file. ios_system leaves that to

@@ -175,10 +175,14 @@ struct PythonCommandTests {
             let busy = try await run("python3 -c 'while True: pass'", in: folder, timeout: 2)
             #expect(busy.code == nil, "stopped by the timeout")
             #expect(busy.stderr.contains("KeyboardInterrupt"))
-            // Blocked in a system call: the interrupt waits, the command is abandoned.
-            let blocked = try await run("python3 -c 'import time; time.sleep(600)'", in: folder, timeout: 2)
-            #expect(blocked.code == nil)
+            // time.sleep() sleeps in slices, so the interrupt lands instead of waiting 600 s.
+            let sleeping = try await run("python3 -c 'from time import sleep; sleep(600)'", in: folder, timeout: 2)
+            #expect(sleeping.code == nil)
+            #expect(sleeping.stderr.contains("KeyboardInterrupt"), "\(sleeping.stderr)")
+            #expect(!sleeping.stderr.contains("left in the background"))
             #expect(try await run("python3 -c 'print(\"alive\")'", in: folder).stdout == "alive\n")
+            let invalid = try await run("python3 -c 'import time; time.sleep(-1)'", in: folder)
+            #expect(invalid.stderr.hasSuffix("ValueError: sleep length must be non-negative\n"), "\(invalid.stderr)")
         }
     }
 
