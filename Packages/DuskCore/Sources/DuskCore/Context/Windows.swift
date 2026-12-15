@@ -59,8 +59,8 @@ enum ContextWindows {
         for (prefix, window) in known where id.hasPrefix(prefix) {
             let rest = id.dropFirst(prefix.count)
             // `o3` is not `o30`; `claude-` and `gemini-2` end where a name may go on.
-            guard prefix.hasSuffix("-") || rest.isEmpty || "-.@:".contains(rest.first!) else { continue }
-            if best == nil || prefix.count > best!.length {
+            guard prefix.hasSuffix("-") || rest.first.map({ "-.@:".contains($0) }) ?? true else { continue }
+            if prefix.count > best?.length ?? -1 {
                 best = (prefix.count, window)
             }
         }
@@ -96,7 +96,7 @@ enum ContextWindows {
 
     private static func asciiLowercased(_ text: String) -> String {
         String(String.UnicodeScalarView(text.unicodeScalars.map { scalar in
-            (0x41...0x5A).contains(scalar.value) ? Unicode.Scalar(scalar.value + 0x20)! : scalar
+            (0x41...0x5A).contains(scalar.value) ? Unicode.Scalar(UInt8(scalar.value + 0x20)) : scalar
         }))
     }
 

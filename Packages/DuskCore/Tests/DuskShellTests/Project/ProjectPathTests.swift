@@ -71,8 +71,9 @@ import Testing
             == "[ ! -L './it'\\''s' ] && ([ -d './it'\\''s' ] || mkdir './it'\\''s') && cd './it'\\''s' || exit 125\n")
     }
 
-    @Test func refusesAnInvalidPath() async {
-        await #expect(processExitsWith: .failure) { _ = enterProject("../x") }
+    @Test func refusesAnInvalidPathWithoutTrapping() {
+        #expect(enterProject("../x") == "exit 125\n")
+        #expect(enterProject("/etc", create: true) == "exit 125\n")
     }
 }
 

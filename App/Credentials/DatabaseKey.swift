@@ -23,7 +23,10 @@ struct DatabaseKey: Sendable {
     func sealer() throws -> Sealer {
         if let stored = try item.read() { return try Self.sealer(stored, adopting: false) }
         var key = Data(count: 32)
-        let status = key.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 32, $0.baseAddress!) }
+        let status = key.withUnsafeMutableBytes { buffer in
+            guard let base = buffer.baseAddress else { return errSecAllocate }
+            return SecRandomCopyBytes(kSecRandomDefault, 32, base)
+        }
         guard status == errSecSuccess else { throw Failure.random(status) }
         if try item.add(key) { return try Self.sealer(key, adopting: true) }
         // Another opener created it first: use that one.

@@ -33,10 +33,11 @@ func pathComponents(_ path: String) -> [String] {
 /// Shell lines that walk into `path` one component at a time, refusing symlinks, so a
 /// missing folder never falls back to HOME. Empty for no project. Used for a-Shell; the
 /// built-in shell enters the folder through `projectFolder(_:in:create:)`.
-/// - Precondition: `path` is empty or `validPath(path)`.
+/// A `path` that is not `validPath` gives a line that only fails (exit 125), instead of
+/// trapping on a path that came from stored data.
 public func enterProject(_ path: String, create: Bool = false) -> String {
     guard !path.isEmpty else { return "" }
-    precondition(validPath(path))
+    guard validPath(path) else { return "exit 125\n" }
     return pathComponents(path).map { component -> String in
         let part = quotePath("./\(component)")
         let make = create ? "([ -d \(part) ] || mkdir \(part)) && " : ""

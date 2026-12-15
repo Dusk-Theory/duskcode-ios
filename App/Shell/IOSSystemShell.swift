@@ -42,7 +42,12 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
     /// ios_system, the working directory is set before every command, and what else a session
     /// holds (`cd -` history, thread ids) no command can turn into a setting. It would also
     /// leak, since ios_closeSession() drops a session without freeing it.
-    private nonisolated(unsafe) static let session = UnsafeRawPointer(strdup("duskcode")!)
+    private nonisolated(unsafe) static let session: UnsafeRawPointer = {
+        let name = Array("duskcode".utf8CString)
+        let buffer = UnsafeMutablePointer<CChar>.allocate(capacity: name.count)
+        buffer.initialize(from: name, count: name.count)
+        return UnsafeRawPointer(buffer)
+    }()
 
     /// Commands change process-wide state (working directory, environment), so all
     /// instances share one queue and one baseline.
