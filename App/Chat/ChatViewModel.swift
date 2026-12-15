@@ -38,15 +38,18 @@ final class ChatViewModel {
     /// Draft of the active chat. Each chat keeps its own until the app quits.
     var draft: String { state.flatMap { drafts[$0.active] } ?? "" }
 
+    /// `preferences` nil keeps the command mode in memory only (tests).
     init(engine: Engine = Engine(), vault: ProviderVault = ProviderVault(),
-         defaults: UserDefaults? = .standard, database: String? = nil, runs: AgentRuns = AgentRuns()) {
+         preferences: ProtectedPreferences? = ProtectedPreferences(),
+         database: String? = nil, runs: AgentRuns = AgentRuns()) {
         self.engine = engine
         self.vault = vault
         self.runs = runs
         self.database = database ?? URL.applicationSupportDirectory.appending(path: "dusk.db").path(percentEncoded: false)
         let console = Console(terminal: Terminal(diff: { engine.diff(before: $0, after: $1, partial: $2) }))
         self.console = console
-        commands = CommandGate(console: console, defaults: defaults)
+        if preferences != nil { ProtectedPreferences.dropLegacy(from: .standard) }
+        commands = CommandGate(console: console, preferences: preferences)
         console.onIdle = { [weak self] in self?.reevaluate() }
         runs.onOpen = { [weak self] in self?.openRun() }
         updates = Task { [weak self] in

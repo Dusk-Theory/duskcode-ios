@@ -6,7 +6,7 @@ import Foundation
 import Observation
 
 extension CommandMode {
-    /// What `UserDefaults` stores.
+    /// What `ProtectedPreferences` stores.
     var id: String { rawValue }
     /// String key of the title.
     var title: String {
@@ -28,12 +28,12 @@ extension CommandPause {
     }
 }
 
-// Only the user's choice is global. Pending commands and results stay in memory.
+// Only the user's choice is global, kept in the Keychain (`ProtectedPreferences`) where a
+// shell command cannot change it. Pending commands and results stay in memory.
 @MainActor @Observable
 final class CommandGate {
-    private static let key = "command_mode"
     @ObservationIgnored private let console: Console
-    @ObservationIgnored private let defaults: UserDefaults?
+    @ObservationIgnored private let preferences: ProtectedPreferences?
 
     private(set) var mode: CommandMode
     private(set) var pause: CommandPause?
@@ -46,10 +46,11 @@ final class CommandGate {
     @ObservationIgnored private var checked: Int64?
     @ObservationIgnored private var repeats = 0
 
-    init(console: Console, defaults: UserDefaults? = nil) {
+    /// `preferences` nil keeps the mode in memory only.
+    init(console: Console, preferences: ProtectedPreferences? = nil) {
         self.console = console
-        self.defaults = defaults
-        mode = defaults?.string(forKey: Self.key).flatMap(CommandMode.init(rawValue:)) ?? .ask
+        self.preferences = preferences
+        mode = preferences?.string(.commandMode).flatMap(CommandMode.init(rawValue:)) ?? .ask
     }
 
     /// Continue after a pause. Views call `ChatViewModel.resume(_:)`, which also lets the
@@ -80,14 +81,20 @@ final class CommandGate {
     /// and no running turn.
     func choose(_ s: Snapshot, _ choice: CommandMode) {
         if choice != .ask, !s.remote || !s.settings.terminalTool || s.generating != nil || s.command != nil { return }
-        defaults?.set(choice.id, forKey: Self.key)
+        // A failed write only means the next launch starts in ask.
+        try? preferences?.set(choice.id, for: .commandMode)
         mode = choice
     }
 
     func revoke() {
         pause = nil
-        defaults?.removeObject(forKey: Self.key)
         mode = .ask
+        // Should the item stay, overwrite it, so the next launch cannot bring the mode back.
+        do {
+            try preferences?.set(nil, for: .commandMode)
+        } catch {
+            try? preferences?.set(CommandMode.ask.id, for: .commandMode)
+        }
     }
 
     func stop() {

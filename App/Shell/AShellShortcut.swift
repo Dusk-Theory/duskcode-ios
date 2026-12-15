@@ -27,15 +27,12 @@ final class AShellShortcut: Shell, @unchecked Sendable {
     static let shortcutName = "Duskcode a-Shell"
     /// Name of the a-Shell bookmark of Documents/workspace.
     static let bookmark = "duskcode"
-    private static let nameKey = "ashell_shortcut"
 
-    /// The Shortcut to run; Settings may change it.
-    static var configuredName: String {
-        get {
-            let saved = UserDefaults.standard.string(forKey: nameKey)?.trimmingCharacters(in: .whitespacesAndNewlines)
-            return saved?.isEmpty == false ? saved! : shortcutName
-        }
-        set { UserDefaults.standard.set(newValue, forKey: nameKey) }
+    /// The Shortcut to run, from the Keychain: the Shortcut gets every command's text, so a
+    /// shell command must not be able to point it at another one (UserDefaults could).
+    static func configuredName(_ preferences: ProtectedPreferences = ProtectedPreferences()) -> String {
+        let saved = preferences.string(.shortcutName)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return saved.flatMap { $0.isEmpty ? nil : $0 } ?? shortcutName
     }
 
     /// Where scripts and their results live, inside the bookmarked workspace.
@@ -57,7 +54,7 @@ final class AShellShortcut: Shell, @unchecked Sendable {
         try Task.checkCancellation()
         let start = DispatchTime.now()
         let id = UUID().uuidString.lowercased()
-        let name = Self.configuredName
+        let name = Self.configuredName()
         let folder = Self.exchange
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let script = folder.appending(path: "\(id).sh")
