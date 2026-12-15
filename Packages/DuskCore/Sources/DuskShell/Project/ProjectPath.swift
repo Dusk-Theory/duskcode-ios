@@ -20,7 +20,14 @@ public func quotePath(_ path: String) -> String {
 public func validPath(_ path: String) -> Bool {
     !path.isBlank && path.count <= 300
         && !path.unicodeScalars.contains { $0.properties.generalCategory == .control }
-        && !path.split(separator: "/", omittingEmptySubsequences: false).contains { $0.isEmpty || $0 == "." || $0 == ".." }
+        && !pathComponents(path).contains { $0.isEmpty || $0 == "." || $0 == ".." }
+}
+
+/// `path` split at every "/" scalar, empty parts kept. Splitting Characters would miss a
+/// slash joined to a following combining mark: "../\u{301}" would be one part, while the
+/// file system and sh see ".." and "\u{301}".
+func pathComponents(_ path: String) -> [String] {
+    path.unicodeScalars.split(separator: "/", omittingEmptySubsequences: false).map { String(String.UnicodeScalarView($0)) }
 }
 
 /// Shell lines that walk into `path` one component at a time, refusing symlinks, so a
@@ -30,7 +37,7 @@ public func validPath(_ path: String) -> Bool {
 public func enterProject(_ path: String, create: Bool = false) -> String {
     guard !path.isEmpty else { return "" }
     precondition(validPath(path))
-    return path.split(separator: "/").map { component -> String in
+    return pathComponents(path).map { component -> String in
         let part = quotePath("./\(component)")
         let make = create ? "([ -d \(part) ] || mkdir \(part)) && " : ""
         return "[ ! -L \(part) ] && \(make)cd \(part) || exit 125"
@@ -49,8 +56,8 @@ public func projectFolder(_ root: String, in workspace: URL, create: Bool = fals
     }
     guard !root.isEmpty else { return folder }
     guard validPath(root) else { return nil }
-    for component in root.split(separator: "/") {
-        folder = folder.appending(path: String(component), directoryHint: .isDirectory)
+    for component in pathComponents(root) {
+        folder = folder.appending(path: component, directoryHint: .isDirectory)
         let path = folder.path(percentEncoded: false)
         var info = stat()
         if lstat(path, &info) != 0 {

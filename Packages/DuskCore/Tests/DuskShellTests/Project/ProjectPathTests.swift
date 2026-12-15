@@ -41,6 +41,21 @@ import Testing
         }
     }
 
+    /// Regression: a slash joined to a following combining mark is one Character, so a
+    /// Character split read "../\u{301}" as one plain name; the file system reads "..".
+    @Test func splitsAtSlashesJoinedToTheNextScalar() throws {
+        for path in ["../\u{301}", "../\u{301}x/y", "a/../../\u{FE0F}", "../\u{200D}"] {
+            #expect(!validPath(path), "\(path.debugDescription)")
+        }
+        #expect(validPath("a/\u{301}") && validPath("\u{301}x/y") && validPath("a/..\u{301}"))
+        let parent = try TemporaryFolder()
+        try parent.make("workspace")
+        let workspace = parent.url.appending(path: "workspace", directoryHint: .isDirectory)
+        #expect(projectFolder("../\u{301}", in: workspace, create: true) == nil)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: parent.url.path) == ["workspace"])
+        #expect(enterProject("a/\u{301}b") == "[ ! -L './a' ] && cd './a' || exit 125\n[ ! -L './\u{301}b' ] && cd './\u{301}b' || exit 125\n")
+    }
+
     /// Format characters are not control characters: they pass (see the report on
     /// bidi overrides in names).
     @Test func acceptsFormatCharacters() {
@@ -135,6 +150,30 @@ import Testing
                 let result = try sh("printf '%s' " + quotePath(text), in: folder.url)
                 #expect(result.status == 0 && result.output == text, "seed \(seed) case \(index): \(text.debugDescription)")
             }
+        }
+    }
+}
+
+/// Properties of the path rules over generated paths.
+@Suite struct ProjectPathProperties {
+    private static let components = ["a", "b", "..", ".", "", " ", "out", "up", "file", "new", "é", "e\u{301}",
+                                     "\u{202E}x", "x\0", "\n", "..\u{301}", ".\u{200B}.", "~", "$HOME", "'", "\\",
+                                     "\u{301}", "\u{301}x", "\u{FE0F}"]
+
+    private static func path(_ rng: inout SplitMix64) -> String {
+        let parts = (0..<rng.int(1...5)).map { _ in rng.pick(components) }
+        return (rng.int(0...9) == 0 ? "/" : "") + parts.joined(separator: "/")
+    }
+
+    /// No accepted path leaves the root lexically: it names no parent and is not absolute.
+    @Test func validPathNeverLeavesTheRootLexically() {
+        let root = URL(filePath: "/workspace/project", directoryHint: .isDirectory)
+        Property.check { rng, seed, index in
+            let path = rng.int(0...1) == 0 ? Self.path(&rng) : rng.string()
+            guard validPath(path) else { return }
+            let resolved = root.appending(path: path).standardizedFileURL.path
+            #expect(resolved.unicodeScalars.starts(with: (root.path + "/").unicodeScalars) && path.unicodeScalars.first != "/",
+                    "seed \(seed) case \(index): \(path.debugDescription)")
         }
     }
 }
