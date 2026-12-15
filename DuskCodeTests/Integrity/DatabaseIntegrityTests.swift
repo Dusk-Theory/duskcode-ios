@@ -65,7 +65,7 @@ struct DatabaseIntegrityTests {
         do {
             let store = try SQLiteStore(path: original.path(percentEncoded: false), sealer: key.sealer())
             try store.configure(trusted)
-            try store.append(chat: 1, role: "user", content: "hello", detail: "", elapsed: nil)
+            try store.append(chat: 1, role: "user", content: "hello", detail: "", elapsed: nil, created: nil)
         }
         try FileManager.default.copyItem(at: original, to: copy)
         try execute("""
