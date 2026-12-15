@@ -18,11 +18,11 @@ struct ContextRing: View {
                     .opacity(meter.nearlyFull && !still && breath ? 0.5 : 1)
                     .animation(meter.nearlyFull && !still ? .easeInOut(duration: 1.3).repeatForever() : .default, value: breath)
                 Text(meter.label)
-                    .font(Dusk.text(9, .medium))
+                    .font(Dusk.text(meter.label.count > 2 ? 8 : 10, .semibold))
                     .monospacedDigit()
                     .foregroundStyle(Dusk.muted)
             }
-            .frame(width: 28, height: 28)
+            .frame(width: 30, height: 30)
             .frame(width: 44, height: 44)
             .contentShape(Circle())
         }
@@ -53,15 +53,16 @@ private struct Quarters: View {
         Canvas { context, size in
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
             let radius = min(size.width, size.height) / 2 - 2
-            let gap = 0.22
+            // Wide gaps (about 30° with the round caps) keep the four quarters apart at 30 pt.
+            let gap = 0.62
             let quarter = Double.pi / 2
-            let stroke = StrokeStyle(lineWidth: 2.5, lineCap: .round)
+            let stroke = StrokeStyle(lineWidth: 3, lineCap: .round)
             for part in 0..<4 {
                 let from = Double(part) * quarter + gap / 2 - Double.pi / 2
                 let to = from + quarter - gap
                 var track = Path()
                 track.addArc(center: center, radius: radius, startAngle: .radians(from), endAngle: .radians(to), clockwise: false)
-                context.stroke(track, with: .color(Dusk.muted.opacity(0.3)), style: stroke)
+                context.stroke(track, with: .color(Dusk.muted.opacity(0.22)), style: stroke)
                 let covered = part < fills.count ? fills[part] : 0
                 guard covered > 0 else { continue }
                 var fill = Path()

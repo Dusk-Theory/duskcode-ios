@@ -23,19 +23,14 @@ struct AccessChip: View {
     }
 }
 
-/// The chat's model and reasoning effort, under the card on the right.
+/// The chat's model under the card on the right; its sheet also sets the reasoning effort.
 struct ModelChip: View {
     let s: Snapshot
     let show: (Page) -> Void
 
     var body: some View {
-        HStack(spacing: 2) {
-            Chip(icon: "cpu", label: s.model, tint: Dusk.secondary) { show(s.remote ? .model : .provider) }
-            if s.remote {
-                Chip(icon: "gauge", label: effortTitle(s.effort), tint: Dusk.secondary) { show(.effort) }
-            }
-        }
-        .accessibilityIdentifier("modelChip")
+        Chip(icon: "cpu", label: s.model, tint: Dusk.secondary) { show(s.remote ? .model : .provider) }
+            .accessibilityIdentifier("modelChip")
     }
 }
 

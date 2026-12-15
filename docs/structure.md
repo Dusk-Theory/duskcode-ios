@@ -90,7 +90,7 @@ App/                                       1
   Setup/                                   7
   Shell/                                  10
   Tasks/                                   1
-  Terminal/                                7
+  Terminal/                                6
     Screen/                                5
   Transcript/                              8
   UI/                                      0

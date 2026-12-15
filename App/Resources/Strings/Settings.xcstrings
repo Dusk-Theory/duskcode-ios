@@ -955,23 +955,6 @@
         }
       }
     },
-    "full_access_banner" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Full access: commands run and their output is sent without asking"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Полный доступ: команды запускаются, а вывод отправляется без вопросов"
-          }
-        }
-      }
-    },
     "get_ashell" : {
       "extractionState" : "manual",
       "localizations" : {

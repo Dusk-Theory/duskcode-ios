@@ -32,10 +32,11 @@ public struct ContextMeter: Sendable, Equatable {
     /// Nearly full: time to compact, said before the limit says it.
     public var nearlyFull: Bool { share > 0.85 }
 
-    /// The percent in the ring's middle: "—" for an unknown window, "<1" for a sliver.
+    /// The percent in the ring's middle, digits only, 0...100: 0 for an unknown window, 1 for
+    /// a sliver, so a started context never reads as empty.
     public var label: String {
-        if limit == 0 { return "—" }
-        if share > 0, share < 0.01 { return "<1" }
+        if limit == 0 { return "0" }
+        if share > 0, share < 0.01 { return "1" }
         return String(Int((share * 100).rounded(.down)))
     }
 }

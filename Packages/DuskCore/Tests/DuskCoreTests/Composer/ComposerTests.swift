@@ -84,8 +84,8 @@ import Testing
         #expect(ContextMeter(used: 80, limit: 100).level == .warning)
         #expect(ContextMeter(used: 95, limit: 100).level == .danger)
         #expect(ContextMeter(used: 200, limit: 100).quarters == [1, 1, 1, 1])
-        #expect(ContextMeter(used: 10, limit: 0).label == "—")
-        #expect(ContextMeter(used: 1, limit: 1_000).label == "<1")
+        #expect(ContextMeter(used: 10, limit: 0).label == "0")
+        #expect(ContextMeter(used: 1, limit: 1_000).label == "1")
         #expect(ContextMeter(used: 30, limit: 100).quarters[1] > 0.19)
     }
 }
