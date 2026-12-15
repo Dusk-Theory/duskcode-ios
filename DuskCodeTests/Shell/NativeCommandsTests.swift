@@ -115,10 +115,9 @@ struct NativeCommandsTests {
         }
     }
 
-    // IOSSystemShell calls ios_kill() on a timer thread, where ios_system's session (a
-    // thread-local) is not the command's: ios_kill() finds no command and nothing stops.
-    @Test(.disabled("IOSSystemShell's timeout does not reach ios_system's session"))
-    func luaStopsAtTheTimeout() async throws {
+    // The timeout's ios_kill() runs on the command's SessionThread, where ios_system's session
+    // is the command's, so a busy loop ends and the next command runs.
+    @Test func luaStopsAtTheTimeout() async throws {
         try await withFolder { folder in
             let looping = try await shell.run(
                 ShellRequest(command: "lua -e 'while true do end'", cwd: folder, timeout: 1))

@@ -219,12 +219,10 @@ cancellation is disabled during a run except for a moment every million VM instr
 a cancel inside `NSLog` or a stdio write leaves their locks taken and aborts the app
 (`_os_unfair_lock_corruption_abort` was reproduced).
 
-Known limit: `IOSSystemShell` calls `ios_kill()` from a timer thread, but ios_system keeps
-the current session in a thread-local variable, so the call finds no command and a
-command that runs too long is not stopped (`luaStopsAtTheTimeout` is disabled for this).
-The fix belongs to the shell: kill from the thread that holds the session, or pass the
-session explicitly. Interactive vim needs a terminal with a pty and window size, which the
-SwiftTerm work brings; until then it works with `-es`/`-Es` scripts and pipes.
+ios_system keeps the current session in a thread-local variable, so `IOSSystemShell` calls
+`ios_kill()` on the thread that entered the session (`SessionThread`); a command that runs
+too long is stopped (`luaStopsAtTheTimeout`). Interactive vim runs full-screen in the
+SwiftTerm terminal, which gives it the keyboard as its tty and the window size.
 
 ## Isolation between requests
 
