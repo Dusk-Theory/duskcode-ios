@@ -16,6 +16,20 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         URL.documentsDirectory.appending(path: "workspace", directoryHint: .isDirectory)
     }
 
+    /// Variables that ios_system's initializeEnvironment() points at Documents or Library, for
+    /// a-Shell's layout. Every command and the Files app can write there, so a planted file
+    /// would decide what curl trusts (a CA file in SSL_CERT_FILE, SSL_CERT_DIR or
+    /// CURL_CA_BUNDLE replaces the iOS trust store), which .curlrc and known_hosts it reads
+    /// (CURL_HOME, XDG_CONFIG_HOME, SSH_HOME, CURLOPT_SSH_KNOWNHOSTS) and which locale data
+    /// libc parses (PATH_LOCALE). Without them curl verifies against the iOS trust store and
+    /// finds its config and `.ssh/known_hosts` under HOME, the workspace, and libc uses the
+    /// system locales. They are cleared before every request, so an `export` cannot carry
+    /// one over to later requests.
+    private static let documentsOverrides = [
+        "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "CURL_HOME", "XDG_CONFIG_HOME",
+        "SSH_HOME", "CURLOPT_SSH_KNOWNHOSTS", "PATH_LOCALE",
+    ]
+
     /// ios_system keys its sessions by pointer: one for the lifetime of the process.
     private nonisolated(unsafe) static let session = UnsafeRawPointer(strdup("duskcode")!)
 
@@ -73,6 +87,7 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
     private func execute(_ request: ShellRequest, _ run: ShellRun) -> ShellOutput {
         let start = DispatchTime.now()
         prepare()
+        for name in Self.documentsOverrides { unsetenv(name) }
         let home = Self.workspace
         var cwd = (request.cwd ?? home).standardizedFileURL
 
