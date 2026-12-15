@@ -10,6 +10,8 @@ struct CodeCard: View, Equatable {
     let console: Console
     let streaming: Bool
     let project: Project?
+    /// The worn theme's id: the colours of the code change with it.
+    var theme = ""
 
     @Environment(\.zoom) private var zoom
     /// nil follows the "wrap code" setting.
@@ -20,7 +22,7 @@ struct CodeCard: View, Equatable {
     @State private var running = false
 
     nonisolated static func == (a: CodeCard, b: CodeCard) -> Bool {
-        a.block == b.block && a.streaming == b.streaming && a.project == b.project
+        a.block == b.block && a.streaming == b.streaming && a.project == b.project && a.theme == b.theme
             && a.settings.wrapCode == b.settings.wrapCode && a.settings.termux == b.settings.termux
             && a.settings.commandTimeout == b.settings.commandTimeout
     }
@@ -66,7 +68,7 @@ struct CodeCard: View, Equatable {
             .padding(.leading, 8)
             .background(Dusk.surface)
             if open {
-                let text = Text(MarkdownCache.shared.highlighted(code))
+                let text = Text(MarkdownCache.shared.highlighted(code, language: block.language))
                     .font(Dusk.mono(14 * zoom))
                     .lineSpacing(Dusk.lineGap(14, 21) * zoom)
                     .textSelection(.enabled)

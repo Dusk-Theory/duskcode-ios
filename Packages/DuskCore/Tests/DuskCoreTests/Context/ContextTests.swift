@@ -157,7 +157,7 @@ private func history(_ count: Int, pinned: Int? = nil, content: String = String(
 @Test func planCountsEachSource() {
     let tokens = O200kTokenCounter()
     let planner = DefaultContextPlanner(tokens: tokens)
-    let s = Settings(prompt: "Be brief.", outputLimit: 300, termux: false, terminalTool: true)
+    let s = Settings(prompt: "Be brief.", outputLimit: 300, termux: false, terminalTool: true, labels: false)
     let project = Project(id: 1, name: "p", path: "p", termux: true, note: "Use tabs.")
     let policy = Policy(turns: -1, threshold: 85, note: "")
     let plan = planner.plan(settings: s, remote: true, history: history(4), project: project, policy: policy, draft: 7)

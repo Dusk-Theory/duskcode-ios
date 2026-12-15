@@ -1,33 +1,32 @@
+// Code colouring: the core's bounded lexer (`SyntaxHighlighter`) painted with the worn
+// theme's syntax colours.
+import DuskCore
 import SwiftUI
 
-/// Light syntax colouring for code blocks.
-func highlight(_ code: String) -> AttributedString {
-    let keywords: Set<String> = ["val", "var", "by", "fun", "let", "return", "if", "else", "class", "fn", "import"]
-    let pattern = #"("[^"\n]*"|\b(?:val|var|by|fun|let|return|if|else|class|fn|import)\b|\b\w+(?=\s*[(\{])|\b\d+\b)"#
-    guard let syntax = try? NSRegularExpression(pattern: pattern) else { return AttributedString(code) }
-    let text = code as NSString
+/// `code` coloured as `language` (a fence info string; unknown gets the generic lexer).
+func highlight(_ code: String, language: String) -> AttributedString {
+    let palette = ThemeStore.shared.palette
     var result = AttributedString()
-    var position = 0
-    for match in syntax.matches(in: code, range: NSRange(location: 0, length: text.length)) {
-        let range = match.range
-        if range.location > position {
-            result.append(AttributedString(text.substring(with: NSRange(location: position, length: range.location - position))))
+    for segment in SyntaxHighlighter.segments(code, language: language) {
+        var piece = AttributedString(segment.text)
+        switch segment.token {
+        case .plain: break
+        case .keyword: piece.foregroundColor = palette.keyword
+        case .function: piece.foregroundColor = palette.function
+        case .type: piece.foregroundColor = palette.type
+        case .string: piece.foregroundColor = palette.string
+        case .number: piece.foregroundColor = palette.number
+        case .comment: piece.foregroundColor = palette.comment
+        case .operator: piece.foregroundColor = palette.operator
+        case .added:
+            piece.foregroundColor = palette.success
+            piece.backgroundColor = palette.success.opacity(0.10)
+        case .removed:
+            piece.foregroundColor = palette.danger
+            piece.backgroundColor = palette.danger.opacity(0.10)
+        case .hunk: piece.foregroundColor = palette.info
         }
-        let word = text.substring(with: range)
-        let color: Color = if word.hasPrefix("\"") {
-            Dusk.mint
-        } else if word.first?.isNumber == true {
-            Dusk.amber
-        } else if keywords.contains(word) {
-            Dusk.iris
-        } else {
-            Color(hex: 0x9CB7E6)
-        }
-        var piece = AttributedString(word)
-        piece.foregroundColor = color
         result.append(piece)
-        position = range.location + range.length
     }
-    if position < text.length { result.append(AttributedString(text.substring(from: position))) }
     return result
 }

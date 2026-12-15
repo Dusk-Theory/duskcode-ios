@@ -19,8 +19,10 @@ public struct DefaultContextPlanner: ContextPlanner {
             .map { "\n\nProject instructions:\n\($0.note)" } ?? ""
         let note = policy.note.isBlank
             ? "" : "\n\nChat notes:\n\(policy.note)"
+        // Only a provider reads the prompt; the label sentence costs nothing offline.
+        let system = settings.prompt + (remote && settings.labels ? Marks.promptNote : "")
         var usage = Usage(
-            system: tokens.count(settings.prompt),
+            system: tokens.count(system),
             tools: remote && settings.terminalTool ? tokens.count(tools(project?.termux ?? settings.termux)) : 0,
             project: tokens.count(projectNote),
             note: tokens.count(note),
@@ -54,7 +56,7 @@ public struct DefaultContextPlanner: ContextPlanner {
             usage.history += group.cost
         }
         usage.omitted = keep.filter { !$0 }.count
-        return ContextPlan(usage: usage, keep: keep, prompt: settings.prompt + projectNote + note)
+        return ContextPlan(usage: usage, keep: keep, prompt: system + projectNote + note)
     }
 
     /// A user-requested summary is a separate tool-free call. Leave the most recent three

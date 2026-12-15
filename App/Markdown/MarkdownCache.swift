@@ -39,10 +39,12 @@ final class MarkdownCache {
         }
     }
 
-    func highlighted(_ code: String) -> AttributedString {
-        if let hit = colored.object(forKey: code as NSString) { return hit.text }
-        let text = highlight(code)
-        colored.setObject(Colored(text), forKey: code as NSString, cost: code.utf16.count + 1)
+    /// Coloured code, keyed by the worn theme and the language as well as the text.
+    func highlighted(_ code: String, language: String) -> AttributedString {
+        let key = ThemeStore.shared.theme.id + "\u{1}" + language + "\u{1}" + code as NSString
+        if let hit = colored.object(forKey: key) { return hit.text }
+        let text = highlight(code, language: language)
+        colored.setObject(Colored(text), forKey: key, cost: code.utf16.count + 1)
         return text
     }
 }

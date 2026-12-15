@@ -34,7 +34,8 @@ private final class MarkdownStream {
 }
 
 /// An answer rendered as Markdown. Parses off the main actor with `vm.markdown`, keeps the
-/// previous frame while `streaming`, and caches finished messages.
+/// previous frame while `streaming`, and caches finished messages. Links open only after a
+/// confirmation that shows their host (`SafeLinks`).
 struct ResponseText: View {
     let raw: String
     let s: Snapshot
@@ -46,29 +47,32 @@ struct ResponseText: View {
 
     var body: some View {
         let blocks = stream.blocks ?? MarkdownCache.shared.blocks(raw) ?? []
+        // Read here so the Equatable rows below are rebuilt when the theme changes.
+        let theme = ThemeStore.shared.theme.id
         VStack(alignment: .leading, spacing: 10) {
             if blocks.isEmpty {
-                Text(raw)
+                Text(Marks.unmarked(raw))
                     .font(Dusk.text(16 * zoom))
                     .lineSpacing(Dusk.lineGap(16, 23) * zoom)
                     .textSelection(.enabled)
             }
             ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                row(block)
+                row(block, theme: theme)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .safeLinks()
         .accessibilityIdentifier("markdown")
         .task(id: raw) { stream.submit(raw, vm: vm, streaming: streaming) }
     }
 
-    private func row(_ block: MarkdownBlock) -> some View {
+    private func row(_ block: MarkdownBlock, theme: String) -> some View {
         HStack(alignment: .top, spacing: 0) {
             if !block.marker.isEmpty {
                 Text(block.marker)
                     .font(Dusk.text(16 * zoom, .medium))
                     .lineSpacing(Dusk.lineGap(16, 23) * zoom)
-                    .foregroundStyle(block.marker == "☑" ? Dusk.mint : Dusk.iris)
+                    .foregroundStyle(block.marker == "☑" ? Dusk.mint : block.marker == "☐" ? Dusk.muted : Dusk.iris)
                     .padding(.trailing, 8)
             }
             switch block.kind {
@@ -76,17 +80,23 @@ struct ResponseText: View {
                 Dusk.line.frame(height: 1).padding(.vertical, 4)
             case "code":
                 CodeCard(block: block, settings: s.settings, console: vm.console, streaming: streaming,
-                         project: s.project)
+                         project: s.project, theme: theme)
                     .equatable()
             case "table":
-                MarkdownTable(rows: block.rows).equatable()
+                MarkdownTable(rows: block.rows, alignments: block.alignments, theme: theme).equatable()
             default:
-                Paragraph(block: block).equatable()
+                Paragraph(block: block, theme: theme).equatable()
             }
         }
-        .padding(.leading, block.quote ? 12 : 0)
+        .padding(.leading, CGFloat(block.quoteDepth) * 12)
         .overlay(alignment: .leading) {
-            if block.quote { Dusk.iris.frame(width: 4) }
+            if block.quoteDepth > 0 {
+                HStack(spacing: 9) {
+                    ForEach(0..<block.quoteDepth, id: \.self) { _ in
+                        Dusk.iris.opacity(0.7).frame(width: 3)
+                    }
+                }
+            }
         }
         .padding(.leading, CGFloat(block.indent) * 14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -95,32 +105,42 @@ struct ResponseText: View {
 
 private struct Paragraph: View, Equatable {
     let block: MarkdownBlock
+    let theme: String
 
     @Environment(\.zoom) private var zoom
 
-    nonisolated static func == (a: Paragraph, b: Paragraph) -> Bool { a.block == b.block }
+    nonisolated static func == (a: Paragraph, b: Paragraph) -> Bool { a.block == b.block && a.theme == b.theme }
 
     var body: some View {
-        let size: CGFloat = switch block.level {
-        case 1: 24
-        case 2: 21
-        case 3: 19
-        default: 16
+        let (size, weight): (CGFloat, Font.Weight) = switch block.level {
+        case 1: (24, .bold)
+        case 2: (21, .bold)
+        case 3: (19, .semibold)
+        case 4: (17, .semibold)
+        case 5: (16, .semibold)
+        case 6: (15, .semibold)
+        default: (16, .regular)
         }
         Text(styled(block.runs))
-            .font(Dusk.text(size * zoom, block.level > 0 ? .bold : .regular))
+            .font(Dusk.text(size * zoom, weight))
             .lineSpacing(Dusk.lineGap(size, size + 7) * zoom)
-            .foregroundStyle(block.quote ? Dusk.secondary : Dusk.ink)
+            .foregroundStyle(block.quote || block.level == 6 ? Dusk.secondary : Dusk.ink)
             .tint(Dusk.iris)
             .textSelection(.enabled)
+            .padding(.top, block.level > 0 && block.level <= 2 ? 4 : 0)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(block.level > 0 ? .isHeader : [])
     }
 }
 
-/// Inline runs as one attributed string (bold, italic, strike, code, links).
+/// Inline runs as one attributed string (bold, italic, strike, code, links, colour labels).
 func styled(_ runs: [MarkdownRun]) -> AttributedString {
     var result = AttributedString()
     for run in runs {
+        if let tone = run.tone {
+            result.append(markLabel(tone, run.text))
+            continue
+        }
         var piece = AttributedString(run.text)
         var intent: InlinePresentationIntent = []
         if run.bold { intent.insert(.stronglyEmphasized) }

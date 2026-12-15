@@ -50,6 +50,11 @@ struct MarkdownDocumentBuilder {
         }
         block.indent = min(max(lists.count - 1, 0), 6)
         block.quote = quotes > 0
+        block.quoteDepth = min(quotes, 6)
+        if block.kind != "code" {
+            block.runs = Self.labelled(block.runs)
+            block.rows = block.rows.map { $0.map(Self.labelled) }
+        }
         blocks.append(block)
     }
 
@@ -62,6 +67,25 @@ struct MarkdownDocumentBuilder {
         }
         current.runs.append(MarkdownRun(text: text, bold: bold > 0, italic: italic > 0,
                                         strike: strike > 0, code: code, link: link))
+    }
+
+    /// Prose runs with their colour labels (`Marks`) split out. Code and links stay as written.
+    static func labelled(_ runs: [MarkdownRun]) -> [MarkdownRun] {
+        guard runs.contains(where: { !$0.code && $0.link == nil && $0.text.contains("{{") }) else { return runs }
+        return runs.flatMap { run -> [MarkdownRun] in
+            guard !run.code, run.link == nil, run.text.contains("{{") else { return [run] }
+            return Marks.spans(run.text).map { span in
+                var piece = run
+                switch span {
+                case let .text(text):
+                    piece.text = String(text)
+                case let .mark(tone, text):
+                    piece.text = String(text)
+                    piece.tone = tone
+                }
+                return piece
+            }
+        }
     }
 
     static func safeLink(_ dest: String?) -> String? {
@@ -119,6 +143,14 @@ struct MarkdownDocumentBuilder {
             text(n.rawHTML)
         case let n as Markdown.Table:
             current.kind = "table"
+            current.alignments = n.columnAlignments.map { alignment in
+                switch alignment {
+                case .left: "left"
+                case .center: "center"
+                case .right: "right"
+                case nil: ""
+                }
+            }
             walkTable(n)
             finish()
         case let n as Markdown.Text:
