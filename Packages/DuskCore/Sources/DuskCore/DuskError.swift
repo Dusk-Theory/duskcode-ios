@@ -67,6 +67,18 @@ extension DuskError {
     public static let keyRequired = DuskError("dusk.key_required")
     public static let invalidPrompt = DuskError("dusk.invalid_prompt")
     public static let invalidPolicy = DuskError("dusk.invalid_policy")
+    // attachments and artifacts (iOS)
+    /// A picture whose file or canvas is past `ImagePreparer`'s limits.
+    public static let imageTooLarge = DuskError("dusk.image_too_large")
+    public static let unreadableImage = DuskError("dusk.unreadable_image")
+    /// A file past `Attachment.maxBytes`.
+    public static let fileTooLarge = DuskError("dusk.file_too_large")
+    /// An attachment's file is gone, is a link or is not where its chat keeps files.
+    public static let missingSource = DuskError("dusk.missing_source")
+    /// The provider refused a request with pictures; the user may send it without them.
+    public static let unsupportedPictures = DuskError("dusk.unsupported_pictures")
+    /// An artifact path that is not a regular file inside the chat's folder or project.
+    public static let missingArtifact = DuskError("dusk.missing_artifact")
 
     public static func window(_ tokens: Int) -> DuskError { DuskError("dusk.window:\(tokens)") }
     public static func http(_ status: Int) -> DuskError { DuskError("dusk.http:\(status)") }

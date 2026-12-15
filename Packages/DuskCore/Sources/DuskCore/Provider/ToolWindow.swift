@@ -11,7 +11,9 @@ struct ToolWindow {
 
     init(request: [String: Any], tokens: any TokenCounter) {
         start = (request["messages"] as? [Any])?.count ?? 0
-        base = tokens.count(JSON.string(request))
+        // Pictures count by their size, not by the characters of their base64 data.
+        let text = OpenAIChatWire.withoutPictures(request)
+        base = tokens.count(JSON.string(text.body)) + text.pictureTokens
         self.tokens = tokens
     }
 

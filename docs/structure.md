@@ -70,6 +70,7 @@ swift-markdown, поэтому собирается и тестируется н
 ```text
 App/                                       1
   Activity/                                3
+  Attachments/                             4
   Background/                              1
   Chat/                                    5
   Composer/                                6
@@ -98,6 +99,10 @@ App/                                       1
 - `DuskCodeApp.swift` — точка входа `@main`: создаёт `ChatViewModel` и корневой экран.
 - `Activity/` — что агент сделал за ход: строка «Работал N» с шагами и файлами под ответом
   и изменённые файлы шага и всего чата (`Page.changes`). Не здесь: построение diff (ядро, `Changes/`).
+- `Attachments/` — файлы к сообщению на экране: меню + (камера с проверкой доступа,
+  PhotosPicker, Files, вставка картинки), полоса вложений в карточке ввода с оценкой токенов,
+  миниатюры в пузыре и QuickLook. Не здесь: подготовка, хранение и отправка файлов (ядро,
+  `Attachments/`).
 - `Background/` — ход агента вне экрана: фоновая задача и уведомление о том, чем он
   кончился. Не здесь: сам ход (ядро, `Engine/`).
 - `Chat/` — `ChatViewModel` (состояние, которое читают все экраны, и единственный способ его
@@ -175,12 +180,13 @@ App/                                       1
 
 ```text
 Packages/DuskCore/Sources/DuskCore/        1
+  Attachments/                             4
   Changes/                                 3
   Composer/                                4
   Config/                                  5
   Context/                                 5
     Tokenizer/                             4
-  Engine/                                  8
+  Engine/                                  9
   Logs/                                    4
   Project/                                 1
   Prompts/                                 2
@@ -198,6 +204,12 @@ Packages/DuskCore/Sources/DuskCore/        1
 ```
 
 - `DuskError.swift` — диагностика с кодом `dusk.…`, общая для всех доменов.
+- `Attachments/` — файлы, которые пользователь прикладывает к сообщению (D12): `Attachment`
+  (запись в таблице `attachments`), `ImagePreparer` (ImageIO: размер из заголовка до
+  декодирования, 1568 px, 4 МиБ, JPEG 0.85, без EXIF и GPS), `SourceStore` (папка
+  `sources/` чата без перехода по ссылкам), `Sources` (что становится картинкой, текстом или
+  файлом и что из этого уходит в запрос: картинки только с новым ходом и закреплёнными).
+  Не здесь: экран (приложение, `Attachments/`), части `image_url` (`Provider/WireFormat.swift`).
 - `Composer/` — правила поля ввода: черновик со вставками и пределами (`Draft`), разбор
   `/команд` (`SlashCommand`), `@`-слово под курсором (`Mention`), очередь сообщений
   (`Outbox`), заполненность контекста (`ContextMeter`). Не здесь: экран (`Composer/` в
@@ -288,6 +300,7 @@ Packages/DuskCore/Sources/DuskShell/       0
 
 ```text
 Packages/DuskCore/Tests/DuskCoreTests/     1
+  Attachments/                             1
   Changes/                                 1
   Composer/                                1
   Config/                                  2

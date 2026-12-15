@@ -104,6 +104,12 @@ public enum Request: Sendable, Equatable {
     /// Hand the engine the key of a saved profile's endpoint (memory only), e.g. at launch;
     /// an empty key forgets it.
     case unlock(endpoint: String, key: String)
+    /// `send` with files the engine stored for the active chat (`Engine.addSource`); the
+    /// text may be empty when there are files.
+    case sendAttached(text: String, attachments: [Attachment])
+    /// Ask again for the active chat's last user message, which has no answer: after a
+    /// failed turn, and with `images` false without its pictures (`dusk.unsupported_pictures`).
+    case resend(images: Bool)
 }
 
 extension Request {
@@ -145,6 +151,8 @@ extension Request {
         case .selectProvider: "selectProvider"
         case .forgetProvider: "forgetProvider"
         case .unlock: "unlock"
+        case .sendAttached: "sendAttached"
+        case .resend: "resend"
         }
     }
 }
@@ -153,6 +161,7 @@ extension Request: Codable {
     private enum Key: String, CodingKey {
         case op, chat, project, id, policy, endpoint, model, text, before, after, partial, path, plugins
         case pinned, title, settings, remote, key, limit, percent, temporary, profile, mode
+        case attachments, images
     }
 
     public init(from decoder: Decoder) throws {
@@ -221,6 +230,10 @@ extension Request: Codable {
         case "forgetProvider": self = .forgetProvider(id: try c.decode(String.self, forKey: .id))
         case "unlock":
             self = .unlock(endpoint: try c.decode(String.self, forKey: .endpoint), key: try c.decode(String.self, forKey: .key))
+        case "sendAttached":
+            self = .sendAttached(text: try c.decode(String.self, forKey: .text),
+                                 attachments: try c.decode([Attachment].self, forKey: .attachments))
+        case "resend": self = .resend(images: try c.decode(Bool.self, forKey: .images))
         default:
             throw DecodingError.dataCorruptedError(forKey: .op, in: c, debugDescription: "unknown op \(op)")
         }
@@ -308,6 +321,11 @@ extension Request: Codable {
         case let .unlock(endpoint, key):
             try c.encode(endpoint, forKey: .endpoint)
             try c.encode(key, forKey: .key)
+        case let .sendAttached(text, attachments):
+            try c.encode(text, forKey: .text)
+            try c.encode(attachments, forKey: .attachments)
+        case let .resend(images):
+            try c.encode(images, forKey: .images)
         }
     }
 }

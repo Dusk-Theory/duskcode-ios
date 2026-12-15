@@ -65,6 +65,9 @@ struct Workspace: View {
             }
         }
         .alert(uiString("error", table: .common), isPresented: Binding(get: { vm.error != nil }, set: { if !$0 { dismissError() } })) {
+            if vm.error == DuskError.unsupportedPictures.code {
+                Button(uiString("send_without_images", table: .chat)) { vm.execute(.resend(images: false)) }
+            }
             Button(vm.state == nil ? uiString("retry", table: .chat) : uiString("close", table: .common)) { dismissError() }
         } message: {
             Text(diagnostic(vm.error ?? ""))

@@ -143,6 +143,18 @@ final class MemoryStore: ChatStore, @unchecked Sendable {
         }
     }
 
+    func addAttachments(message: Int64, _ attachments: [DuskCore.Attachment]) throws {
+        try lock.withLock {
+            for (chat, list) in messages {
+                if let index = list.firstIndex(where: { $0.id == message }) {
+                    messages[chat]![index].attachments += attachments
+                    return
+                }
+            }
+            throw DuskError.stale
+        }
+    }
+
     func projects() throws -> [Project] { lock.withLock { catalog.sorted { $0.name.lowercased() < $1.name.lowercased() } } }
     func projectID(chat: Int64) throws -> Int64? { lock.withLock { chats.first { $0.id == chat }?.project } }
 

@@ -207,10 +207,11 @@ public actor Engine {
     // MARK: Queries
 
     /// Usage of the next request of `chat` if `text` were sent now: `ContextPlanner.plan`
-    /// with the trimmed draft's token count.
-    public func estimate(chat: Int64, text: String) async throws -> Usage {
+    /// with the trimmed draft's token count, plus what its `attachments` cost.
+    public func estimate(chat: Int64, text: String, attachments: [Attachment] = []) async throws -> Usage {
         guard let store else { throw DuskError.notOpen }
         let draft = dependencies.tokens.count(text.trimmingCharacters(in: .whitespacesAndNewlines))
+            + attachments.reduce(0) { $0 + $1.cost(full: true) }
         return try plan(store, chat: chat, settings: store.settings(), remote: remote, draft: draft).plan.usage
     }
 

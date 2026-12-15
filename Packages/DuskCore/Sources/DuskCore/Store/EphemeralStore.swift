@@ -107,6 +107,16 @@ final class EphemeralStore {
         throw DuskError.stale
     }
 
+    func addAttachments(message: Int64, _ attachments: [Attachment]) throws {
+        for chat in entries.indices {
+            if let index = entries[chat].messages.firstIndex(where: { $0.id == message }) {
+                entries[chat].messages[index].attachments += attachments
+                return
+            }
+        }
+        throw DuskError.stale
+    }
+
     // MARK: Projects, policy, folder
 
     func projectID(chat: Int64) throws -> Int64? { entries[try index(chat)].chat.project }

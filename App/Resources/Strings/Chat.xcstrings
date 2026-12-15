@@ -1106,6 +1106,23 @@
         }
       }
     },
+    "send_without_images" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send without images"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправить без картинок"
+          }
+        }
+      }
+    },
     "sent" : {
       "extractionState" : "manual",
       "localizations" : {

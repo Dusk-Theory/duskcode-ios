@@ -4,8 +4,7 @@ import DuskCore
 import SwiftUI
 import UIKit
 
-/// What the + menu can add. Camera, photos and files need attachments (TOOL-5); until they
-/// land `ComposerPlus` reports them through `attach`.
+/// What the + menu can add; `attachmentPickers` presents the picker for each.
 enum AttachmentSource {
     case camera, photos, files
 }

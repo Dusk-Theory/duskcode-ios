@@ -188,6 +188,23 @@
         }
       }
     },
+    "core_file_too_large" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file is too large to attach (at most 25 MB)."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Файл слишком большой (не больше 25 МБ)."
+          }
+        }
+      }
+    },
     "core_finished" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -252,6 +269,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Укажите HTTPS-адрес сервера"
+          }
+        }
+      }
+    },
+    "core_image_too_large" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The picture is too large. Pictures up to 50 MB and 60 megapixels can be attached."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Картинка слишком большая. Можно приложить картинку до 50 МБ и 60 мегапикселей."
           }
         }
       }
@@ -443,6 +477,23 @@
         }
       }
     },
+    "core_missing_artifact" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file is no longer in the chat folder or project."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Файла больше нет в папке чата или проекта."
+          }
+        }
+      }
+    },
     "core_missing_chat" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -473,6 +524,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отсутствует команда"
+          }
+        }
+      }
+    },
+    "core_missing_source" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An attached file is missing from the chat folder. Attach it again."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приложенного файла нет в папке чата. Приложите его ещё раз."
           }
         }
       }
@@ -677,6 +745,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Неизвестный инструмент"
+          }
+        }
+      }
+    },
+    "core_unreadable_image" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The picture could not be read."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось прочитать картинку."
+          }
+        }
+      }
+    },
+    "core_unsupported_pictures" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The model did not accept the pictures. It may not see images: send the message without them, or choose a model with vision."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модель не приняла картинки. Возможно, она их не видит: отправьте сообщение без картинок или выберите модель со зрением."
           }
         }
       }

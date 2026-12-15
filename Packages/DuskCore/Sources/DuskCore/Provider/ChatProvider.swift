@@ -13,12 +13,17 @@ public struct CompletionRequest: Sendable, Equatable {
     /// Percent of the window at which old tool rounds are dropped during the turn, 0 = never
     /// (set from the chat policy threshold).
     public var trimAt: Int
+    /// What the attachments of history messages add, by message id: pictures as
+    /// `image_url` parts, text files and notes after the message's text.
+    public var enclosures: [Int64: [Enclosure]]
 
-    public init(settings: Settings, key: String, history: [Message], trimAt: Int = Settings.defaultTrimAt) {
+    public init(settings: Settings, key: String, history: [Message], trimAt: Int = Settings.defaultTrimAt,
+                enclosures: [Int64: [Enclosure]] = [:]) {
         self.settings = settings
         self.key = key
         self.history = history
         self.trimAt = trimAt
+        self.enclosures = enclosures
     }
 }
 
@@ -73,7 +78,8 @@ public protocol ChatProvider: Sendable {
     /// - Errors: `dusk.server_timeout`, `dusk.connection`, `dusk.window:<n>` (after
     ///   `.window(n)`), `dusk.http:<status>` for 400/413/422, `dusk.status:<status>`,
     ///   `dusk.empty_response`, `dusk.unknown_tool`, `dusk.missing_command`,
-    ///   `dusk.invalid_command` and the ones from response.rs.
+    ///   `dusk.invalid_command` and the ones from response.rs. A request with pictures
+    ///   refused with 400/413/422 fails with `dusk.unsupported_pictures`.
     /// - Cancelling the calling task stops the request.
     func complete(_ request: CompletionRequest, handlers: CompletionHandlers) async throws -> String
 

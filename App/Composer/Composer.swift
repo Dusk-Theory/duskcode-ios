@@ -6,6 +6,7 @@
 import DuskCore
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct Composer: View {
     let vm: ChatViewModel
@@ -19,7 +20,8 @@ struct Composer: View {
     @State private var cursor = 0
     @State private var height: CGFloat = 44
     @State private var history = false
-    @State private var attachNotice = false
+    /// The + menu's choice, for `attachmentPickers`.
+    @State private var picking: AttachmentSource?
     /// Names of the saved snippets, offered after `@`; read again each time the field gains focus.
     @State private var snippets: [String] = []
 
@@ -56,9 +58,7 @@ struct Composer: View {
         .animation(.easeOut(duration: 0.18), value: keyboard)
         .animation(.easeOut(duration: 0.18), value: outbox.items.count)
         .sheet(isPresented: $history) { HistorySheet(s: s) }
-        .alert(uiString("attachments_soon", table: .composer), isPresented: $attachNotice) {
-            Button(uiString("close", table: .common), role: .cancel) {}
-        }
+        .attachmentPickers($picking, vm: vm)
         .onChange(of: vm.draft) { _, text in store.setText(text, chat: chat) }
         .onChange(of: focused, initial: true) { _, now in
             if now || snippets.isEmpty { Task { snippets = await vm.prompts().snippets.map(\.name) } }
@@ -76,10 +76,13 @@ struct Composer: View {
         let pastes = store.pastes(chat)
         let suggestions = suggestions
         return VStack(spacing: 0) {
+            if !vm.attachments.isEmpty || vm.attaching > 0 {
+                AttachmentStrip(attachments: vm.attachments, pending: vm.attaching, url: vm.sourceURL, remove: vm.detach)
+            }
             if !pastes.isEmpty { PasteChips(pastes: pastes) { store.removePaste(at: $0, chat: chat) } }
             field
             HStack(spacing: 2) {
-                ComposerPlus(attach: { _ in attachNotice = true }, paste: pasteClipboard, examples: { show(.prompts) })
+                ComposerPlus(attach: { picking = $0 }, paste: pasteClipboard, examples: { show(.prompts) })
                 AccessChip(s: s, vm: vm, show: show)
                 Spacer(minLength: 4)
                 if !side {
@@ -127,6 +130,7 @@ struct Composer: View {
         ComposerField.Keys(
             send: submit,
             paste: { store.takePaste($0, chat: chat) },
+            pasteImage: pasteImage,
             tab: {
                 guard let first = suggestions.first else { return false }
                 choose(first)
@@ -165,7 +169,7 @@ struct Composer: View {
     /// Send; Stop while a turn runs and nothing is typed; with text during a turn, Send
     /// queues it and a quiet Stop stands beside.
     @ViewBuilder private var sendButtons: some View {
-        let typed = !Draft(text: vm.draft, pastes: store.pastes(chat)).isEmpty
+        let typed = !Draft(text: vm.draft, pastes: store.pastes(chat)).isEmpty || !vm.attachments.isEmpty
         if busy, typed {
             Button { vm.execute(.stop) } label: {
                 RoundedRectangle(cornerRadius: 2.5).fill(Dusk.secondary).frame(width: 11, height: 11)
@@ -230,8 +234,9 @@ struct Composer: View {
 
     private func submit() {
         let draft = Draft(text: vm.draft, pastes: store.pastes(chat))
-        guard !draft.isEmpty else { return }
-        if draft.pastes.isEmpty, let command = SlashCommand.parse(draft.text) {
+        let attachments = vm.attachments
+        guard !draft.isEmpty || !attachments.isEmpty else { return }
+        if draft.pastes.isEmpty, attachments.isEmpty, let command = SlashCommand.parse(draft.text) {
             vm.edit("")
             run(command)
             return
@@ -242,7 +247,9 @@ struct Composer: View {
         }
         let text = draft.flat()
         let chat = chat
+        // Files go only with a message sent now; queued messages carry text.
         if busy {
+            guard !draft.isEmpty else { return }
             if store.enqueue(text, chat: chat) {
                 vm.edit("")
                 store.clear(chat)
@@ -250,7 +257,7 @@ struct Composer: View {
             return
         }
         let typed = vm.draft
-        vm.execute(.send(text: text)) { [vm] in
+        vm.execute(attachments.isEmpty ? .send(text: text) : .sendAttached(text: text, attachments: attachments)) { [vm] in
             if vm.draft == typed { vm.edit("") }
             if !draft.pastes.isEmpty { store.clear(chat) }
         }
@@ -317,10 +324,18 @@ struct Composer: View {
     }
 
     private func pasteClipboard() {
+        if pasteImage() { return }
         guard let text = UIPasteboard.general.string, !text.isEmpty else { return }
         if !store.takePaste(text, chat: chat) {
             vm.edit(vm.draft + text)
         }
         focused = true
+    }
+
+    /// A picture on the pasteboard (and no text) becomes an attachment.
+    private func pasteImage() -> Bool {
+        guard PastedImage.available, !UIPasteboard.general.hasStrings, let image = PastedImage.take() else { return false }
+        vm.attach(image.data, name: "Pasted." + (UTType(image.type)?.preferredFilenameExtension ?? "png"), type: image.type)
+        return true
     }
 }

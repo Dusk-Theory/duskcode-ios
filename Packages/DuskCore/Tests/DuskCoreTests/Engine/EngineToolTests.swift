@@ -67,7 +67,7 @@ import Testing
     #expect(done.messages[1].detail == "dusk.stats:6:2:test")
     #expect(done.partial.isEmpty && done.elapsed == 0)
     let request = try #require(f.provider.requests.first)
-    #expect(request.history == [Message(role: "user", content: "где я?")])
+    #expect(request.history == [Message(role: "user", content: "где я?", id: started.messages[0].id)])
     #expect(request.trimAt == 85)
 }
 

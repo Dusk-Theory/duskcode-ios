@@ -138,6 +138,11 @@ final class ChatRouter: ChatStore, @unchecked Sendable {
         try memory { try $0.record(message: message, activity: activity) }
     }
 
+    func addAttachments(message: Int64, _ attachments: [Attachment]) throws {
+        guard message < 0 else { return try saved.addAttachments(message: message, attachments) }
+        try memory { try $0.addAttachments(message: message, attachments) }
+    }
+
     // MARK: Projects and policy
 
     func projects() throws -> [Project] { try saved.projects() }

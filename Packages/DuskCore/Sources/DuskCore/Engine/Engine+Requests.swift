@@ -74,6 +74,11 @@ extension Engine {
         case let .send(text):
             try send(chat: id, text: text.trimmingCharacters(in: .whitespacesAndNewlines),
                      settings: try store.settings(), store)
+        case let .sendAttached(text, attachments):
+            try send(chat: id, text: text.trimmingCharacters(in: .whitespacesAndNewlines), attachments: attachments,
+                     settings: try store.settings(), store)
+        case let .resend(images):
+            try resend(chat: id, images: images, settings: try store.settings(), store)
         case .stop:
             try stop(store)
         case let .saveProvider(profile, key):

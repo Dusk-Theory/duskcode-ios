@@ -127,6 +127,44 @@ public struct ChatFolders: Sendable {
         for entry in entries { try? manager.removeItem(at: entry) }
     }
 
+    // MARK: Locations
+
+    /// The absolute URL of a session folder as `chats.folder` stores it: `chats/<name>` in
+    /// the workspace, or a temporary chat's `<temporary>/<UUID>`. Missing folders on the way
+    /// are made again; `dusk.chat_folder` for any other value or a component that is not a
+    /// plain folder.
+    public func location(_ folder: String) throws -> URL {
+        if Self.isFolder(folder) { return try walk(workspace, folder.split(separator: "/").map(String.init)) }
+        let url = URL(filePath: folder, directoryHint: .isDirectory)
+        guard folder.hasPrefix("/"), url.deletingLastPathComponent().standardizedFileURL == temporary.standardizedFileURL,
+              UUID(uuidString: url.lastPathComponent) != nil, try kind(temporary) == .directory else {
+            throw DuskError.chatFolder
+        }
+        switch try kind(url) {
+        case .directory: return url
+        default: throw DuskError.chatFolder
+        }
+    }
+
+    /// The `sources/` folder of a session folder, made when missing.
+    public func sources(_ folder: String) throws -> URL {
+        let base = try location(folder)
+        return try walk(base, [Self.sources])
+    }
+
+    /// The workspace folder of a project of the built-in shell, when it is a plain folder
+    /// reached without links. nil for anything else.
+    public func project(_ path: String) -> URL? {
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard !parts.isEmpty, parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { return nil }
+        var folder = workspace
+        for part in parts {
+            folder = folder.appending(path: part, directoryHint: .notDirectory)
+            guard (try? kind(folder)) == .directory else { return nil }
+        }
+        return folder
+    }
+
     // MARK: File system
 
     private enum Kind { case missing, directory, other }

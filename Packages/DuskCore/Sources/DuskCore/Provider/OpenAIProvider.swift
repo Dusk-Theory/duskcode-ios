@@ -54,8 +54,8 @@ public struct OpenAIProvider: ChatProvider {
     // MARK: Request body
 
     /// The first round's body (`OpenAIChatWire.body`).
-    static func body(_ s: Settings, _ history: [Message]) -> [String: Any] {
-        OpenAIChatWire().body(s, history)
+    static func body(_ s: Settings, _ history: [Message], _ enclosures: [Int64: [Enclosure]] = [:]) -> [String: Any] {
+        OpenAIChatWire().body(s, history, enclosures)
     }
 
     // MARK: Model catalog
@@ -127,7 +127,8 @@ public struct OpenAIProvider: ChatProvider {
         let s = input.settings
         let local = try await Self.localHTTP(s.endpoint, allowed: s.profiles.contains { $0.endpoint == s.endpoint && $0.local })
         let url = try transport.url(Self.trimSlashes(s.endpoint) + wire.path, allowsHTTP: allowsHTTP || local)
-        var request = wire.body(s, input.history)
+        var request = wire.body(s, input.history, input.enclosures)
+        let pictures = OpenAIChatWire.hasPictures(request)
         // A server that refuses the effort level gets the same request once more without it.
         var effortRetry = true
         var answer = ""
@@ -142,7 +143,7 @@ public struct OpenAIProvider: ChatProvider {
             let response: (bytes: URLSession.AsyncBytes, http: HTTPURLResponse)
             do {
                 response = try await send(transport, http, key: input.key, handlers: handlers,
-                                      effort: effortRetry && wire.withoutEffort(request) != nil)
+                                      effort: effortRetry && wire.withoutEffort(request) != nil, pictures: pictures)
             } catch is EffortRefused {
                 guard let plain = wire.withoutEffort(request) else { throw DuskError.http(400) }
                 request = plain
@@ -233,7 +234,7 @@ public struct OpenAIProvider: ChatProvider {
     private struct EffortRefused: Error {}
 
     private func send(_ transport: Transport, _ request: URLRequest, key: String, handlers: CompletionHandlers?,
-                      effort: Bool = false) async throws -> (bytes: URLSession.AsyncBytes, http: HTTPURLResponse) {
+                      effort: Bool = false, pictures: Bool = false) async throws -> (bytes: URLSession.AsyncBytes, http: HTTPURLResponse) {
         var request = request
         if !key.isEmpty {
             request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
@@ -258,6 +259,8 @@ public struct OpenAIProvider: ChatProvider {
                 if effort, wire.refusesEffort(status: status, message: message) { throw EffortRefused() }
             }
             try Task.checkCancellation()
+            // Servers rarely say why; the user can send the same message without them.
+            if pictures { throw DuskError.unsupportedPictures }
             throw DuskError.http(status)
         }
         guard (200..<300).contains(status) else { throw DuskError.status(status) }

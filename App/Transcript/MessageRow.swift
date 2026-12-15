@@ -12,7 +12,7 @@ struct MessageRow: View {
         let message = item.message
         VStack(alignment: .leading, spacing: 0) {
             if item.user {
-                Bubble(item: item)
+                Bubble(item: item, url: vm.sourceURL)
                     .messageMenu(message, s: s, vm: vm)
                     .swipeToQuote { vm.quote(message.content) }
                 if !item.steps.isEmpty { TurnActivity(steps: item.steps) }
@@ -37,6 +37,7 @@ struct MessageRow: View {
 /// the last of a group.
 private struct Bubble: View {
     let item: TranscriptItem
+    let url: (Attachment) -> URL?
 
     @Environment(\.zoom) private var zoom
 
@@ -45,12 +46,18 @@ private struct Bubble: View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: 18,
                                            bottomTrailingRadius: tail, topTrailingRadius: 18)
         VStack(alignment: .trailing, spacing: 2) {
-            Text(item.message.content)
-                .font(Dusk.text(16 * zoom))
-                .lineSpacing(Dusk.lineGap(16, 23) * zoom)
-                .foregroundStyle(Dusk.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
+            if !item.message.attachments.isEmpty {
+                AttachmentGallery(attachments: item.message.attachments, url: url)
+                    .padding(.bottom, item.message.content.isEmpty ? 0 : 4)
+            }
+            if !item.message.content.isEmpty {
+                Text(item.message.content)
+                    .font(Dusk.text(16 * zoom))
+                    .lineSpacing(Dusk.lineGap(16, 23) * zoom)
+                    .foregroundStyle(Dusk.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack(spacing: 4) {
                 if let date = sentDate(item.message) {
                     Text(date.formatted(.dateTime.hour().minute().locale(AppLanguage.shared.locale)))

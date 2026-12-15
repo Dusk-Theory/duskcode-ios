@@ -18,6 +18,8 @@ struct ComposerField: UIViewRepresentable {
     struct Keys {
         var send: () -> Void
         var paste: (String) -> Bool
+        /// A picture on the pasteboard: true when it was attached.
+        var pasteImage: () -> Bool = { false }
         var tab: () -> Bool
         var escape: () -> Void
         var upOnEmpty: () -> Bool
@@ -139,8 +141,15 @@ final class KeyTextView: UITextView {
     }
 
     override func paste(_ sender: Any?) {
+        if owner?.parent.keys.pasteImage() == true { return }
         if let text = UIPasteboard.general.string, owner?.parent.keys.paste(text) == true { return }
         super.paste(sender)
+    }
+
+    /// Paste is offered for pictures too: they become attachments.
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if action == #selector(paste(_:)), UIPasteboard.general.hasImages { return true }
+        return super.canPerformAction(action, withSender: sender)
     }
 
     private func passOn(_ presses: Set<UIPress>) -> Set<UIPress> {

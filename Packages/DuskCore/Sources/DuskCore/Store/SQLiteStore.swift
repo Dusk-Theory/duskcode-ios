@@ -251,6 +251,18 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
                     history[position].actions.append(try Self.decode(ActivityStep.self, payload))
                 }
             }
+            let attachments = try db.query("""
+                SELECT message,payload FROM attachments JOIN messages ON messages.id=attachments.message \
+                WHERE messages.chat=? ORDER BY attachments.rowid
+                """, [.int(chat)]) { row in (try row.int64(0), try row.string(1)) }
+            for (message, payload) in attachments {
+                // Not sealed: a row edited from outside is dropped unless it is still a
+                // valid payload, which names nothing outside a chat's sources/ folder.
+                if let position = index[message], let attachment = try? Self.decode(Attachment.self, payload),
+                   attachment.isValid {
+                    history[position].attachments.append(attachment)
+                }
+            }
             return history
         }
     }
@@ -320,8 +332,28 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
                     INSERT INTO actions(message,payload) SELECT copied.id,a.payload FROM original JOIN copied USING(n)
                     JOIN actions a ON a.message=original.id ORDER BY a.id
                     """, [.int(chat), .int(through), .int(fork)])
+                // The copies keep pointing at the files in the original chat's folder.
+                try db.execute("""
+                    WITH original AS (SELECT id,row_number() OVER(ORDER BY id) AS n FROM messages WHERE chat=? AND id<=?),
+                    copied AS (SELECT id,row_number() OVER(ORDER BY id) AS n FROM messages WHERE chat=?)
+                    INSERT INTO attachments(id,message,payload) SELECT lower(hex(randomblob(16))),copied.id,a.payload
+                    FROM original JOIN copied USING(n) JOIN attachments a ON a.message=original.id ORDER BY a.rowid
+                    """, [.int(chat), .int(through), .int(fork)])
                 try db.execute("UPDATE preferences SET active=?", [.int(fork)])
                 return fork
+            }
+        }
+    }
+
+    public func addAttachments(message: Int64, _ attachments: [Attachment]) throws {
+        try locked {
+            try db.transaction {
+                for attachment in attachments {
+                    // The row id is the message and the attachment id, so a fork's copy of the
+                    // same attachment gets a row of its own.
+                    try db.execute("INSERT INTO attachments(id,message,payload) VALUES(?,?,?)",
+                                   [.text("\(message):\(attachment.id)"), .int(message), .text(Self.json(attachment))])
+                }
             }
         }
     }

@@ -35,19 +35,36 @@
         }
       }
     },
-    "attachments_soon" : {
+    "attachment_missing" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Photos and files can't be attached yet. They arrive with attachments in a later update; nothing was added."
+            "value" : "The file is gone"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Фото и файлы пока нельзя прикрепить. Это появится вместе с вложениями в одном из следующих обновлений; ничего не добавлено."
+            "value" : "Файла больше нет"
+          }
+        }
+      }
+    },
+    "attachment_tokens" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "~%1$@ tokens"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "~%1$@ токенов"
           }
         }
       }
@@ -65,6 +82,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Камера"
+          }
+        }
+      }
+    },
+    "camera_denied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera access is off"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Доступ к камере выключен"
+          }
+        }
+      }
+    },
+    "camera_denied_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Duskcode to use the camera in Settings to attach a photo. Photos and Files work without it."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтобы приложить снимок, разрешите Duskcode доступ к камере в Настройках. Фото и Файлы работают и без него."
           }
         }
       }
@@ -460,6 +511,23 @@
         }
       }
     },
+    "open_settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть Настройки"
+          }
+        }
+      }
+    },
     "paste" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -507,6 +575,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Фото"
+          }
+        }
+      }
+    },
+    "preparing_attachment" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing the file…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Файл готовится…"
           }
         }
       }
@@ -575,6 +660,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отправить сейчас"
+          }
+        }
+      }
+    },
+    "too_many_attachments" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A message can carry at most %1$@ files."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "К сообщению можно приложить не больше %1$@ файлов."
           }
         }
       }

@@ -4,7 +4,8 @@ import Foundation
 /// (`dusk.stats:<chars>:<tokens>:<model>`, `dusk.meter:<in>:<out>:<rest>`, `dusk.stopped`).
 /// `elapsed` is milliseconds, nil for user messages and legacy rows. `actions` may be
 /// missing in JSON and then decodes as empty. `created` is Unix milliseconds, nil for rows
-/// from before v5 (iOS-only key).
+/// from before v5 (iOS-only key). `attachments` are the files sent with a user message
+/// (iOS-only key, omitted when empty).
 public struct Message: Codable, Sendable, Equatable, Identifiable {
     public var role: String
     public var content: String
@@ -14,9 +15,15 @@ public struct Message: Codable, Sendable, Equatable, Identifiable {
     public var pinned: Bool
     public var actions: [ActivityStep]
     public var created: Int64?
+    public var attachments: [Attachment]
+
+    private enum CodingKeys: String, CodingKey {
+        case role, content, detail, elapsed, id, pinned, actions, created, attachments
+    }
 
     public init(role: String, content: String, detail: String = "", elapsed: Int64? = nil,
-                id: Int64 = 0, pinned: Bool = false, actions: [ActivityStep] = [], created: Int64? = nil) {
+                id: Int64 = 0, pinned: Bool = false, actions: [ActivityStep] = [], created: Int64? = nil,
+                attachments: [Attachment] = []) {
         self.role = role
         self.content = content
         self.detail = detail
@@ -25,6 +32,7 @@ public struct Message: Codable, Sendable, Equatable, Identifiable {
         self.pinned = pinned
         self.actions = actions
         self.created = created
+        self.attachments = attachments
     }
 
     public init(from decoder: Decoder) throws {
@@ -37,5 +45,19 @@ public struct Message: Codable, Sendable, Equatable, Identifiable {
         pinned = try c.decode(Bool.self, forKey: .pinned)
         actions = try c.decodeIfPresent([ActivityStep].self, forKey: .actions) ?? []
         created = try c.decodeIfPresent(Int64.self, forKey: .created)
+        attachments = try c.decodeIfPresent([Attachment].self, forKey: .attachments) ?? []
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(role, forKey: .role)
+        try c.encode(content, forKey: .content)
+        try c.encode(detail, forKey: .detail)
+        try c.encodeIfPresent(elapsed, forKey: .elapsed)
+        try c.encode(id, forKey: .id)
+        try c.encode(pinned, forKey: .pinned)
+        try c.encode(actions, forKey: .actions)
+        try c.encodeIfPresent(created, forKey: .created)
+        if !attachments.isEmpty { try c.encode(attachments, forKey: .attachments) }
     }
 }

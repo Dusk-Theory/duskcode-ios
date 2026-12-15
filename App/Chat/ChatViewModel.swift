@@ -33,6 +33,10 @@ final class ChatViewModel {
     private(set) var reveal = 0
 
     private var drafts: [Int64: String] = [:]
+    /// Files stored for the next message of each chat, not yet sent (memory only).
+    private var attached: [Int64: [Attachment]] = [:]
+    /// Files being prepared and stored now.
+    private(set) var attaching = 0
     @ObservationIgnored private var tail: Task<Void, Never>?
     @ObservationIgnored private var recount: Task<Void, Never>?
     @ObservationIgnored private var discovery: Task<Void, Never>?
@@ -40,6 +44,8 @@ final class ChatViewModel {
 
     /// Draft of the active chat. Each chat keeps its own until the app quits.
     var draft: String { state.flatMap { drafts[$0.active] } ?? "" }
+    /// Files waiting to go with the active chat's next message.
+    var attachments: [Attachment] { state.flatMap { attached[$0.active] } ?? [] }
 
     /// `preferences` nil keeps the command mode in memory only (tests).
     init(engine: Engine = Engine(dependencies: .live(sealer: { try DatabaseKey().sealer() }, prompts: PromptFiles.library,
@@ -81,14 +87,15 @@ final class ChatViewModel {
         guard let chat = state?.active else { return }
         drafts[chat] = text
         recount?.cancel()
-        if text.isBlank {
+        let files = attached[chat] ?? []
+        if text.isBlank, files.isEmpty {
             estimate = nil
             return
         }
         recount = Task { [weak self, engine] in
             try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled else { return }
-            let usage = try? await engine.estimate(chat: chat, text: text)
+            let usage = try? await engine.estimate(chat: chat, text: text, attachments: files)
             guard !Task.isCancelled else { return }
             self?.estimate = usage
         }
@@ -105,7 +112,7 @@ final class ChatViewModel {
         enqueue { [self] in
             do {
                 let old = state?.active
-                if case .send = request, state?.generating == nil {
+                if Self.startsTurn(request), state?.generating == nil {
                     runs.begin(stop: { [weak self] in self?.execute(.stop) },
                                warning: { [weak self] key in self?.error = uiString(key, table: .background) })
                 }
@@ -115,12 +122,14 @@ final class ChatViewModel {
                 await publish(next)
                 if needsDiscovery(request, previous, next) { discoverWindow(next) }
                 if request == .delete, let old { drafts[old] = nil }
-                if case let .deleteChat(id) = request { drafts[id] = nil }
+                if case let .deleteChat(id) = request { drafts[id] = nil; attached[id] = nil }
+                if case .sendAttached = request, let old { attached[old] = nil }
                 if old != next.active || changesEstimate(request) {
                     estimate = nil
                     edit(draft)
                 }
                 if case let .send(text) = request, draft == text { edit("") }
+                if case let .sendAttached(text, _) = request, draft == text { edit("") }
                 success()
             } catch is CancellationError {
             } catch {
@@ -160,6 +169,53 @@ final class ChatViewModel {
     /// Messages of saved chats holding `text` (`Engine.search`); nothing on failure.
     func search(_ text: String) async -> [SearchHit] {
         (try? await engine.search(text)) ?? []
+    }
+
+    // MARK: Attachments
+
+    /// Store a picked file for the active chat's next message (`Engine.addSource`).
+    func attach(_ data: Data, name: String, type: String?) {
+        guard let chat = state?.active else { return }
+        guard (attached[chat]?.count ?? 0) + attaching < Attachment.perMessage else {
+            error = uiString("too_many_attachments", table: .composer, Attachment.perMessage)
+            return
+        }
+        attaching += 1
+        Task { [weak self, engine] in
+            let result: Result<Attachment, any Error>
+            do {
+                result = .success(try await engine.addSource(chat: chat, data: data, name: name, type: type))
+            } catch {
+                result = .failure(error)
+            }
+            self?.attached(result, chat: chat)
+        }
+    }
+
+    private func attached(_ result: Result<Attachment, any Error>, chat: Int64) {
+        attaching -= 1
+        switch result {
+        case let .success(attachment):
+            attached[chat, default: []].append(attachment)
+            // The chat may have got its session folder just now.
+            execute(.refresh)
+            if state?.active == chat { edit(drafts[chat] ?? "") }
+        case let .failure(failure):
+            error = Self.message(failure) ?? uiString("request_failed", table: .common)
+        }
+    }
+
+    /// Take a file off the next message and delete it.
+    func detach(_ attachment: Attachment) {
+        guard let chat = state?.active else { return }
+        attached[chat]?.removeAll { $0.id == attachment.id }
+        edit(drafts[chat] ?? "")
+        Task { [engine] in try? await engine.removeSource(chat: chat, attachment) }
+    }
+
+    /// Where an attachment's file lies, for thumbnails and QuickLook.
+    nonisolated func sourceURL(_ attachment: Attachment) -> URL? {
+        engine.sourceURL(attachment)
     }
 
     // MARK: Prompts
@@ -313,6 +369,13 @@ final class ChatViewModel {
                 || previous?.settings.remoteModel != next.settings.remoteModel
         default:
             return false
+        }
+    }
+
+    private static func startsTurn(_ request: Request) -> Bool {
+        switch request {
+        case .send, .sendAttached, .resend: true
+        default: false
         }
     }
 

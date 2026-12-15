@@ -67,6 +67,10 @@ public protocol ChatStore: AnyObject, Sendable {
     @discardableResult func fork(chat: Int64, through: Int64, title: String, created: Int64?) throws -> Int64
     /// Store one tool step with the user message that started the turn.
     func record(message: Int64, activity: ActivityStep) throws
+    /// Store the files sent with a message, in order; `history` returns them in
+    /// `Message.attachments`. Rows whose payload is not a valid `Attachment` are skipped on
+    /// read. Forks copy them.
+    func addAttachments(message: Int64, _ attachments: [Attachment]) throws
 
     // MARK: Projects and policy
 

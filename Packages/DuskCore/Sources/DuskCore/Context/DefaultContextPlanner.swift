@@ -32,10 +32,17 @@ public struct DefaultContextPlanner: ContextPlanner {
         var keep = [Bool](repeating: false, count: history.count)
         var groups: [(start: Int, end: Int, cost: Int)] = []
         var start = 0
+        // Pictures go in full only with the newest user message and pinned ones (D12).
+        let newest = history.lastIndex { $0.role == "user" }
+        func cost(_ index: Int) -> Int {
+            let message = history[index]
+            let full = index == newest || message.pinned
+            return tokens.count(message.content) + message.attachments.reduce(0) { $0 + $1.cost(full: full) }
+        }
         if !history.isEmpty {
             for end in 1...history.count where end == history.count || history[end].role == "user" {
                 let turn = history[start..<end]
-                let cost = turn.reduce(0) { $0 + tokens.count($1.content) }
+                let cost = turn.indices.reduce(0) { $0 + cost($1) }
                 if turn.contains(where: \.pinned) {
                     for i in start..<end { keep[i] = true }
                     usage.history += cost

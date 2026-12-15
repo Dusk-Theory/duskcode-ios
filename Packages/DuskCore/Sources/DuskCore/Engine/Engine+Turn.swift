@@ -35,15 +35,54 @@ extension Engine {
         }
     }
 
-    func send(chat: Int64, text: String, settings stored: Settings, _ store: any ChatStore) throws {
+    func send(chat: Int64, text: String, attachments: [Attachment] = [], settings stored: Settings,
+              _ store: any ChatStore) throws {
         guard turn == nil else { throw DuskError.busy }
-        guard !text.isEmpty else { throw DuskError.emptyMessage }
+        guard !text.isEmpty || !attachments.isEmpty else { throw DuskError.emptyMessage }
+        let draft = dependencies.tokens.count(text) + attachments.reduce(0) { $0 + $1.cost(full: true) }
+        var prepared = try prepare(store, chat: chat, settings: stored, draft: draft, text: text)
+        try checkSources(attachments, folder: prepared.folder)
+        let detail = dependencies.textStats(text).map { "dusk.stats:\($0):\(draft):\(prepared.settings.remoteModel)" }
+            ?? prepared.settings.remoteModel
+        try store.append(chat: chat, role: "user", content: text, detail: "", elapsed: nil, created: stamp)
+        let message = try store.lastMessage(chat)
+        if !attachments.isEmpty { try store.addAttachments(message: message, attachments) }
+        prepared.history.append(Message(role: "user", content: text, id: message, attachments: attachments))
+        begin(prepared, chat: chat, message: message, detail: detail, images: true)
+    }
+
+    /// Ask again for the last user message of `chat`, which has no answer yet; with `images`
+    /// false its pictures (and all others) go as notes.
+    func resend(chat: Int64, images: Bool, settings stored: Settings, _ store: any ChatStore) throws {
+        guard turn == nil else { throw DuskError.busy }
+        var history = try store.history(chat)
+        guard let last = history.popLast(), last.role == "user" else { throw DuskError.stale }
+        let draft = dependencies.tokens.count(last.content) + last.attachments.reduce(0) { $0 + $1.cost(full: images) }
+        var prepared = try prepare(store, chat: chat, settings: stored, draft: draft, text: last.content, without: last.id)
+        prepared.history.append(last)
+        let detail = dependencies.textStats(last.content).map { "dusk.stats:\($0):\(draft):\(prepared.settings.remoteModel)" }
+            ?? prepared.settings.remoteModel
+        begin(prepared, chat: chat, message: last.id, detail: detail, images: images)
+    }
+
+    /// What a turn starts from: the history it sends, the settings, the key and the folders.
+    struct Prepared {
+        var history: [Message]
+        var settings: Settings
+        var key: String
+        var project: Project?
+        var folder: String?
+        var trimAt: Int
+    }
+
+    /// Check the provider and the window, make the session folder and plan the request;
+    /// `without` leaves that message out of the planned history (a resend adds it back).
+    private func prepare(_ store: any ChatStore, chat: Int64, settings stored: Settings, draft: Int, text: String,
+                         without: Int64? = nil) throws -> Prepared {
         // Settings reset after a failed integrity check have no endpoint; the next snapshot
         // also disconnects.
         guard remote, !stored.endpoint.isEmpty else { throw DuskError.noProvider }
-        var history = try store.history(chat)
-        let tokens = dependencies.tokens.count(text)
-        var (plan, project, settings) = try plan(store, chat: chat, settings: stored, remote: true, draft: tokens, text: text)
+        var (plan, project, settings) = try plan(store, chat: chat, settings: stored, remote: true, draft: draft, text: text)
         guard settings.autoLimit == 0 || plan.usage.total + plan.usage.reserve <= settings.autoLimit else {
             throw DuskError.contextFull
         }
@@ -53,7 +92,7 @@ extension Engine {
            settings.profiles.first(where: { $0.endpoint == settings.endpoint })?.keyless != true {
             throw DuskError.keyRequired
         }
-        history = zip(history, plan.keep).filter(\.1).map(\.0)
+        let history = zip(try store.history(chat), plan.keep).filter { $0.1 && $0.0.id != without }.map(\.0)
         let trimAt = try store.policy(chat: chat).threshold
         // Made before the message is stored, so a failure leaves nothing half done.
         let folder = try sessionFolder(chat, store)
@@ -62,16 +101,17 @@ extension Engine {
         if let saved { prompt.append(Self.folderNote(saved, inProject: project != nil)) }
         settings.prompt = prompt.filter { !$0.isEmpty }.joined(separator: "\n\n")
         if let project { settings.termux = project.termux }
-        let model = settings.remoteModel
-        let detail = dependencies.textStats(text).map { "dusk.stats:\($0):\(tokens):\(model)" } ?? model
-        try store.append(chat: chat, role: "user", content: text, detail: "", elapsed: nil, created: stamp)
-        let message = try store.lastMessage(chat)
-        history.append(Message(role: "user", content: text))
+        return Prepared(history: history, settings: settings, key: key, project: project, folder: folder, trimAt: trimAt)
+    }
 
+    /// Start the provider call for `message` of `chat`.
+    private func begin(_ prepared: Prepared, chat: Int64, message: Int64, detail: String, images: Bool) {
         serial += 1
         let serial = serial
         let provider = dependencies.provider
-        let request = CompletionRequest(settings: settings, key: key, history: history, trimAt: trimAt)
+        var request = CompletionRequest(settings: prepared.settings, key: prepared.key, history: prepared.history,
+                                        trimAt: prepared.trimAt)
+        if let sources { request.enclosures = sources.enclosures(prepared.history, images: images) }
         // The provider's task does not keep the engine alive: without an engine there is
         // nobody to answer, and `deinit` cancels the call.
         let handlers = CompletionHandlers(
@@ -91,9 +131,10 @@ extension Engine {
             await self?.finish(turn: serial, result)
         }
         let now = ContinuousClock.now
-        turn = Turn(serial: serial, chat: chat, message: message, root: project?.path ?? saved ?? "",
-                    endpoint: settings.endpoint, model: model, detail: detail, started: now, task: task,
-                    announced: now)
+        let saved = chat > 0 ? prepared.folder : nil
+        turn = Turn(serial: serial, chat: chat, message: message, root: prepared.project?.path ?? saved ?? "",
+                    endpoint: prepared.settings.endpoint, model: prepared.settings.remoteModel, detail: detail,
+                    started: now, task: task, announced: now)
     }
 
     /// The chat's session folder, made at its first send; nil for a chat without one.
