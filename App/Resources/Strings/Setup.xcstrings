@@ -647,7 +647,7 @@
         }
       }
     },
-    "open_settings" : {
+    "open_system_settings" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

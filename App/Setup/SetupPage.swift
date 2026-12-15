@@ -133,7 +133,7 @@ struct SetupPage: View {
     }
 
     private func settingsLink(_ address: String) -> some View {
-        SheetLink(uiString("open_settings", table: .setup)) { if let url = URL(string: address) { openURL(url) } }
+        SheetLink(uiString("open_system_settings", table: .setup)) { if let url = URL(string: address) { openURL(url) } }
     }
 
     /// Save one change to the settings record at once (setup has no Save button).
