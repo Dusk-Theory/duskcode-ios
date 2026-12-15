@@ -2,7 +2,7 @@
 import Foundation
 
 extension Engine {
-    func apply(_ request: Request, _ store: any ChatStore) throws {
+    func apply(_ request: Request, _ store: ChatRouter) throws {
         let id = try store.active()
         switch request {
         case .open, .refresh, .poll:
@@ -20,8 +20,7 @@ extension Engine {
         case let .createProject(project):
             try store.createProject(project, created: stamp)
         case let .start(project, temporary):
-            guard !temporary else { throw DuskError.unavailable }
-            try start(project: project, store)
+            try start(project: project, temporary: temporary, store)
         case let .context(chat, policy):
             guard chat == id else { throw DuskError.stale }
             try store.setPolicy(chat: chat, policy: policy)
@@ -49,7 +48,9 @@ extension Engine {
             guard chat == id else { throw DuskError.stale }
             try store.fork(chat: chat, through: message, title: title, created: stamp)
         case .new:
-            if try !store.history(id).isEmpty { try store.newChat(project: store.projectID(chat: id), created: stamp) }
+            if try id < 0 || !store.history(id).isEmpty {
+                try store.newChat(project: store.projectID(chat: id), created: stamp)
+            }
         case let .select(chat):
             try store.select(chat)
         case let .rename(text):
@@ -72,11 +73,17 @@ extension Engine {
         }
     }
 
-    /// A new chat in `project`, unless the active chat is still empty and in it already.
-    private func start(project: Int64?, _ store: any ChatStore) throws {
+    /// A new chat in `project`, unless the active chat is of the same kind, in it already
+    /// and still empty.
+    private func start(project: Int64?, temporary: Bool, _ store: ChatRouter) throws {
         let active = try store.active()
-        if try store.projectID(chat: active) == project, try store.history(active).isEmpty { return }
-        try store.newChat(project: project, created: stamp)
+        if (active < 0) == temporary, try store.projectID(chat: active) == project,
+           try store.history(active).isEmpty { return }
+        if temporary {
+            try store.startTemporary(project: project, created: stamp)
+        } else {
+            try store.newChat(project: project, created: stamp)
+        }
     }
 
     /// Delete a chat, stopping its turn first, then its session folder once the chat is gone.

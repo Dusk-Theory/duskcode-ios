@@ -66,8 +66,11 @@ extension Snapshot {
     public var project: Project? { project(for: active) }
     /// Shell of the active chat: its project's, else the default from settings.
     public var shell: Bool { project?.termux ?? settings.termux }
-    /// Project path of the active chat, "" without a project.
-    public var root: String { project?.path ?? "" }
+    /// Where the active chat's commands run: its project's path, else its session folder,
+    /// else "" (the workspace).
+    public var root: String { project?.path ?? chats.first { $0.id == active }?.folder ?? "" }
+    /// The active chat lives in memory only.
+    public var temporary: Bool { active < 0 }
 }
 
 /// Reply to an incremental tool result: just the new step, so a long turn does not reload

@@ -109,6 +109,7 @@ final class ChatViewModel {
                 await publish(next)
                 if needsDiscovery(request, previous, next) { discoverWindow(next) }
                 if request == .delete, let old { drafts[old] = nil }
+                if case let .deleteChat(id) = request { drafts[id] = nil }
                 if old != next.active || changesEstimate(request) {
                     estimate = nil
                     edit(draft)

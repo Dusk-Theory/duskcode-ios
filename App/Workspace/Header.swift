@@ -55,7 +55,8 @@ struct Header: View {
         } else {
             uiString("no_server", table: .chat)
         }
-        return base + (s.project.map { " · " + $0.name } ?? "")
+        let kind = s.temporary ? uiString("temporary_chat", table: .chat) + " · " : ""
+        return kind + base + (s.project.map { " · " + $0.name } ?? "")
     }
 
     private var tone: Color {

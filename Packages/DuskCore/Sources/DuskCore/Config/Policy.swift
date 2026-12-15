@@ -14,4 +14,11 @@ public struct Policy: Codable, Sendable, Equatable {
     }
 
     public static let `default` = Policy()
+
+    /// turns -1...10000, threshold 0 or 50...95, the note at most `Limits.noteCharacters`
+    /// characters (`dusk.invalid_limits` otherwise).
+    public var isValid: Bool {
+        (-1...10000).contains(turns) && (threshold == 0 || (50...95).contains(threshold))
+            && note.count <= Limits.noteCharacters
+    }
 }

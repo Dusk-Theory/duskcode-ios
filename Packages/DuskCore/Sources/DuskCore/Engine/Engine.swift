@@ -19,6 +19,9 @@ import Foundation
 ///   partial answer with detail "dusk.stopped".
 /// - The turn belongs to its chat, not to the selected one: the user may select, create,
 ///   rename or fork chats while it runs, and the answer is stored where it was asked.
+/// - Temporary chats (negative ids, `Request.start(temporary: true)`) live in memory only;
+///   `ChatRouter` keeps them apart from the database. Their files go to a temporary folder
+///   that the first `.open` of a process sweeps.
 /// - Command budgets and repeat detection are the command gate's decisions (the app's
 ///   `CommandGate`): the engine reports `Command.step` and keeps a command pending for as
 ///   long as nobody answers it, so a pause costs nothing here.
@@ -80,7 +83,7 @@ public actor Engine {
     }
 
     let dependencies: Dependencies
-    var store: (any ChatStore)?
+    var store: ChatRouter?
     var subscribers: [UUID: AsyncStream<EngineUpdate>.Continuation] = [:]
     /// A provider is connected in this process.
     var remote = false
@@ -115,7 +118,8 @@ public actor Engine {
     public func execute(_ request: Request) async throws -> Snapshot {
         // No suspension point below: a request is applied and read back in one piece.
         if case let .open(path, _) = request, store == nil {
-            store = try dependencies.openStore(path)
+            store = ChatRouter(saved: try dependencies.openStore(path))
+            dependencies.folders?.sweepTemporary()
         }
         guard let store else { throw DuskError.notOpen }
         try apply(request, store)

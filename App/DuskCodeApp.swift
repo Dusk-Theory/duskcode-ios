@@ -15,6 +15,7 @@ struct DuskCodeApp: App {
                 .onChange(of: phase, initial: true) { _, phase in
                     chat.runs.visible = phase == .active
                 }
+                .overlay { if phase != .active, chat.state?.temporary == true { PrivacyCover() } }
         }
     }
 }

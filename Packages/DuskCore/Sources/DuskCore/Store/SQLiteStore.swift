@@ -478,9 +478,7 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
     }
 
     public func setPolicy(chat: Int64, policy: Policy) throws {
-        guard (-1...10000).contains(policy.turns),
-              policy.threshold == 0 || (50...95).contains(policy.threshold),
-              policy.note.count <= Limits.noteCharacters else { throw DuskError.invalidLimits }
+        guard policy.isValid else { throw DuskError.invalidLimits }
         let json = try Self.json(policy)
         try locked {
             try db.transaction {
