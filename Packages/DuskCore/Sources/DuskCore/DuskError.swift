@@ -79,6 +79,8 @@ extension DuskError {
     public static let unsupportedPictures = DuskError("dusk.unsupported_pictures")
     /// An artifact path that is not a regular file inside the chat's folder or project.
     public static let missingArtifact = DuskError("dusk.missing_artifact")
+    /// Settings › Connectors: a SearXNG URL that cannot be used (`ConnectorSettings.validate`).
+    public static let invalidConnector = DuskError("dusk.invalid_connector")
 
     public static func window(_ tokens: Int) -> DuskError { DuskError("dusk.window:\(tokens)") }
     public static func http(_ status: Int) -> DuskError { DuskError("dusk.http:\(status)") }

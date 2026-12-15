@@ -68,3 +68,13 @@ import Testing
         for end in text.indices { _ = parser.parse(String(text[..<end])) }
     }
 }
+
+@Test func aLoneHTTPSImageBecomesAnImageBlock() {
+    let parser = DuskMarkdownParser()
+    let blocks = parser.parse("Look:\n\n![A red fox](https://upload.wikimedia.org/fox.jpg)\n\nText ![inline](https://e.example/i.png) here")
+    #expect(blocks.map(\.kind) == ["text", "image", "text"])
+    #expect(blocks[1].runs == [MarkdownRun(text: "A red fox", link: "https://upload.wikimedia.org/fox.jpg")])
+    #expect(blocks[2].runs.map(\.text).joined() == "Text inline here")
+    #expect(parser.parse("![x](http://e.example/i.png)").map(\.kind) == ["text"])
+    #expect(parser.parse("![x](javascript:alert(1))").map(\.kind) == ["text"])
+}

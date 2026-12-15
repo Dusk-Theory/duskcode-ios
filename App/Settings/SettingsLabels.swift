@@ -16,6 +16,7 @@ extension SettingsPage {
         switch self {
         case .models: uiString("page_models", table: .settings)
         case .tools: uiString("page_tools", table: .settings)
+        case .connectors: uiString("page_connectors", table: .connectors)
         case .chat: uiString("page_chat", table: .settings)
         case .approvals: uiString("page_approvals", table: .settings)
         case .limits: uiString("limits", table: .settings)
@@ -33,6 +34,7 @@ extension SettingsPage {
         switch self {
         case .models: "cpu"
         case .tools: "terminal_window"
+        case .connectors: "cloud"
         case .chat: "pencil"
         case .approvals: "check"
         case .limits: "gauge"
@@ -57,6 +59,8 @@ extension SettingRow {
         case .terminalTool: uiString("allow_tools", table: .settings)
         case .environment: uiString("default_shell", table: .settings)
         case .shortcut: uiString("shortcut_name", table: .settings)
+        case .searchBackend: uiString("search_backend", table: .connectors)
+        case .webConnectors: uiString("web_connectors", table: .connectors)
         case .systemPrompt: uiString("system_prompt", table: .settings)
         case .modes: uiString("modes", table: .settings)
         case .snippets: uiString("snippets", table: .settings)

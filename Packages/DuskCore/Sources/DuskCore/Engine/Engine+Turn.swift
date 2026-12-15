@@ -99,6 +99,7 @@ extension Engine {
         let saved = chat > 0 ? folder : nil
         var prompt = [plan.prompt]
         if let saved { prompt.append(Self.folderNote(saved, inProject: project != nil)) }
+        prompt.append(Connectors.timeNote(dependencies.now()))
         settings.prompt = prompt.filter { !$0.isEmpty }.joined(separator: "\n\n")
         if let project { settings.termux = project.termux }
         return Prepared(history: history, settings: settings, key: key, project: project, folder: folder, trimAt: trimAt)

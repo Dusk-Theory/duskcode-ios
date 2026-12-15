@@ -15,6 +15,7 @@ struct DuskCodeApp: App {
                 .environment(\.locale, AppLanguage.shared.locale)
                 .onOpenURL { chat.open($0) }
                 .safeAreaInset(edge: .top, spacing: 0) { IncidentBanner(watch: watch) }
+                .openURLPrompts()
                 .onChange(of: phase, initial: true) { _, phase in
                     chat.runs.visible = phase == .active
                     watch.start()

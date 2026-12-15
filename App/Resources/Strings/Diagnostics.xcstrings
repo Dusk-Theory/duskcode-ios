@@ -324,6 +324,23 @@
         }
       }
     },
+    "core_invalid_connector" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The search server address is not valid: use https, or http on your own network."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Адрес сервера поиска недопустим: нужен https или http в вашей сети."
+          }
+        }
+      }
+    },
     "core_invalid_effort" : {
       "extractionState" : "manual",
       "localizations" : {

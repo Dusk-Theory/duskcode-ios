@@ -75,6 +75,7 @@ App/                                       1
   Background/                              1
   Chat/                                    6
   Composer/                                6
+  Connectors/                              5
   Context/                                 2
   Credentials/                             6
   Integrity/                               2
@@ -118,6 +119,12 @@ App/                                       1
   `/команды` и `@сниппеты`, черновики (`ComposerStore`: на диске с защитой файла, у
   временных чатов только в памяти). Не здесь: правила черновика, команд и очереди (ядро,
   `Composer/`).
+- `Connectors/` — веб-коннекторы на экране: страница Settings › Connectors (инструменты,
+  поиск, адрес SearXNG, ключ Brave в Keychain), карточка картинки из Markdown, которая
+  грузится только по касанию с показом хоста (D22), полноэкранный просмотр с увеличением и
+  ShareLink, карточка `display_image` из папки чата, лист `open_url` (открыть, поделиться,
+  отказать) и метка «непроверенное содержимое». Не здесь: запросы, проверка адресов и
+  картинок (ядро, `Web/`, `Images/`, `Connectors/`).
 - `Context/` — панель контекста: из чего состоит следующий запрос, политика истории чата,
   сводка для передачи. Не здесь: подсчёт токенов и план запроса (ядро, `Context/`).
 - `Credentials/` — Keychain: ключи провайдеров, привязанные к адресу (`KeychainSecretStore`,
@@ -190,9 +197,12 @@ Packages/DuskCore/Sources/DuskCore/        1
   Changes/                                 3
   Composer/                                4
   Config/                                  5
+  Connectors/                              8
+    Search/                                4
   Context/                                 5
     Tokenizer/                             4
   Engine/                                 10
+  Images/                                  4
   Logs/                                    4
   Project/                                 1
   Prompts/                                 2
@@ -207,6 +217,7 @@ Packages/DuskCore/Sources/DuskCore/        1
   Theme/                                   2
   Thread/                                  5
   Tools/                                   2
+  Web/                                     9
 ```
 
 - `DuskError.swift` — диагностика с кодом `dusk.…`, общая для всех доменов.
@@ -229,12 +240,23 @@ Packages/DuskCore/Sources/DuskCore/        1
 - `Config/` — запись настроек `Settings` с умолчаниями и проверкой, политика чата `Policy`
   (провайдер, модель, рассуждение, режим, доступ), настройки хода `TurnSettings`, общие
   пределы `Limits`. Не здесь: экран настроек и ключ провайдера.
+- `Connectors/` — инструменты модели для интернета в форме «имя, описание, JSON Schema,
+  `run(arguments)`» (`ConnectorTool`): `web_fetch` с листанием страниц, `web_search`,
+  `image_search` (Wikimedia Commons с лицензией), `display_image` (в папку чата),
+  `open_url` (с подтверждением); настройки `ConnectorSettings`, сборка включённых
+  инструментов и строка с датой и временем для системного промпта (`Connectors`), пометка
+  `Untrusted`. `Connectors/Search/` — `SearchBackend`: DuckDuckGo HTML (экспериментально,
+  с ошибкой на капчу), SearXNG, Brave (D21). Не здесь: HTTP (`Web/`), реестр инструментов.
 - `Context/` — оценка следующего запроса: токенизатор o200k_base (`Tokenizer/`),
   `ContextPlanner`, `Usage`, окна известных моделей. Не здесь: каталог моделей сервера
   (`Provider/`).
 - `Engine/` — `Engine`: одна база чатов, одно подключение к провайдеру и не больше одного
   идущего хода; принимает запросы и сообщает подписчикам, как идёт ответ. Не здесь: SQL,
   HTTP, разбор ответов.
+- `Images/` — картинки из сети: формат по байтам против списка (`ImageKind`), размер из
+  заголовка до декодирования, уменьшенная копия (`ImageDecoder`), кэши с пределом в памяти и
+  на диске (`ImageLoader`, `ImageCache`), карточки чата в его папке без перехода по ссылкам
+  (`ImageStore`). Не здесь: показ (приложение, `Connectors/`).
 - `Logs/` — журнал: `KeyMask` (ключи и токены по известным префиксам и формам, порт
   оригинала), `LogStore` (actor: JSON Lines в `dusk.jsonl`, смена файла после 2 МиБ, защита
   файла, без резервной копии, зеркало в `os.Logger` с приватным текстом, переключатель),
@@ -272,6 +294,12 @@ Packages/DuskCore/Sources/DuskCore/        1
 - `Thread/` — то, что видит интерфейс: `Snapshot`, `TurnProgress`, `EngineUpdate`, `Chat`,
   `Message`; правила JSON всех этих типов — в шапке `Snapshot.swift`. Не здесь: как
   состояние строится (`Engine/`).
+- `Web/` — `WebClient`: GET только https на 443 к публичным адресам (`PublicAddress`, порт
+  net/public.rs), имя разрешается один раз и соединение идёт на проверенный адрес с SNI
+  (`WebConnection`, защита от DNS rebinding), до 3 перенаправлений с повторной проверкой,
+  предел тела, тип содержимого и срок (`WebPolicy`), HTTP/1.1 с пределами (`HTTPWire`);
+  HTML в Markdown за один проход (`HTMLText`, `MarkdownWriter`), кодировки и страницы
+  (`WebText`). Не здесь: что делать с ответом (`Connectors/`).
 - `Tools/` — вызов инструмента моделью: `Command`, которого ждёт ход, и `ActivityStep` с
   `Report` о том, что вышло. Не здесь: описание инструмента для модели (`Provider/`) и
   исполнение (приложение, `Shell/`).
@@ -315,8 +343,10 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
   Changes/                                 1
   Composer/                                1
   Config/                                  2
+  Connectors/                              1
   Context/                                 1
   Engine/                                  8
+  Images/                                  1
   Logs/                                    2
   Prompts/                                 1
   Provider/                                2
@@ -328,9 +358,14 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
   Text/                                    4
   Theme/                                   1
   Thread/                                  2
+  Web/                                     3
 ```
 
 - `Composer/` — черновик, `/команды`, `@`-слова, очередь и шкала контекста.
+- `Connectors/` — аргументы инструментов, пометка непроверенного, разбор DuckDuckGo (и его
+  капчи) и Wikimedia, настройки коннекторов, строка времени.
+- `Images/` — формат по байтам (SVG под видом PNG), бомба декомпрессии, кэш без сети, карточки
+  в папке чата и ссылка вместо папки `images`.
 - `Logs/` — маскирование ключей (порт тестов оригинала и фаззинг), файл журнала: ключ из
   ошибки не доходит до файла, смена файла, переключатель, ссылки; метка сеанса.
 - `Prompts/` — имена, пределы и файлы промптов, упоминания `@name`.
@@ -338,6 +373,9 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
   поиск в базе и пределы движка; временные чаты не ищутся.
 - `Secrets/` — привязка секрета к адресу и хранилище в памяти.
 - `Theme/` — каталог тем и контраст текста по WCAG.
+- `Web/` — правила адресов (порт тестов оригинала), `WebClient` на локальных фикстурах
+  (частный адрес, перенаправление в 10/8, большое тело, чужой тип, срок), HTTP/1.1,
+  HTML в Markdown и страницы.
 
 ### DuskShellTests
 

@@ -48,6 +48,8 @@ public struct Settings: Codable, Sendable, Equatable {
     public var themeMode: String
     /// Teach the model the `{{tone: label}}` colour labels (`Marks`) in the system prompt.
     public var labels: Bool
+    /// Web connectors: tools, search backend and its server (iOS only).
+    public var connectors: ConnectorSettings
 
     public init(effort: String = "medium", prompt: String = Settings.defaultPrompt, sendEffort: Bool = false,
                 rememberProvider: Bool = false, endpoint: String = "", remoteModel: String = "",
@@ -55,7 +57,8 @@ public struct Settings: Codable, Sendable, Equatable {
                 outputLimit: Int = 0, timeout: Int = 90, termux: Bool = false, terminalTool: Bool = false,
                 commandTimeout: Int = 30, steps: Int = 0, wrapCode: Bool = false, profiles: [ProviderProfile] = [],
                 provider: String = "", consented: [String] = [], instructionsOff: [Int64] = [],
-                theme: String = ThemeCatalog.defaultID, themeMode: String = "system", labels: Bool = true) {
+                theme: String = ThemeCatalog.defaultID, themeMode: String = "system", labels: Bool = true,
+                connectors: ConnectorSettings = .default) {
         self.effort = effort
         self.prompt = prompt
         self.sendEffort = sendEffort
@@ -80,6 +83,7 @@ public struct Settings: Codable, Sendable, Equatable {
         self.theme = theme
         self.themeMode = themeMode
         self.labels = labels
+        self.connectors = connectors
     }
 
     /// Every field is optional in stored JSON (`#[serde(default)]`): a missing key takes its default.
@@ -110,6 +114,7 @@ public struct Settings: Codable, Sendable, Equatable {
         theme = try c.decodeIfPresent(String.self, forKey: .theme) ?? d.theme
         themeMode = try c.decodeIfPresent(String.self, forKey: .themeMode) ?? d.themeMode
         labels = try c.decodeIfPresent(Bool.self, forKey: .labels) ?? d.labels
+        connectors = (try? c.decodeIfPresent(ConnectorSettings.self, forKey: .connectors)) ?? d.connectors
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -117,6 +122,7 @@ public struct Settings: Codable, Sendable, Equatable {
         case outputLimit, timeout, termux, terminalTool, commandTimeout, steps, wrapCode
         case profiles, provider, consented, instructionsOff
         case theme, themeMode, labels
+        case connectors
     }
 
     /// The keys Android knows always; the iOS-only keys only when they hold something, so
@@ -147,6 +153,7 @@ public struct Settings: Codable, Sendable, Equatable {
         if theme != ThemeCatalog.defaultID { try c.encode(theme, forKey: .theme) }
         if themeMode != "system" { try c.encode(themeMode, forKey: .themeMode) }
         if !labels { try c.encode(labels, forKey: .labels) }
+        if connectors != .default { try c.encode(connectors, forKey: .connectors) }
     }
 }
 
@@ -173,6 +180,7 @@ extension Settings {
         }
         guard profiles.count <= ProviderProfile.limit, consented.count <= 256,
               instructionsOff.count <= 10_000 else { throw DuskError.invalidLimits }
+        try connectors.validate()
         if remote || !endpoint.isEmpty {
             try Self.checkEndpoint(endpoint, local: profiles.contains { $0.endpoint == endpoint && $0.local })
             guard !remote || !remoteModel.isBlank else {

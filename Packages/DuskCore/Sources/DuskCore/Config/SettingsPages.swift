@@ -16,7 +16,7 @@ public enum SettingsGroup: String, CaseIterable, Sendable {
 
 /// A page of the settings, in list order.
 public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
-    case models, tools, chat
+    case models, tools, connectors, chat
     case approvals, limits, secrets
     case appearance, language, notifications, usage, logs, setup
 
@@ -24,7 +24,7 @@ public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
 
     public var group: SettingsGroup {
         switch self {
-        case .models, .tools, .chat: .agent
+        case .models, .tools, .connectors, .chat: .agent
         case .approvals, .limits, .secrets: .safety
         case .appearance, .language, .notifications, .usage, .logs, .setup: .app
         }
@@ -40,6 +40,7 @@ public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
         case DuskError.invalidTimeout.code, DuskError.invalidLimits.code: .limits
         case DuskError.invalidZoom.code: .appearance
         case DuskError.invalidPrompt.code: .chat
+        case DuskError.invalidConnector.code: .connectors
         default: nil
         }
     }
@@ -49,6 +50,7 @@ public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
 public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
     case providers, defaultModel, effort, stream
     case terminalTool, environment, shortcut
+    case searchBackend, webConnectors
     case systemPrompt, modes, snippets, instructions
     case accessMode, steps
     case outputLimit, serverTimeout, commandTimeout, window
@@ -66,6 +68,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         switch self {
         case .providers, .defaultModel, .effort, .stream: .models
         case .terminalTool, .environment, .shortcut: .tools
+        case .searchBackend, .webConnectors: .connectors
         case .systemPrompt, .modes, .snippets, .instructions: .chat
         case .accessMode, .steps: .approvals
         case .outputLimit, .serverTimeout, .commandTimeout, .window: .limits
@@ -89,6 +92,8 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .terminalTool: "terminal tool commands shell"
         case .environment: "environment shell a-shell builtin"
         case .shortcut: "shortcut a-shell"
+        case .searchBackend: "search web duckduckgo searxng brave key"
+        case .webConnectors: "connectors web fetch internet images wikimedia open url links"
         case .systemPrompt: "system prompt instructions"
         case .modes: "modes plan"
         case .snippets: "snippets prompts mentions @"

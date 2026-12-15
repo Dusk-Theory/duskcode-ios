@@ -99,6 +99,19 @@ struct MarkdownDocumentBuilder {
         return out
     }
 
+    /// A paragraph that is one `![alt](https://…)` and nothing else becomes an "image" block:
+    /// `runs[0]` holds the alt text and, as its link, the image URL. The app draws it as a
+    /// card that loads only when tapped (D22); an image inside text stays its alt text.
+    static func loneImage(_ paragraph: Paragraph) -> MarkdownBlock? {
+        let parts = paragraph.children.filter { child in
+            !(child is SoftBreak || child is LineBreak || (child as? Markdown.Text)?.string.isBlank == true)
+        }
+        guard parts.count == 1, let image = parts.first as? Markdown.Image,
+              let url = safeLink(image.source), url.hasPrefix("https://") else { return nil }
+        let alt = String(image.plainText.prefix(300))
+        return MarkdownBlock(kind: "image", runs: [MarkdownRun(text: alt, link: url)])
+    }
+
     mutating func walk(_ node: Markup) {
         switch node {
         case let n as Strong:
@@ -162,7 +175,13 @@ struct MarkdownDocumentBuilder {
         case is ThematicBreak:
             current.kind = "rule"; finish()
         case let n as Paragraph:
-            children(n); finish()
+            if let image = Self.loneImage(n) {
+                finish()
+                current = image
+                finish()
+            } else {
+                children(n); finish()
+            }
         default:
             children(node)
         }
