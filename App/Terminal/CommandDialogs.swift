@@ -69,6 +69,7 @@ struct Approval: View {
             })
         ) {
             Text(uiString("shell_sandbox", table: .terminal)).foregroundStyle(Dusk.warning)
+            if let agent = cmd.agent { Text(uiString("agent_asks", table: .catalog, agent)).foregroundStyle(Dusk.iris) }
             if !cmd.root.isEmpty { Text(cmd.root).foregroundStyle(Dusk.mint) }
             Text(cmd.server).foregroundStyle(Dusk.secondary)
             Text(uiString("step_position", table: .terminal, cmd.step, cmd.position, cmd.batch)).foregroundStyle(Dusk.muted)
@@ -138,6 +139,7 @@ struct ToolApproval: View {
         ) {
             Text(uiString(cmd.accessClass == .network ? "tool_network_hint" : "tool_write_hint", table: .terminal))
                 .foregroundStyle(Dusk.warning)
+            if let agent = cmd.agent { Text(uiString("agent_asks", table: .catalog, agent)).foregroundStyle(Dusk.iris) }
             if !cmd.root.isEmpty { Text(cmd.root).foregroundStyle(Dusk.mint) }
             Text(uiString("step_position", table: .terminal, cmd.step, cmd.position, cmd.batch)).foregroundStyle(Dusk.muted)
             Output(cmd.text).padding(.top, 12)

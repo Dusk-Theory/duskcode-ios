@@ -31,8 +31,12 @@ extension Engine {
     }
 
     /// The node file and folder of `name`.
+    /// `general` has no file: its text is the master system prompt.
     public func catalogText(_ kind: CatalogNode.Kind, name: String) throws -> CatalogText {
         let library = try catalogLibrary()
+        if kind == .agent, name == AgentBrief.general, let store {
+            return CatalogText(text: try store.settings().prompt, files: [])
+        }
         return CatalogText(text: try library.text(kind, name), files: library.files(kind, name))
     }
 

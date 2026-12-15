@@ -31,9 +31,11 @@ public struct ActivityStep: Codable, Sendable, Equatable {
     /// The image card the step showed (`display_image`): its id in the chat's session
     /// folder (`ImageStore`). iOS-only key.
     public var image: String?
+    /// The agent (`ask_agent`) whose call this was; nil for the chat's own. iOS-only key.
+    public var agent: String?
 
     public init(command: String, path: String, output: String, stopped: Bool, report: Report = Report(),
-                tool: String? = nil, arguments: String? = nil, image: String? = nil) {
+                tool: String? = nil, arguments: String? = nil, image: String? = nil, agent: String? = nil) {
         self.command = command
         self.path = path
         self.output = output
@@ -42,6 +44,7 @@ public struct ActivityStep: Codable, Sendable, Equatable {
         self.tool = tool
         self.arguments = arguments
         self.image = image
+        self.agent = agent
     }
 
     /// The step of `command` with what came of it. Output and arguments are capped at
@@ -50,7 +53,7 @@ public struct ActivityStep: Codable, Sendable, Equatable {
         self.init(command: command.text, path: command.root,
                   output: Self.capped(output), stopped: stopped, report: report,
                   tool: command.isTerminal ? nil : command.tool, arguments: command.arguments.map(Self.capped),
-                  image: image)
+                  image: image, agent: command.agent)
     }
 
     public static let maxText = 4096

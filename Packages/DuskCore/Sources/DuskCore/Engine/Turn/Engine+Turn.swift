@@ -15,8 +15,15 @@ extension Engine {
         let scope: FileScope?
         /// Settings › Connectors for the web tools.
         let connectors: ConnectorSettings
-        /// Which skills and agents are on.
-        let catalog: CatalogSettings
+        /// What the turn is sent with: provider, model, limits, switches and the full
+        /// system text.
+        let settings: Settings
+        /// The app's notes of the system text (folder, date, unattended run), which an
+        /// agent asked in this turn gets too.
+        let notes: [String]
+        let trimAt: Int
+        /// The agent working inside an `ask_agent` call now; nil while the chat works.
+        var agent: String?
         /// Started by a schedule or Shortcuts: nobody is there to approve, so anything that
         /// would wait for the user is refused at once (`ToolGate`, D23).
         let unattended: Bool
@@ -84,6 +91,8 @@ extension Engine {
         var project: Project?
         var folder: String?
         var trimAt: Int
+        /// The app's notes of the system text, the task board left out.
+        var notes: [String] = []
     }
 
     /// Check the provider and the window, make the session folder and plan the request;
@@ -114,13 +123,15 @@ extension Engine {
         if let saved { notes.append(Self.folderNote(saved, inProject: project != nil)) }
         notes.append(Connectors.timeNote(dependencies.now()))
         if unattended { notes.append(Self.unattendedNote) }
+        let shared = notes
         // The board outlives summaries and relaunches: a turn starts by seeing it.
         let board = TaskBoard(try store.tasks(chat: chat))
         if board.hasOpen, dependencies.tools.offered(settings).contains(where: { $0.name == TasksTool.name }) {
             notes.append("Your task board for this chat (the tasks tool):\n" + board.text)
         }
         settings.prompt = SystemPrompt.compose(user: plan.prompt, notes: notes)
-        return Prepared(history: history, settings: settings, key: key, project: project, folder: folder, trimAt: trimAt)
+        return Prepared(history: history, settings: settings, key: key, project: project, folder: folder, trimAt: trimAt,
+                        notes: shared)
     }
 
     /// Start the provider call for `message` of `chat`.
@@ -174,7 +185,8 @@ extension Engine {
             FileScope(workspace: $0.workspace, project: prepared.project?.path, folder: prepared.folder)
         }
         turn = Turn(serial: serial, chat: chat, message: message, root: prepared.project?.path ?? saved ?? "", scope: scope,
-                    connectors: prepared.settings.connectors, catalog: prepared.settings.catalog, unattended: unattended,
+                    connectors: prepared.settings.connectors, settings: prepared.settings, notes: prepared.notes,
+                    trimAt: prepared.trimAt, unattended: unattended,
                     endpoint: prepared.settings.endpoint, model: prepared.settings.remoteModel, detail: detail,
                     started: now, task: task, announced: now)
     }
@@ -208,7 +220,7 @@ extension Engine {
     }
 
     /// One event of the running completion (`App::collect`).
-    private func receive(_ event: CompletionEvent, turn serial: UInt64) {
+    func receive(_ event: CompletionEvent, turn serial: UInt64) {
         guard turn?.serial == serial else { return }
         switch event {
         case let .delta(text):
@@ -259,7 +271,7 @@ extension Engine {
         guard let (command, reply) = turn.pending, command.id == result.id else { throw DuskError.stale }
         let action = ActivityStep(command, output: result.output, report: result.report ?? Report())
         try store.record(message: turn.message, activity: action)
-        turn.live += dependencies.tokens.count(command.text) + dependencies.tokens.count(result.output)
+        if command.agent == nil { turn.live += dependencies.tokens.count(command.text) + dependencies.tokens.count(result.output) }
         turn.pending = nil
         turn.native = nil
         self.turn = turn

@@ -229,7 +229,7 @@ Packages/DuskCore/Sources/DuskCore/        1
   Attachments/                             4
   Catalog/                                 5
     Import/                                2
-    Tools/                                 1
+    Tools/                                 3
   Changes/                                 3
   Composer/                                4
   Config/                                  5
@@ -239,7 +239,7 @@ Packages/DuskCore/Sources/DuskCore/        1
   Context/                                 5
     Tokenizer/                             4
   Engine/                                 10
-    Turn/                                  4
+    Turn/                                  5
   Images/                                  6
   Logs/                                    4
   Project/                                 1
@@ -285,8 +285,11 @@ Packages/DuskCore/Sources/DuskCore/        1
   (`ZipArchive`: stored и deflate через Compression, без шифрования и ZIP64, CRC-32,
   размер до распаковки). `Catalog/Tools/` — `load_skill` (класс `read`: список
   включённых навыков с пределами, инструкции с рамкой «установлено пользователем»,
-  следующие навыки и файлы папки, чтение файла навыка). Ничего из навыка не
-  запускается. Не здесь: экран (приложение, `Catalog/`), методы для страниц
+  следующие навыки и файлы папки, чтение файла навыка), `ask_agent` (агент в своём
+  контексте, ответ — результат вызова; `AgentRunner` даёт движок) и `AgentBrief` (промпт
+  агента с правилами для всех агентов; его инструменты — названные им среди тех, что есть
+  у чата сейчас, без `ask_agent` и доски задач, поэтому глубина одна). Встроенный агент
+  `general` — мастер-промпт без файла. Ничего из навыка или агента не запускается. Не здесь: экран (приложение, `Catalog/`), методы для страниц
   (`Engine/Engine+Catalog.swift`).
 - `Composer/` — правила поля ввода: черновик со вставками и пределами (`Draft`), разбор
   `/команд` (`SlashCommand`), `@`-слово под курсором (`Mention`), очередь сообщений
@@ -321,8 +324,10 @@ Packages/DuskCore/Sources/DuskCore/        1
   (`Engine+Catalog`: список, переключение, текст, правка, импорт и удаление — единственный
   путь изменить `Settings.catalog`). `Engine/Turn/` —
   идущий ход: начало и конец (`Engine+Turn`), вызовы инструментов с ожиданием и запуском
-  (`Engine+Tools`), ход ответа для подписчиков (`Engine+Progress`), место для результата
-  команды (`Reply`). Не здесь: SQL, HTTP, разбор ответов.
+  (`Engine+Tools`), агент внутри вызова `ask_agent` (`Engine+Agents`: свой запрос к
+  провайдеру с бюджетом вызовов, времени и токенов, вызовы через тот же `route`), ход ответа
+  для подписчиков (`Engine+Progress`), место для результата команды (`Reply`). Не здесь:
+  SQL, HTTP, разбор ответов.
 - `Images/` — картинки из сети: формат по байтам против списка (`ImageKind`), размер из
   заголовка до декодирования, уменьшенная копия (`ImageDecoder`), кэши с пределом в памяти и
   на диске (`ImageLoader`, `ImageCache`), карточки чата в его папке без перехода по ссылкам
@@ -435,7 +440,7 @@ Packages/DuskCore/Sources/DuskShell/       0
 Packages/DuskCore/Tests/DuskCoreTests/     1
   Artifacts/                               1
   Attachments/                             1
-  Catalog/                                 4
+  Catalog/                                 5
   Changes/                                 1
   Composer/                                1
   Config/                                  2

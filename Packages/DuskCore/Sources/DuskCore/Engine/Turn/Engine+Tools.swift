@@ -117,7 +117,8 @@ extension Engine {
         command.root = turn.root
         command.message = turn.message
         try store.record(message: turn.message, activity: ActivityStep(command, output: output, report: report, image: image))
-        turn.live += dependencies.tokens.count(command.text) + dependencies.tokens.count(output)
+        // An agent's calls fill its own context, not the chat's.
+        if command.agent == nil { turn.live += dependencies.tokens.count(command.text) + dependencies.tokens.count(output) }
         self.turn = turn
         // The step (and whatever the tool changed, such as the board) reaches the screen now.
         if !subscribers.isEmpty, let snapshot = try? snapshot(store, error: nil) { broadcast(.snapshot(snapshot)) }
@@ -134,7 +135,8 @@ extension Engine {
         // Nobody is there to answer the app's prompt.
         if turn.unattended { services.openURL = { _, _ in .declined } }
         return ToolContext(chat: chat, scope: turn.scope, reads: reads, differ: dependencies.differ, board: board,
-                           connectors: turn.connectors, catalog: turn.catalog, services: services, now: dependencies.now)
+                           connectors: turn.connectors, catalog: turn.settings.catalog, agents: agentRunner(turn.serial),
+                           services: services, now: dependencies.now)
     }
 
     private func board(_ chat: Int64) throws -> [AgentTask] {

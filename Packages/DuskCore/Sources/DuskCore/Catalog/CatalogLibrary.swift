@@ -53,8 +53,8 @@ public final class CatalogLibrary: Sendable {
     /// The nodes the app ships: `Catalog/BuiltIn` in the package's resources.
     public static var bundled: URL? { Bundle.module.url(forResource: "BuiltIn", withExtension: nil) }
 
-    /// Every node of `kind`, readable or not: the built-in ones first, then the user's by
-    /// name. A user's folder with a built-in node's name (or `general`) is never used.
+    /// Every node of `kind`, readable or not: the built-in ones first (`general` first of
+    /// the agents), then the user's by name. A user's folder with a built-in node's name (or `general`) is never used.
     public func entries(_ kind: CatalogNode.Kind) -> [CatalogEntry] {
         let now = ContinuousClock.now
         if let cached = cache.withLock({ $0[kind] }), now - cached.read < Self.ttl { return cached.entries }
@@ -62,10 +62,17 @@ public final class CatalogLibrary: Sendable {
         let reserved = Set(shipped.map(\.name) + (kind == .agent ? [CatalogNode.generalAgent] : []))
         let own = NodeFolder.names(user, kind, limit: Self.maxNodes).filter { !reserved.contains($0) }
             .map { read(user, kind, $0, builtIn: false) }
-        let entries = shipped + own
+        let entries = (kind == .agent ? [Self.general] : []) + shipped + own
         cache.withLock { $0[kind] = (now, entries) }
         return entries
     }
+
+    /// The built-in `general` agent: no file, the master prompt and the chat's tools.
+    static let general = CatalogEntry(
+        kind: .agent, name: AgentBrief.general, builtIn: true,
+        node: CatalogNode(kind: .agent, name: AgentBrief.general, description: AgentBrief.generalDescription, entry: true,
+                          links: [], tools: nil, skills: [], source: nil, tags: [], body: ""),
+        problem: nil, fingerprint: nil)
 
     public func entry(_ kind: CatalogNode.Kind, _ name: String) -> CatalogEntry? {
         entries(kind).first { $0.name == name }

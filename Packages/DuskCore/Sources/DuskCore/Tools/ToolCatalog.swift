@@ -31,9 +31,11 @@ public struct ToolCatalog: Sendable {
         self.source = source
     }
 
-    /// The same tools with the skills tool of `library` after them, unless already there.
+    /// The same tools with the skills and agents tools of `library` after them, unless
+    /// already there.
     public func with(library: CatalogLibrary) -> ToolCatalog {
-        let more: [any AgentTool] = [LoadSkillTool(library: library)].filter { tool in !names.contains(tool.name) }
+        let more: [any AgentTool] = [LoadSkillTool(library: library), AskAgentTool(library: library)]
+            .filter { tool in !names.contains(tool.name) }
         return ToolCatalog(tools + more, source: source)
     }
 

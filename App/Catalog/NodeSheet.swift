@@ -18,6 +18,8 @@ struct NodeSheet: View {
 
     private var builtIn: Bool { item.entry.builtIn }
     private var name: String { item.entry.name }
+    /// `general` has no file: it shows the master system prompt.
+    private var isGeneral: Bool { kind == .agent && name == AgentBrief.general }
 
     var body: some View {
         NavigationStack {
@@ -35,7 +37,7 @@ struct NodeSheet: View {
                             .autocorrectionDisabled()
                     }
                 } header: {
-                    Text(kind.file)
+                    Text(isGeneral ? uiString("system_prompt", table: .settings) : kind.file)
                 } footer: {
                     Text(failure.map(diagnostic) ?? uiString(builtIn ? "catalog_read_only" : "catalog_edit_hint", table: .catalog))
                         .foregroundStyle(failure == nil ? Dusk.muted : Dusk.red)

@@ -172,7 +172,8 @@ private struct LiveCommand: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(uiString("step_position", table: .terminal, step.command.step, step.command.position, step.command.batch))
+            Text((step.command.agent.map { uiString("agent_label", table: .catalog, $0) + " · " } ?? "")
+                 + uiString("step_position", table: .terminal, step.command.step, step.command.position, step.command.batch))
                 .font(Dusk.text(12 * zoom))
                 .foregroundStyle(Dusk.muted)
             HStack(alignment: .firstTextBaseline, spacing: 8) {

@@ -17,12 +17,14 @@ public struct ToolContext: Sendable {
     public let connectors: ConnectorSettings
     /// Which skills and agents are on, as the turn started.
     public let catalog: CatalogSettings
+    /// Runs an agent within the turn (`ask_agent`).
+    public let agents: AgentRunner
     public let services: ToolServices
     public let now: @Sendable () -> Date
 
     public init(chat: Int64, scope: FileScope? = nil, reads: ReadLedger = ReadLedger(), differ: any Differ,
                 board: TaskBoardAccess = .none, connectors: ConnectorSettings = .default, catalog: CatalogSettings = .default,
-                services: ToolServices = .none, now: @escaping @Sendable () -> Date = { Date() }) {
+                agents: AgentRunner = .none, services: ToolServices = .none, now: @escaping @Sendable () -> Date = { Date() }) {
         self.chat = chat
         self.scope = scope
         self.reads = reads
@@ -30,6 +32,7 @@ public struct ToolContext: Sendable {
         self.board = board
         self.connectors = connectors
         self.catalog = catalog
+        self.agents = agents
         self.services = services
         self.now = now
     }
