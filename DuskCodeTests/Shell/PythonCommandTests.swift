@@ -112,6 +112,17 @@ struct PythonCommandTests {
 
     /// The shim's audit hook: denied modules stay out even when a file of that name is on
     /// sys.path, and an extension module loads only from the bundle's Frameworks folder.
+    /// The modules build-python.sh drops have no framework in the app, also after an
+    /// incremental build over one that still had them (install-python.sh).
+    @Test func theAppCarriesNoFrameworkOfADroppedModule() throws {
+        let frameworks = try #require(Bundle.main.privateFrameworksURL)
+        let names = try FileManager.default.contentsOfDirectory(atPath: frameworks.path(percentEncoded: false))
+        #expect(names.contains("_json.framework"))
+        for dropped in ["_ctypes", "resource", "_remote_debugging", "_interpreters", "_interpchannels", "_interpqueues"] {
+            #expect(!names.contains("\(dropped).framework"), "\(dropped)")
+        }
+    }
+
     @Test func auditHookRefusesDeniedModulesAndForeignExtensions() async throws {
         try await withFolder { folder in
             try "print('planted')\n".write(to: folder.appending(path: "resource.py"), atomically: true, encoding: .utf8)

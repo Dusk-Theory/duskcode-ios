@@ -204,6 +204,7 @@ make_framework() {
         iphoneos) platform=iPhoneOS ;;
         iphonesimulator) platform=iPhoneSimulator ;;
     esac
+    # install-python.sh removes stale frameworks from the app by this prefix.
     id=dev.duskcode.native.python.$(echo "$name" | tr '_.' '--')
     rm -rf "$dir"
     mkdir -p "$dir"
