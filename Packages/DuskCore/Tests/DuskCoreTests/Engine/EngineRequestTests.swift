@@ -153,3 +153,15 @@ import Testing
     #expect(await code { try await f.engine.execute(.send(text: " \n ")) } == "dusk.empty_message")
     #expect(try await f.engine.execute(.stop).generating == nil)
 }
+
+@Test func engineRoutesPureHelpersToItsDependencies() async {
+    struct Doubler: TokenCounter { func count(_ text: String) -> Int { text.count * 2 } }
+    var dependencies = Engine.Dependencies.live
+    dependencies.tokens = Doubler()
+    dependencies.openStore = { _ in throw DuskError.crash }
+    let engine = Engine(dependencies: dependencies)
+    #expect(engine.count("abc") == 6)
+    #expect(TextStats.count("Я🧑") == 2)
+    await #expect(throws: DuskError.notOpen) { try await engine.execute(.refresh) }
+    await #expect(throws: DuskError.crash) { try await engine.execute(.open(path: ":memory:", plugins: "")) }
+}

@@ -1,0 +1,33 @@
+import Foundation
+import Testing
+@testable import DuskCore
+
+@Test func settingsDefaultsAndValidation() throws {
+    let s = Settings.default
+    #expect(s.effort == "medium" && s.zoom == 100 && s.stream && s.timeout == 90 && s.commandTimeout == 30)
+    #expect(!s.sendEffort && !s.rememberProvider && !s.termux && !s.terminalTool && !s.wrapCode)
+    #expect(s.autoLimit == 0 && s.outputLimit == 0 && s.steps == 0 && s.limitSource.isEmpty)
+    #expect(s.prompt.hasPrefix("Ты Duskcode"))
+    try s.validate(remote: false)
+    #expect(throws: DuskError.httpsRequired) { try s.validate(remote: true) }
+
+    var remote = Settings(endpoint: "https://example.org/v1", remoteModel: "llm")
+    try remote.validate(remote: true)
+    for bad in ["http://example.org", "https://user:key@example.org", "https://example.org/?key=secret", "https://example.org/#x"] {
+        remote.endpoint = bad
+        #expect(throws: DuskError.invalidURL) { try remote.validate(remote: true) }
+    }
+    remote.endpoint = "example.org"
+    #expect(throws: DuskError.httpsRequired) { try remote.validate(remote: true) }
+    remote.endpoint = "https://example.org/v1"
+    remote.remoteModel = "  "
+    #expect(throws: DuskError.modelRequired) { try remote.validate(remote: true) }
+    try remote.validate(remote: false)
+
+    #expect(throws: DuskError.invalidEffort) { try Settings(effort: "extreme").validate(remote: false) }
+    #expect(throws: DuskError.invalidZoom) { try Settings(zoom: 64).validate(remote: false) }
+    #expect(throws: DuskError.invalidTimeout) { try Settings(timeout: 4).validate(remote: false) }
+    #expect(throws: DuskError.invalidTimeout) { try Settings(commandTimeout: 301).validate(remote: false) }
+    #expect(throws: DuskError.invalidLimits) { try Settings(autoLimit: 100, outputLimit: 101).validate(remote: false) }
+    #expect(throws: DuskError.invalidLimits) { try Settings(steps: 1_000_000).validate(remote: false) }
+}
