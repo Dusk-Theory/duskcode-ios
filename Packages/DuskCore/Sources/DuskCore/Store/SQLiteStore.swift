@@ -245,18 +245,21 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
         }
     }
 
-    /// The checks of `save_project`: byte lengths as Rust's `str::len`, control characters
-    /// as `char::is_control` (general category Cc). The note is capped in characters
-    /// (`Limits.noteCharacters`), as the app's field is.
+    /// The checks of `save_project`: byte lengths as Rust's `str::len`, no control (Cc) or
+    /// format (Cf: bidi overrides, zero-width joiners) characters in the path. The path is
+    /// split at every "/" scalar, as the file system and sh see it: split by Characters,
+    /// "../\u{301}" would be one component. The note is capped in characters
+    /// (`Limits.noteCharacters`), as the app's field is. DuskShell checks the path again on
+    /// every use (`validPath`).
     static func validProject(_ project: Project) -> Bool {
         let path = project.path
         return !project.name.isBlank
             && project.name.utf8.count <= 320
             && project.note.count <= Limits.noteCharacters
             && path.utf8.count <= 512
-            && !path.unicodeScalars.contains { $0.properties.generalCategory == .control }
-            && path.split(separator: "/", omittingEmptySubsequences: false)
-                .allSatisfy { $0 != "" && $0 != "." && $0 != ".." }
+            && !path.unicodeScalars.contains { [Unicode.GeneralCategory.control, .format].contains($0.properties.generalCategory) }
+            && path.unicodeScalars.split(separator: "/", omittingEmptySubsequences: false)
+                .allSatisfy { !$0.isEmpty && !$0.elementsEqual(".".unicodeScalars) && !$0.elementsEqual("..".unicodeScalars) }
     }
 
     public func saveProject(chat: Int64, project: Project) throws {
