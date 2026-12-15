@@ -89,7 +89,7 @@ struct PromptEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            DuskForm {
                 Section {
                     TextField(uiString("prompt_name", table: .settings), text: Binding(get: { prompt.name }, set: {
                         prompt.name = String($0.lowercased().filter { "abcdefghijklmnopqrstuvwxyz0123456789_-".contains($0) }.prefix(32))
@@ -106,8 +106,6 @@ struct PromptEditor: View {
                     Text(failure.map(diagnostic) ?? uiString(prompt.kind == .snippet ? "snippet_hint" : "mode_hint", table: .settings))
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(Dusk.panel)
             .navigationTitle(uiString(prompt.kind == .snippet ? "snippet" : "mode", table: .settings))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -118,7 +116,7 @@ struct PromptEditor: View {
             }
         }
         .tint(Dusk.amber)
-        .preferredColorScheme(.dark)
+        .wornColorScheme()
     }
 
     private func save() {

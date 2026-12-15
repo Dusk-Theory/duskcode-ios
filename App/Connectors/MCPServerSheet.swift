@@ -39,7 +39,7 @@ struct MCPServerSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            DuskForm {
                 fields
                 checkSection
                 if let stored, let status { tools(stored, status) }
@@ -49,8 +49,6 @@ struct MCPServerSheet: View {
                     }
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(Dusk.panel)
             .navigationTitle(uiString(stored == nil ? "mcp_add" : "mcp_edit", table: .connectors))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -70,7 +68,7 @@ struct MCPServerSheet: View {
             }
         }
         .tint(Dusk.amber)
-        .preferredColorScheme(.dark)
+        .wornColorScheme()
         .onDisappear { key = "" }
     }
 

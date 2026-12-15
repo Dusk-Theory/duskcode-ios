@@ -74,7 +74,7 @@ struct Sheet: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(Dusk.surface)
         .modifier(FormSizing())
-        .preferredColorScheme(ThemeStore.shared.scheme)
+        .wornColorScheme()
     }
 
     private var title: String {

@@ -44,26 +44,30 @@ struct SettingsPanel: View {
             }
         }
         .tint(Dusk.amber)
-        .preferredColorScheme(.dark)
+        .wornColorScheme()
     }
 
     // MARK: Menu
 
     private var menu: some View {
         List(selection: width == .regular ? $selection : .constant(nil)) {
-            if query.isBlank {
-                ForEach(SettingsGroup.allCases, id: \.self) { group in
-                    Section(group.title) {
-                        ForEach(group.pages) { page in link(page) { label(page.title, page.icon, hint: hint(page)) } }
+            Group {
+                if query.isBlank {
+                    ForEach(SettingsGroup.allCases, id: \.self) { group in
+                        Section(group.title) {
+                            ForEach(group.pages) { page in link(page) { label(page.title, page.icon, hint: hint(page)) } }
+                        }
+                    }
+                } else {
+                    let found = SettingRow.allCases.filter { $0.matches(query, title: $0.title) }
+                    if found.isEmpty { Text(uiString("nothing_found", table: .settings)).foregroundStyle(Dusk.muted) }
+                    ForEach(found) { row in
+                        link(row.page) { label(row.title, row.page.icon, hint: row.page.title) }
                     }
                 }
-            } else {
-                let found = SettingRow.allCases.filter { $0.matches(query, title: $0.title) }
-                if found.isEmpty { Text(uiString("nothing_found", table: .settings)).foregroundStyle(Dusk.muted) }
-                ForEach(found) { row in
-                    link(row.page) { label(row.title, row.page.icon, hint: row.page.title) }
-                }
             }
+            // The sidebar of iPad keeps the system rows, which show the selection.
+            .listRowBackground(width == .regular ? nil : Dusk.surface)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -128,7 +132,7 @@ struct SettingsPanel: View {
     // MARK: Pages
 
     @ViewBuilder private func page(_ page: SettingsPage) -> some View {
-        Form {
+        DuskForm {
             if let failure = draft.failure, failure.page == page {
                 Section { Text(diagnostic(failure.code)).foregroundStyle(Dusk.red) }
             }
@@ -148,8 +152,6 @@ struct SettingsPanel: View {
             case .logs: LogsPage()
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Dusk.panel)
         .navigationTitle(page.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }

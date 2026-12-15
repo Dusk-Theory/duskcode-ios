@@ -132,6 +132,6 @@ struct HistorySheet: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(Dusk.surface)
-        .preferredColorScheme(ThemeStore.shared.scheme)
+        .wornColorScheme()
     }
 }

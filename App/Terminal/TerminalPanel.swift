@@ -24,7 +24,7 @@ struct TerminalPanel: View {
         .background(Dusk.panel)
         .foregroundStyle(Dusk.ink)
         .tint(Dusk.amber)
-        .preferredColorScheme(.dark)
+        .wornColorScheme()
         .onAppear {
             let root = s.root
             if !root.isEmpty, console.folder != root, !console.folder.hasPrefix(root + "/") { console.enter(root) }

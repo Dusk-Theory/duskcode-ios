@@ -38,7 +38,7 @@ struct ProviderForm: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            DuskForm {
                 if isNew {
                     Section {
                         Picker(uiString("preset", table: .settings), selection: Binding(get: { profile.kind }, set: { apply($0) })) {
@@ -83,8 +83,6 @@ struct ProviderForm: View {
                     Text(uiString("check_hint", table: .settings))
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(Dusk.panel)
             .navigationTitle(uiString(isNew ? "add_provider" : "edit", table: .settings))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -101,7 +99,7 @@ struct ProviderForm: View {
             }
         }
         .tint(Dusk.amber)
-        .preferredColorScheme(.dark)
+        .wornColorScheme()
         .onDisappear { key = "" }
     }
 

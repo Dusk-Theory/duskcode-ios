@@ -98,9 +98,7 @@ struct LogsSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form { LogsPage() }
-                .scrollContentBackground(.hidden)
-                .background(Dusk.panel)
+            DuskForm { LogsPage() }
                 .navigationTitle(SettingsPage.logs.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

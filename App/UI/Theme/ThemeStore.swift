@@ -59,8 +59,16 @@ final class ThemeStore: @unchecked Sendable {
     }
 
     /// The colour scheme to ask of the window: the system's while following it, else the theme's.
+    /// The root must not pin it while following, or it could no longer see the system change.
     var scheme: ColorScheme? {
-        mode == "fixed" ? (theme.dark ? .dark : .light) : nil
+        mode == "fixed" ? worn : nil
+    }
+
+    /// The colour scheme of the worn theme. Sheets and covers ask for it, so what the system
+    /// draws in them (form rows, switch labels, the status bar, the keyboard) matches the
+    /// palette instead of the device's appearance.
+    var worn: ColorScheme {
+        theme.dark ? .dark : .light
     }
 
     /// Wear the theme `settings` choose under the system's appearance.
@@ -75,6 +83,11 @@ final class ThemeStore: @unchecked Sendable {
 }
 
 extension View {
+    /// A sheet, cover or popover in the worn theme's colour scheme (`ThemeStore.worn`).
+    func wornColorScheme() -> some View {
+        preferredColorScheme(ThemeStore.shared.worn)
+    }
+
     /// The worn theme on the root: accent, text and page colours and the colour scheme. With
     /// `settings` it follows their choice and the system's appearance.
     func duskTheme(_ settings: Settings?) -> some View {
@@ -99,5 +112,17 @@ private struct ThemeRoot: ViewModifier {
             .onChange(of: [id, mode, system == .dark ? "dark" : "light"], initial: true) {
                 store.apply(id: id, mode: mode, systemDark: system == .dark)
             }
+    }
+}
+
+/// A system `Form` in the palette: rows on `surface` a gentle step from the sheet's `panel`,
+/// instead of the system's grouped colours, which ignore the theme.
+struct DuskForm<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Form { content.listRowBackground(Dusk.surface) }
+            .scrollContentBackground(.hidden)
+            .background(Dusk.panel)
     }
 }
