@@ -3,10 +3,11 @@
 import DuskCore
 import Foundation
 
-/// When a message was written. Nil until the store records it (`messages.created`, schema
-/// v5); without it the transcript shows no times and no day separators.
+/// When a message was written (`messages.created`, schema v5). Nil for rows older than v5:
+/// those show no time and fall into an undated day.
 func sentDate(_ message: Message) -> Date? {
-    nil
+    guard let created = message.created, created > 0 else { return nil }
+    return Date(timeIntervalSince1970: TimeInterval(created) / 1000)
 }
 
 /// One row of the transcript.
@@ -31,7 +32,8 @@ struct TranscriptDay: Identifiable {
     let date: Date?
     let items: [TranscriptItem]
 
-    var id: String { date.map { String(Int($0.timeIntervalSince1970)) } ?? "all" }
+    /// The first message's id: unique even if a day comes back after another one.
+    var id: Int64 { items.first?.message.id ?? 0 }
 }
 
 enum TranscriptLayout {
