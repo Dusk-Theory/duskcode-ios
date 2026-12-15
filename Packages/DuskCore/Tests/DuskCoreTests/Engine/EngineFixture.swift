@@ -38,7 +38,8 @@ final class MemoryStore: ChatStore, @unchecked Sendable {
     }
 
     @discardableResult func newChat(project: Int64?, created: Int64?) throws -> Int64 {
-        lock.withLock {
+        try lock.withLock {
+            guard project == nil || catalog.contains(where: { $0.id == project }) else { throw DuskError.stale }
             let chat = Chat(id: nextChat, title: "", project: project, updated: created)
             nextChat += 1
             chats.append(chat)
@@ -52,6 +53,13 @@ final class MemoryStore: ChatStore, @unchecked Sendable {
             let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty else { throw DuskError.emptyTitle }
             chats[chats.firstIndex { $0.id == id }!].title = title
+        }
+    }
+
+    func pinChat(_ id: Int64, pinned: Bool) throws {
+        try lock.withLock {
+            guard let index = chats.firstIndex(where: { $0.id == id }) else { throw DuskError.missingChat }
+            chats[index].pinned = pinned
         }
     }
 
@@ -153,6 +161,12 @@ final class MemoryStore: ChatStore, @unchecked Sendable {
                 throw DuskError.stale
             }
         }
+    }
+
+    @discardableResult func createProject(_ project: Project, created: Int64?) throws -> Int64 {
+        let chat = try newChat(project: nil, created: created)
+        try saveProject(chat: chat, project: project)
+        return chat
     }
 
     func forgetProject(_ id: Int64) throws {

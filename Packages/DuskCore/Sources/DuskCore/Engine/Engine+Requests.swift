@@ -7,15 +7,21 @@ extension Engine {
         switch request {
         case .open, .refresh, .poll:
             break
+        // The running turn keeps the folder it started in: only its own chat may not move.
         case let .saveProject(chat, project):
-            guard chat == id, turn == nil else { throw DuskError.busy }
+            guard project.id != 0 || turn?.chat != chat else { throw DuskError.busy }
             try store.saveProject(chat: chat, project: project)
         case let .attach(chat, project):
-            guard chat == id, turn == nil else { throw DuskError.busy }
+            guard turn?.chat != chat else { throw DuskError.busy }
             try store.attach(chat: chat, project: project)
         case let .forgetProject(project):
-            guard turn == nil else { throw DuskError.busy }
+            if let turn, try store.projectID(chat: turn.chat) == project { throw DuskError.busy }
             try store.forgetProject(project)
+        case let .createProject(project):
+            try store.createProject(project, created: stamp)
+        case let .start(project, temporary):
+            guard !temporary else { throw DuskError.unavailable }
+            try start(project: project, store)
         case let .context(chat, policy):
             guard chat == id else { throw DuskError.stale }
             try store.setPolicy(chat: chat, policy: policy)
@@ -48,9 +54,14 @@ extension Engine {
             try store.select(chat)
         case let .rename(text):
             try store.rename(id, title: text)
+        case let .renameChat(chat, text):
+            try store.rename(chat, title: text)
         case .delete:
-            if let turn, turn.chat == id { abandon(turn) }
-            try store.delete(id)
+            try deleteChat(id, store)
+        case let .deleteChat(chat):
+            try deleteChat(chat, store)
+        case let .pinChat(chat, pinned):
+            try store.pinChat(chat, pinned: pinned)
         case let .configure(settings, remote, key):
             try configure(settings, remote: remote, key: key, store)
         case let .send(text):
@@ -59,6 +70,19 @@ extension Engine {
         case .stop:
             try stop(store)
         }
+    }
+
+    /// A new chat in `project`, unless the active chat is still empty and in it already.
+    private func start(project: Int64?, _ store: any ChatStore) throws {
+        let active = try store.active()
+        if try store.projectID(chat: active) == project, try store.history(active).isEmpty { return }
+        try store.newChat(project: project, created: stamp)
+    }
+
+    /// Delete a chat, stopping its turn first.
+    private func deleteChat(_ chat: Int64, _ store: any ChatStore) throws {
+        if let turn, turn.chat == chat { abandon(turn) }
+        try store.delete(chat)
     }
 
     private func configure(_ requested: Settings, remote: Bool, key: String?, _ store: any ChatStore) throws {

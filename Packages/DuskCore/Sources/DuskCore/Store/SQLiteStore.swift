@@ -194,6 +194,13 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
         }
     }
 
+    public func pinChat(_ id: Int64, pinned: Bool) throws {
+        try locked {
+            let changed = try db.execute("UPDATE chats SET pinned=? WHERE id=?", [.bool(pinned), .int(id)])
+            guard changed == 1 else { throw DuskError.missingChat }
+        }
+    }
+
     public func delete(_ id: Int64) throws {
         try locked {
             try db.transaction {
@@ -375,26 +382,50 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
                 .allSatisfy { !$0.isEmpty && !$0.elementsEqual(".".unicodeScalars) && !$0.elementsEqual("..".unicodeScalars) }
     }
 
+    /// Insert and seal a new project, already validated; return its id.
+    private func insertProjectLocked(_ project: Project) throws -> Int64 {
+        var stored = project
+        stored.name = project.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let inserted = try db.execute(
+            "INSERT OR IGNORE INTO projects(name,path,termux,note) VALUES(?,?,?,?)",
+            [.text(stored.name), .text(project.path), .bool(project.termux), .text(project.note)])
+        guard inserted == 1 else { throw DuskError.duplicateProject }
+        stored.id = db.lastInsertRowID
+        try sealLocked(Self.projectRecord(stored.id), Self.fields(stored))
+        return stored.id
+    }
+
+    @discardableResult
+    public func createProject(_ project: Project, created: Int64?) throws -> Int64 {
+        guard project.id == 0, Self.validProject(project) else { throw DuskError.invalidProject }
+        return try locked {
+            try db.transaction {
+                let id = try insertProjectLocked(project)
+                try db.execute("INSERT INTO chats(title,project,folder,updated) VALUES ('',?,'',?)",
+                               [.int(id), .optional(created)])
+                let chat = db.lastInsertRowID
+                try db.execute("UPDATE preferences SET active=?", [.int(chat)])
+                return chat
+            }
+        }
+    }
+
     public func saveProject(chat: Int64, project: Project) throws {
         guard Self.validProject(project) else { throw DuskError.invalidProject }
         let name = project.name.trimmingCharacters(in: .whitespacesAndNewlines)
         try locked {
             try db.transaction {
+                if project.id == 0 {
+                    let id = try insertProjectLocked(project)
+                    try db.execute("UPDATE chats SET project=? WHERE id=?", [.int(id), .int(chat)])
+                    return
+                }
                 var stored = project
                 stored.name = name
-                if project.id == 0 {
-                    let inserted = try db.execute(
-                        "INSERT OR IGNORE INTO projects(name,path,termux,note) VALUES(?,?,?,?)",
-                        [.text(name), .text(project.path), .bool(project.termux), .text(project.note)])
-                    guard inserted == 1 else { throw DuskError.duplicateProject }
-                    stored.id = db.lastInsertRowID
-                    try db.execute("UPDATE chats SET project=? WHERE id=?", [.int(stored.id), .int(chat)])
-                } else {
-                    let changed = try db.execute(
-                        "UPDATE projects SET name=?,note=? WHERE id=? AND path=? AND termux=?",
-                        [.text(name), .text(project.note), .int(project.id), .text(project.path), .bool(project.termux)])
-                    guard changed == 1 else { throw DuskError.stale }
-                }
+                let changed = try db.execute(
+                    "UPDATE projects SET name=?,note=? WHERE id=? AND path=? AND termux=?",
+                    [.text(name), .text(project.note), .int(project.id), .text(project.path), .bool(project.termux)])
+                guard changed == 1 else { throw DuskError.stale }
                 try sealLocked(Self.projectRecord(stored.id), Self.fields(stored))
             }
         }

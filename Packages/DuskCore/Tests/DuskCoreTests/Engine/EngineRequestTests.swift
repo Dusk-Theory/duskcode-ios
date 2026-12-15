@@ -85,7 +85,9 @@ import Testing
     let saved = try await f.engine.execute(.saveProject(
         chat: fork.active, project: Project(id: 0, name: "Demo", path: "demo", termux: true, note: "")))
     let project = try #require(saved.project)
-    #expect(await code { try await f.engine.execute(.attach(chat: first.active, project: project.id)) } == "dusk.busy")
+    // Any chat but the one whose turn runs can move.
+    #expect(try await f.engine.execute(.attach(chat: first.active, project: project.id)).chats
+        .first { $0.id == first.active }?.project == project.id)
     _ = try await f.engine.execute(.select(id: first.active))
     #expect(try await f.engine.execute(.attach(chat: first.active, project: project.id)).root == "demo")
     #expect(try await f.engine.execute(.attach(chat: first.active, project: nil)).project == nil)

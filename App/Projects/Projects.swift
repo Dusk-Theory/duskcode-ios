@@ -20,7 +20,8 @@ struct Projects: View {
     @State private var query = ""
 
     var body: some View {
-        let busy = s.generating != nil || vm.console.busy
+        // Only the chat whose turn runs keeps its project; the core refuses the rest too.
+        let busy = s.generating == s.active || vm.console.busy
         VStack(alignment: .leading, spacing: 0) {
             if busy { Hint(uiString("projects_busy", table: .projects)) }
             if let project = editor {

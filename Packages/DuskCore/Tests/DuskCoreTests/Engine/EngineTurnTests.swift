@@ -121,13 +121,15 @@ import Testing
     #expect(other.active != first && other.generating == first)
     #expect(other.partial.isEmpty && other.usage.live == 0 && other.messages.isEmpty)
     #expect(other.command == command)
-    // Only one request runs at a time, and projects stay as they are meanwhile.
+    // Only one request runs at a time; only the turn's own chat keeps its project meanwhile.
     #expect(await code { try await f.engine.execute(.send(text: "me too")) } == "dusk.busy")
     #expect(try f.store.history(other.active).isEmpty)
     let project = Project(id: 0, name: "P", path: "p", termux: false, note: "")
-    #expect(await code { try await f.engine.execute(.saveProject(chat: other.active, project: project)) } == "dusk.busy")
-    #expect(await code { try await f.engine.execute(.attach(chat: other.active, project: nil)) } == "dusk.busy")
-    #expect(await code { try await f.engine.execute(.forgetProject(id: 1)) } == "dusk.busy")
+    #expect(await code { try await f.engine.execute(.saveProject(chat: first, project: project)) } == "dusk.busy")
+    #expect(await code { try await f.engine.execute(.attach(chat: first, project: nil)) } == "dusk.busy")
+    #expect(try await f.engine.execute(.saveProject(chat: other.active, project: project)).project?.name == "P")
+    #expect(try await f.engine.execute(.attach(chat: other.active, project: nil)).project == nil)
+    #expect(try await f.engine.execute(.forgetProject(id: 1)).projects.isEmpty)
     #expect(await code { try await f.engine.summarize(chat: other.active, endpoint: endpoint, model: "test") } == "dusk.stale")
     #expect(try await f.engine.execute(.rename(text: "Elsewhere")).chats.contains { $0.title == "Elsewhere" })
 

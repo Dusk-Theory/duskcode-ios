@@ -480,3 +480,21 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
     }
     #expect(try store.history(1).count == 200)
 }
+
+@Test func createProjectAddsTheProjectAndAChatInOneStep() throws {
+    let store = try SQLiteStore(path: ":memory:")
+    let chat = try store.createProject(Project(id: 0, name: " App ", path: "app", termux: false, note: ""), created: 5)
+    #expect(try store.active() == chat && chat != 1)
+    let project = try #require(try store.projects().first)
+    #expect(project.name == "App")
+    #expect(try store.projectID(chat: chat) == project.id)
+    #expect(try store.projectID(chat: 1) == nil)
+    // A duplicate or invalid project leaves no chat behind.
+    expectError(.duplicateProject) { try store.createProject(Project(id: 0, name: "B", path: "app", termux: false, note: ""), created: 6) }
+    expectError(.invalidProject) { try store.createProject(Project(id: 0, name: "C", path: "../x", termux: false, note: ""), created: 6) }
+    #expect(try store.list().count == 2)
+    #expect(try store.active() == chat)
+    try store.pinChat(1, pinned: true)
+    #expect(try store.list().map(\.id) == [1, chat])
+    expectError(.missingChat) { try store.pinChat(99, pinned: true) }
+}

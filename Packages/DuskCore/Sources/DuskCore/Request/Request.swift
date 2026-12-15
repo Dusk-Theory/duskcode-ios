@@ -79,6 +79,17 @@ public enum Request: Sendable, Equatable {
     case toolResult(ToolResult)
     /// Stop the running turn, keeping the partial answer.
     case stop
+    /// Start a chat in `project` (nil: none) and select it; a temporary one lives in memory
+    /// only. An empty active chat of the same kind and project is kept instead.
+    case start(project: Int64?, temporary: Bool)
+    /// Create a project and a new chat in it, and select that chat (one transaction).
+    case createProject(project: Project)
+    /// Rename any chat.
+    case renameChat(id: Int64, text: String)
+    /// Delete any chat, stopping its turn.
+    case deleteChat(id: Int64)
+    /// Pin a chat to the top of the history, or unpin it.
+    case pinChat(id: Int64, pinned: Bool)
 }
 
 extension Request {
@@ -110,6 +121,11 @@ extension Request {
         case .models: "models"
         case .toolResult: "toolResult"
         case .stop: "stop"
+        case .start: "start"
+        case .createProject: "createProject"
+        case .renameChat: "renameChat"
+        case .deleteChat: "deleteChat"
+        case .pinChat: "pinChat"
         }
     }
 }
@@ -117,7 +133,7 @@ extension Request {
 extension Request: Codable {
     private enum Key: String, CodingKey {
         case op, chat, project, id, policy, endpoint, model, text, before, after, partial, path, plugins
-        case pinned, title, settings, remote, key, limit, percent
+        case pinned, title, settings, remote, key, limit, percent, temporary
     }
 
     public init(from decoder: Decoder) throws {
@@ -169,6 +185,15 @@ extension Request: Codable {
             self = .models(endpoint: try c.decode(String.self, forKey: .endpoint), key: try c.decodeIfPresent(String.self, forKey: .key))
         case "toolResult": self = .toolResult(try ToolResult(from: decoder))
         case "stop": self = .stop
+        case "start":
+            self = .start(project: try c.decodeIfPresent(Int64.self, forKey: .project),
+                          temporary: try c.decodeIfPresent(Bool.self, forKey: .temporary) ?? false)
+        case "createProject": self = .createProject(project: try c.decode(Project.self, forKey: .project))
+        case "renameChat":
+            self = .renameChat(id: try c.decode(Int64.self, forKey: .id), text: try c.decode(String.self, forKey: .text))
+        case "deleteChat": self = .deleteChat(id: try c.decode(Int64.self, forKey: .id))
+        case "pinChat":
+            self = .pinChat(id: try c.decode(Int64.self, forKey: .id), pinned: try c.decode(Bool.self, forKey: .pinned))
         default:
             throw DecodingError.dataCorruptedError(forKey: .op, in: c, debugDescription: "unknown op \(op)")
         }
@@ -232,6 +257,19 @@ extension Request: Codable {
             try c.encodeIfPresent(key, forKey: .key)
         case let .toolResult(result):
             try result.encode(to: encoder)
+        case let .start(project, temporary):
+            try c.encodeIfPresent(project, forKey: .project)
+            try c.encode(temporary, forKey: .temporary)
+        case let .createProject(project):
+            try c.encode(project, forKey: .project)
+        case let .renameChat(id, text):
+            try c.encode(id, forKey: .id)
+            try c.encode(text, forKey: .text)
+        case let .deleteChat(id):
+            try c.encode(id, forKey: .id)
+        case let .pinChat(id, pinned):
+            try c.encode(id, forKey: .id)
+            try c.encode(pinned, forKey: .pinned)
         }
     }
 }

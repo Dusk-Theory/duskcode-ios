@@ -38,6 +38,8 @@ public protocol ChatStore: AnyObject, Sendable {
     @discardableResult func newChat(project: Int64?, created: Int64?) throws -> Int64
     /// Set a trimmed title. `dusk.empty_title` when it is blank.
     func rename(_ id: Int64, title: String) throws
+    /// Pin a chat to the top of `list()` or unpin it. `dusk.missing_chat` when it does not exist.
+    func pinChat(_ id: Int64, pinned: Bool) throws
     /// Delete the chat with its messages and actions. When it was the last chat a new empty
     /// one is created; when it was active the newest remaining chat becomes active.
     func delete(_ id: Int64) throws
@@ -76,6 +78,9 @@ public protocol ChatStore: AnyObject, Sendable {
     /// overlong name, a note over `Limits.noteCharacters` or a path with empty, "." or ".." components or
     /// control characters; limits as in `save_project`.
     func saveProject(chat: Int64, project: Project) throws
+    /// Create a project (checks as `saveProject`) and an empty chat in it, make that chat
+    /// active and return its id, all in one transaction.
+    @discardableResult func createProject(_ project: Project, created: Int64?) throws -> Int64
     /// Delete a project. Its chats stay and lose the attachment.
     func forgetProject(_ id: Int64) throws
     /// The chat's context policy, `Policy.default` when none was stored. A policy changed

@@ -34,8 +34,11 @@ import Testing
         .send(text: "hello"), .catalogLimit(endpoint: "https://e/v1", model: "m", limit: 8192),
         .zoom(percent: 90), .models(endpoint: "https://e/v1", key: nil),
         .toolResult(ToolResult(id: 9, output: "out", report: sampleStep.report)), .stop,
+        .start(project: 3, temporary: true), .start(project: nil, temporary: false),
+        .createProject(project: Project(id: 0, name: "N", path: "n", termux: true, note: "")),
+        .renameChat(id: -2, text: "t"), .deleteChat(id: 5), .pinChat(id: 5, pinned: true),
     ]
-    #expect(Set(all.map(\.op)).count == 25)
+    #expect(Set(all.map(\.op)).count == 30)
     for request in all { try roundTrip(request) }
 }
 
