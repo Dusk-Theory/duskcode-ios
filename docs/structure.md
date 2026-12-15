@@ -69,45 +69,60 @@ swift-markdown, поэтому собирается и тестируется н
 
 ```text
 App/                                       1
-  Activity/                                2
+  Activity/                                3
   Background/                              1
-  Chat/                                    8
-  Composer/                                1
+  Chat/                                    5
+  Composer/                                6
   Context/                                 2
-  Credentials/                             1
+  Credentials/                             6
   Localization/                            2
-  Markdown/                                5
+  Markdown/                                7
   Projects/                                1
-  Settings/                                5
-  Shell/                                   9
-  Terminal/                                5
+  Prompts/                                 3
+  Providers/                               4
+  Settings/                               11
+  Shell/                                  10
+  Terminal/                                7
+    Screen/                                5
+  Transcript/                              8
   UI/                                      0
-    Theme/                                 1
+    Theme/                                 3
     Widgets/                               8
-  Workspace/                               6
+  Workspace/                               9
 ```
 
 - `DuskCodeApp.swift` — точка входа `@main`: создаёт `ChatViewModel` и корневой экран.
-- `Activity/` — что агент сделал за ход: шаги команд под вопросом и изменённые файлы шага и
-  всего чата (`Page.changes`). Не здесь: построение diff (ядро, `Changes/`).
+- `Activity/` — что агент сделал за ход: строка «Работал N» с шагами и файлами под ответом
+  и изменённые файлы шага и всего чата (`Page.changes`). Не здесь: построение diff (ядро, `Changes/`).
 - `Background/` — ход агента вне экрана: фоновая задача и уведомление о том, чем он
   кончился. Не здесь: сам ход (ядро, `Engine/`).
 - `Chat/` — `ChatViewModel` (состояние, которое читают все экраны, и единственный способ его
-  изменить), лента сообщений, строка сообщения и её действия, поиск по чату, масштаб
-  щипком, приветствие, переименование. Не здесь: Markdown (`Markdown/`), поле ввода
-  (`Composer/`).
-- `Composer/` — черновик, отправка и остановка, выбор модели, уровня рассуждения и
-  примеров.
+  изменить), папки сессий чатов, шторка приватности, приветствие, переименование. Не
+  здесь: лента (`Transcript/`), поле ввода (`Composer/`).
+- `Composer/` — поле ввода как в оригинале: карточка с полем (`UITextView` с клавишами),
+  вставками и очередью сообщений, кольцо контекста, чипы доступа, модели и проекта,
+  `/команды` и `@сниппеты`, черновики (`ComposerStore`: на диске с защитой файла, у
+  временных чатов только в памяти). Не здесь: правила черновика, команд и очереди (ядро,
+  `Composer/`).
 - `Context/` — панель контекста: из чего состоит следующий запрос, политика истории чата,
   сводка для передачи. Не здесь: подсчёт токенов и план запроса (ядро, `Context/`).
-- `Credentials/` — ключ провайдера в Keychain (`ProviderVault`).
+- `Credentials/` — Keychain: ключи провайдеров, привязанные к адресу (`KeychainSecretStore`,
+  `ProviderKeys`), ключ базы, защищённые настройки доступа.
 - `Localization/` — выбор языка, таблицы строк (`StringTable`, `uiString`, `uiPlural`) и
   перевод диагностик `dusk.…`. Не здесь: сами строки (`Resources/Strings/`).
-- `Markdown/` — отрисовка `[MarkdownBlock]`: текст, таблицы, карточки кода, подсветка, кэш.
-  Не здесь: разбор Markdown (ядро, `Text/`).
+- `Markdown/` — отрисовка `[MarkdownBlock]`: текст, заголовки, цитаты, таблицы, карточки
+  кода, подсветка, цветные метки, ссылки только http(s) после подтверждения, кэш. Не
+  здесь: разбор Markdown и подсветка по токенам (ядро, `Text/`).
 - `Projects/` — список проектов и форма проекта.
-- `Settings/` — экран настроек: провайдер и каталог моделей, внешний вид, режимы
-  разрешений, доступ a-Shell. Не здесь: запись настроек, умолчания и проверка (ядро,
+- `Prompts/` — сохранённые промпты на экране: страница Agent › Chat (системный промпт,
+  режимы, сниппеты, файл инструкций проекта), лист промптов композера, файлы в
+  Application Support. Не здесь: формат и проверка промптов (ядро, `Prompts/`).
+- `Providers/` — профили провайдеров и модели: форма провайдера с проверкой, лист
+  «Модель и рассуждение» для чата, ползунок рассуждения, недавние модели. Не здесь:
+  запросы к серверу (ядро, `Provider/`), ключи (`Credentials/`).
+- `Settings/` — экран настроек по разделам (Agent, Safety, App) с поиском и черновиком,
+  который сохраняется одним запросом: модели, инструменты, одобрения и режимы доступа,
+  пределы, секреты, внешний вид (выбор темы), язык, доступ a-Shell. Не здесь: запись настроек, умолчания и проверка (ядро,
   `Config/`), ключ (`Credentials/`).
 - `Shell/` — где выполняются команды: протокол `Shell`, встроенная оболочка ios_system
   (`IOSSystemShell`, `ProcessBaseline` — состояние процесса, с которого начинается каждый
@@ -117,11 +132,18 @@ App/                                       1
   (DuskShell, `Project/`), решение, выполнять ли команду (`Terminal/`), экраны.
 - `Terminal/` — ручной терминал (`TerminalPanel`, `Console`), состояние вокруг команд модели,
   которое видит пользователь (`CommandGate`: выбранный режим, пауза, команда на ручной
-  проверке), диалоги одобрения и проверки вывода. Не здесь: запуск команд (`Shell/`) и само
+  проверке), диалоги одобрения и проверки вывода, красная полоса полного доступа.
+  `Terminal/Screen/` — сам экран терминала: прокрутка в цветах ANSI и темы, строка
+  приглашения, ряд клавиш, панель на iPad и полный экран на iPhone. Не здесь: запуск команд (`Shell/`) и само
   решение по команде (DuskShell, `Permission/`).
-- `UI/Theme/` — палитра Dusk Dark и шрифты. `UI/Widgets/` — общие виджеты, которые не знают
+- `Transcript/` — лента сообщений: дни с разделителями, пузыри пользователя и ответы во
+  всю ширину, действия сообщения, выделение текста, история сообщений с переходом по id,
+  масштаб щипком. Не здесь: Markdown (`Markdown/`), шаги хода (`Activity/`).
+- `UI/Theme/` — тема, которую носит приложение (`ThemeStore`, цвета `Dusk`), выбор темы и
+  шрифты. Не здесь: каталог тем (ядро, `Theme/`). `UI/Widgets/` — общие виджеты, которые не знают
   ни одной фичи: значки, кнопки, поля и строки листов, копирование, длительность.
-- `Workspace/` — корневой экран: шапка, список чатов (выдвижной слева или боковая панель),
+- `Workspace/` — корневой экран: шапка, меню чата, история чатов с папками и временными
+  чатами (выдвижная слева или боковая панель),
   `Page` (перечень листов), `Sheet` (их содержимое), клавиатура.
 - `Resources/` — значки и цвета (`Assets.xcassets`), строки по таблицам
   (`Strings/<Area>.xcstrings`, en и ru), `commandDictionary.plist` для ios_system.
@@ -131,24 +153,34 @@ App/                                       1
 ```text
 Packages/DuskCore/Sources/DuskCore/        1
   Changes/                                 3
-  Config/                                  3
-  Context/                                 4
+  Composer/                                4
+  Config/                                  5
+  Context/                                 5
     Tokenizer/                             4
-  Engine/                                  5
+  Engine/                                  6
   Project/                                 1
-  Provider/                                8
+  Prompts/                                 2
+  Provider/                               12
   Request/                                 1
-  Store/                                   4
-  Text/                                    5
-  Thread/                                  4
+  Secrets/                                 1
+  Store/                                   8
+  Text/                                    6
+    Syntax/                                2
+  Theme/                                   2
+  Thread/                                  5
   Tools/                                   2
 ```
 
 - `DuskError.swift` — диагностика с кодом `dusk.…`, общая для всех доменов.
+- `Composer/` — правила поля ввода: черновик со вставками и пределами (`Draft`), разбор
+  `/команд` (`SlashCommand`), `@`-слово под курсором (`Mention`), очередь сообщений
+  (`Outbox`), заполненность контекста (`ContextMeter`). Не здесь: экран (`Composer/` в
+  приложении).
 - `Changes/` — построчный diff двух описей папки проекта (`Differ`, `LineDiffer`, `Changes`,
   `FileDiff`). Не здесь: опись файлов (DuskShell, `Project/`) и показ (`Activity/`).
-- `Config/` — запись настроек `Settings` с умолчаниями и проверкой, политика контекста чата
-  `Policy`, общие пределы `Limits`. Не здесь: экран настроек и ключ провайдера.
+- `Config/` — запись настроек `Settings` с умолчаниями и проверкой, политика чата `Policy`
+  (провайдер, модель, рассуждение, режим, доступ), настройки хода `TurnSettings`, общие
+  пределы `Limits`. Не здесь: экран настроек и ключ провайдера.
 - `Context/` — оценка следующего запроса: токенизатор o200k_base (`Tokenizer/`),
   `ContextPlanner`, `Usage`, окна известных моделей. Не здесь: каталог моделей сервера
   (`Provider/`).
@@ -157,15 +189,24 @@ Packages/DuskCore/Sources/DuskCore/        1
   HTTP, разбор ответов.
 - `Project/` — `Project`: папка, к которой привязан чат, и её среда. Не здесь: файлы в
   папке (DuskShell, `Project/`) и SQL (`Store/`).
-- `Provider/` — Chat Completions: `ChatProvider`, `OpenAIProvider`, транспорт, чтение JSON и
+- `Prompts/` — сохранённые промпты: сниппеты `@name` и режимы чата (`Prompt`,
+  `PromptCatalog`) и их файлы (`PromptLibrary`). Не здесь: что из них читает модель
+  (`Config/TurnSettings.swift`).
+- `Provider/` — профили провайдеров, Chat Completions: `ChatProvider`, `OpenAIProvider`, транспорт, чтение JSON и
   SSE, окно вызовов инструмента, каталог `ModelInfo`. Не здесь: ключ (Keychain в
   приложении) и выполнение команд.
 - `Request/` — `Request`: всё, что интерфейс может попросить у `Engine`, и `ToolResult`.
   Не здесь: обработка запросов (`Engine/`).
-- `Store/` — `ChatStore` и `SQLiteStore`: чаты, сообщения, проекты и настройки в SQLite,
-  схема в формате файла Android. Не здесь: решения, что и когда хранить (`Engine/`).
-- `Text/` — разбор Markdown ответа в блоки (`MarkdownParser`, `MarkdownBlock`), счёт
-  символов `TextStats`, `String.isBlank`. Не здесь: отрисовка (приложение, `Markdown/`).
+- `Secrets/` — `SecretStore`: где лежат секреты и привязка секрета к адресу; хранилище в
+  памяти для тестов. Не здесь: Keychain (приложение, `Credentials/`).
+- `Store/` — `ChatStore` и `SQLiteStore`: чаты, сообщения, проекты, папки и настройки в
+  SQLite, схема в формате файла Android; временные чаты только в памяти
+  (`EphemeralStore`, `ChatRouter`). Не здесь: решения, что и когда хранить (`Engine/`).
+- `Text/` — разбор Markdown ответа в блоки (`MarkdownParser`, `MarkdownBlock`), цветные
+  метки `{{tone: label}}` (`Marks`), счёт символов `TextStats`, `String.isBlank`.
+  `Text/Syntax/` — подсветка кода по токенам в один проход с пределом входа. Не здесь: отрисовка (приложение, `Markdown/`).
+- `Theme/` — каталог тем семейства Dusk (`ThemeCatalog`) с цветами `Theme` и проверкой
+  контраста; выбор темы по режиму системы. Не здесь: применение (приложение, `UI/Theme/`).
 - `Thread/` — то, что видит интерфейс: `Snapshot`, `TurnProgress`, `EngineUpdate`, `Chat`,
   `Message`; правила JSON всех этих типов — в шапке `Snapshot.swift`. Не здесь: как
   состояние строится (`Engine/`).
@@ -177,9 +218,10 @@ Packages/DuskCore/Sources/DuskCore/        1
 
 ```text
 Packages/DuskCore/Sources/DuskShell/       0
-  Permission/                              2
+  Permission/                              3
   Project/                                 3
   Script/                                  2
+  Terminal/                                6
 ```
 
 - `Permission/` — решение по каждой команде модели (`CommandPolicy`): выполнить самому,
@@ -197,30 +239,46 @@ Packages/DuskCore/Sources/DuskShell/       0
   `||`) и слова с кавычками и переменными (`ShellScript`), встроенные команды, которых нет
   в ios_system (`Builtins`: `cd`, `exit`, `test`, `printf`, `umask`…). Не здесь: запуск
   через ios_system (приложение, `Shell/IOSSystemShell.swift`).
+- `Terminal/` — модель экрана терминала: прокрутка блоками (`TerminalSession`), вывод с
+  ANSI только SGR (`AnsiText`), история команд, рабочая папка между командами,
+  дополнение по Tab, куда направить команду (`CommandRoute`). Не здесь: отрисовка
+  (приложение, `Terminal/Screen/`).
 
 ### DuskCoreTests
 
 ```text
 Packages/DuskCore/Tests/DuskCoreTests/     1
   Changes/                                 1
-  Config/                                  1
+  Composer/                                1
+  Config/                                  2
   Context/                                 1
-  Engine/                                  5
+  Engine/                                  8
+  Prompts/                                 1
   Provider/                                2
   Request/                                 1
-  Store/                                   1
-  Text/                                    2
-  Thread/                                  1
+  Secrets/                                 1
+  Store/                                   6
+  Text/                                    4
+  Theme/                                   1
+  Thread/                                  2
 ```
+
+- `Composer/` — черновик, `/команды`, `@`-слова, очередь и шкала контекста.
+- `Prompts/` — имена, пределы и файлы промптов, упоминания `@name`.
+- `Secrets/` — привязка секрета к адресу и хранилище в памяти.
+- `Theme/` — каталог тем и контраст текста по WCAG.
 
 ### DuskShellTests
 
 ```text
 Packages/DuskCore/Tests/DuskShellTests/    2
-  Permission/                              1
+  Permission/                              2
   Project/                                 3
   Script/                                  3
+  Terminal/                                2
 ```
+
+- `Terminal/` — разбор ANSI и прокрутка терминала с пределами.
 
 - `Random.swift` — детерминированный генератор SplitMix64 с постоянными зёрнами для
   тестов свойств и фаззинга.
