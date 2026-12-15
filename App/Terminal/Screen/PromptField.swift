@@ -27,8 +27,6 @@ final class PromptField: UITextField {
     override init(frame: CGRect) {
         super.init(frame: frame)
         font = TerminalPalette.font()
-        textColor = TerminalPalette.ink
-        tintColor = UIColor(Dusk.amber)
         backgroundColor = .clear
         borderStyle = .none
         autocorrectionType = .no
@@ -37,9 +35,15 @@ final class PromptField: UITextField {
         smartQuotesType = .no
         smartDashesType = .no
         smartInsertDeleteType = .no
-        keyboardAppearance = .dark
         returnKeyType = .default
         accessibilityLabel = uiString("command", table: .terminal)
+    }
+
+    /// Text, cursor and keyboard in the colours of the theme worn now.
+    func applyTheme() {
+        textColor = TerminalPalette.ink
+        tintColor = TerminalPalette.cursor
+        keyboardAppearance = TerminalPalette.dark ? .dark : .light
     }
 
     @available(*, unavailable)

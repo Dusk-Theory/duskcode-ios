@@ -3,16 +3,22 @@
 import DuskShell
 import UIKit
 
-/// Colours and fonts of the terminal. The 16 ANSI colours are tuned to the Dusk palette.
+/// Colours and fonts of the terminal, read from the theme worn now. The 16 ANSI colours
+/// come in a set for dark themes (tuned to Dusk) and a darker set for light ones.
 enum TerminalPalette {
-    static let background = UIColor(Dusk.panel)
-    static let ink = UIColor(Dusk.ink)
-    static let muted = UIColor(Dusk.muted)
-    static let user = UIColor(Dusk.mint)
-    static let agent = UIColor(Dusk.iris)
-    static let path = UIColor(hex: 0x7FA6E8)
-    static let error = UIColor(Dusk.red)
-    static let waiting = UIColor(Dusk.amber)
+    /// Changes whenever the colours below do; views redraw when it does.
+    static var themeID: String { ThemeStore.shared.theme.id }
+    static var dark: Bool { ThemeStore.shared.theme.dark }
+
+    static var background: UIColor { UIColor(Dusk.panel) }
+    static var ink: UIColor { UIColor(Dusk.ink) }
+    static var muted: UIColor { UIColor(Dusk.muted) }
+    static var user: UIColor { UIColor(Dusk.mint) }
+    static var agent: UIColor { UIColor(Dusk.iris) }
+    static var path: UIColor { UIColor(hex: standard[4]) }
+    static var error: UIColor { UIColor(Dusk.red) }
+    static var waiting: UIColor { UIColor(Dusk.warning) }
+    static var cursor: UIColor { UIColor(Dusk.amber) }
 
     static let fontSize: CGFloat = 14
 
@@ -22,9 +28,17 @@ enum TerminalPalette {
         return UIFont(descriptor: descriptor, size: fontSize)
     }
 
-    private static let standard: [UInt32] = [
+    private static var standard: [UInt32] { dark ? darkStandard : lightStandard }
+
+    private static let darkStandard: [UInt32] = [
         0x3B3B52, 0xDB7B83, 0x82CCB0, 0xEEAC71, 0x7FA6E8, 0xA090E3, 0x7CC8D8, 0xE5DBCD,
         0x6E6F85, 0xF0959C, 0xA3E0C6, 0xF5C79A, 0xA3C1F2, 0xBFB3F0, 0xA2DDE8, 0xFFFFFF,
+    ]
+
+    /// Readable on a light panel: white and bright white turn grey.
+    private static let lightStandard: [UInt32] = [
+        0x24292F, 0xC0392B, 0x1F7A4D, 0x9A6200, 0x2F5FB3, 0x7246C2, 0x1B7C83, 0x6E7781,
+        0x57606A, 0xA4262C, 0x1A7F37, 0x7D4E00, 0x1F4E99, 0x5E35A8, 0x166A70, 0x8C959F,
     ]
 
     static func color(_ color: AnsiColor) -> UIColor {
@@ -62,8 +76,14 @@ extension UIColor {
     }
 
     private var cache: [Int: (key: Key, text: NSAttributedString)] = [:]
+    /// The theme the cached blocks were drawn in.
+    private var themeID = ""
 
     func render(_ session: TerminalSession) -> NSAttributedString {
+        if themeID != TerminalPalette.themeID {
+            themeID = TerminalPalette.themeID
+            cache = [:]
+        }
         let out = NSMutableAttributedString()
         var live = Set<Int>()
         for block in session.blocks {

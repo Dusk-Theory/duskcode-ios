@@ -64,7 +64,7 @@ struct Approval: View {
                 }
             })
         ) {
-            Text(uiString(cmd.termux ? "ashell_home" : "shell_sandbox", table: .terminal)).foregroundStyle(Dusk.amber)
+            Text(uiString(cmd.termux ? "ashell_home" : "shell_sandbox", table: .terminal)).foregroundStyle(Dusk.warning)
             if !cmd.root.isEmpty { Text(cmd.root).foregroundStyle(Dusk.mint) }
             Text(cmd.server).foregroundStyle(Dusk.secondary)
             Text(uiString("step_position", table: .terminal, cmd.step, cmd.position, cmd.batch)).foregroundStyle(Dusk.muted)

@@ -37,6 +37,11 @@ struct TerminalView: UIViewRepresentable {
         let coordinator = context.coordinator
         coordinator.parent = self
         let session = console.session
+        if coordinator.themeID != TerminalPalette.themeID {
+            coordinator.themeID = TerminalPalette.themeID
+            coordinator.revision = -1
+            view.applyTheme()
+        }
         if coordinator.revision != session.revision {
             coordinator.revision = session.revision
             view.show(coordinator.renderer.render(session))
@@ -57,6 +62,7 @@ struct TerminalView: UIViewRepresentable {
         let renderer = ScrollbackText()
         var revision = -1
         var findRequest = 0
+        var themeID = ""
 
         private var console: Console? { parent?.console }
         private var field: PromptField? { view?.prompt.field }
@@ -177,11 +183,9 @@ final class ScrollbackView: UITextView {
         isEditable = false
         isSelectable = true
         isFindInteractionEnabled = true
-        backgroundColor = TerminalPalette.background
         textContainerInset = UIEdgeInsets(top: 12, left: 10, bottom: 4, right: 10)
         alwaysBounceVertical = true
         keyboardDismissMode = .interactive
-        indicatorStyle = .white
         dataDetectorTypes = []
         prompt.field.inputAccessoryView = keys
         addSubview(prompt)
@@ -192,6 +196,14 @@ final class ScrollbackView: UITextView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// Wear the theme of `TerminalPalette`; the text is drawn again by the caller.
+    func applyTheme() {
+        backgroundColor = TerminalPalette.background
+        indicatorStyle = TerminalPalette.dark ? .white : .black
+        prompt.field.applyTheme()
+        keys.applyTheme()
+    }
 
     @objc private func focusPrompt() {
         if selectedRange.length == 0 { prompt.field.becomeFirstResponder() }

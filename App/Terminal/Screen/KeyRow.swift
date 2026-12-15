@@ -15,6 +15,7 @@ final class KeyRow: UIInputView {
 
     var onKey: (Key) -> Void = { _ in }
     private var controlButton: UIButton?
+    private var buttons: [(key: Key, button: UIButton)] = []
 
     init() {
         super.init(frame: CGRect(x: 0, y: 0, width: 0, height: 46), inputViewStyle: .keyboard)
@@ -30,6 +31,7 @@ final class KeyRow: UIInputView {
             let button = Self.button(key)
             button.addAction(UIAction { [weak self] _ in self?.onKey(key) }, for: .touchUpInside)
             if key == .control { controlButton = button }
+            buttons.append((key, button))
             stack.addArrangedSubview(button)
         }
         addSubview(scroll)
@@ -54,7 +56,15 @@ final class KeyRow: UIInputView {
     /// Show whether Ctrl is armed.
     func showControl(_ armed: Bool) {
         controlButton?.configuration?.baseBackgroundColor = armed ? UIColor(Dusk.amber) : UIColor(Dusk.raised)
-        controlButton?.configuration?.baseForegroundColor = armed ? UIColor(Dusk.panel) : TerminalPalette.ink
+        controlButton?.configuration?.baseForegroundColor = armed ? UIColor(Dusk.onAccent) : TerminalPalette.ink
+    }
+
+    /// Keys in the colours of the theme worn now.
+    func applyTheme() {
+        for (key, button) in buttons {
+            button.configuration?.baseBackgroundColor = key == .stop ? UIColor(Dusk.red).withAlphaComponent(0.25) : UIColor(Dusk.raised)
+            button.configuration?.baseForegroundColor = key == .stop ? UIColor(Dusk.red) : TerminalPalette.ink
+        }
     }
 
     private static func button(_ key: Key) -> UIButton {
