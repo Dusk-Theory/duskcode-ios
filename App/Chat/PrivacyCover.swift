@@ -7,7 +7,7 @@ struct PrivacyCover: View {
         ZStack {
             Dusk.sky.ignoresSafeArea()
             VStack(spacing: 14) {
-                Glyph("cloud", size: 40, color: Dusk.muted)
+                Glyph("temporary", size: 40, color: Dusk.muted)
                 Text(uiString("temporary_chat", table: .chat))
                     .font(Dusk.text(17, .semibold))
                     .foregroundStyle(Dusk.secondary)

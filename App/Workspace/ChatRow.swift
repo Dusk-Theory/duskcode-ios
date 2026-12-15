@@ -34,7 +34,7 @@ struct ChatRow: View {
     var body: some View {
         Button { act(.open(chat)) } label: {
             HStack(spacing: 10) {
-                if chat.temporary { Glyph("cloud", size: 17, color: Dusk.iris) }
+                if chat.temporary { Glyph("temporary", size: 17, color: Dusk.iris) }
                 if chat.pinned && !chat.temporary { Glyph("pin", size: 15, color: Dusk.muted) }
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title)
@@ -101,11 +101,13 @@ struct ChatRow: View {
     }
 }
 
-/// A project in the history: its name folds its chats; + starts a chat in it, the cloud a
+/// A project in the history: its name folds its chats; + starts a chat in it, the dashed bubble a
 /// temporary one, ⋯ edits or forgets it.
 struct ProjectRow: View {
     let project: Project
     let folded: Bool
+    /// A temporary chat of this project is open: its bubble is filled.
+    var temporaryOpen = false
     let fold: () -> Void
     let start: (_ temporary: Bool) -> Void
     let edit: () -> Void
@@ -130,12 +132,12 @@ struct ProjectRow: View {
             .buttonStyle(.plain)
             .accessibilityValue(uiString(folded ? "folded" : "unfolded", table: .chat))
             ActionButton("plus", label: uiString("new_chat_in", table: .chat, project.name), tint: Dusk.secondary) { start(false) }
-            ActionButton("cloud", label: uiString("new_temporary_chat_in", table: .chat, project.name), tint: Dusk.secondary) {
+            ActionButton(temporaryOpen ? "temporary_fill" : "temporary", label: uiString("new_temporary_chat_in", table: .chat, project.name), tint: Dusk.secondary) {
                 start(true)
             }
             Menu {
                 Button { start(false) } label: { Label(uiString("new_chat", table: .chat), image: "plus") }
-                Button { start(true) } label: { Label(uiString("new_temporary_chat", table: .chat), image: "cloud") }
+                Button { start(true) } label: { Label(uiString("new_temporary_chat", table: .chat), image: "temporary") }
                 Button(action: edit) { Label(uiString("edit_project", table: .projects), image: "pencil") }
                 Divider()
                 Button(role: .destructive, action: forget) {

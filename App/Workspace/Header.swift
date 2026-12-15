@@ -21,7 +21,7 @@ struct Header: View {
             } label: {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 5) {
-                        if s.temporary { Glyph("cloud", size: 15, color: Dusk.iris) }
+                        if s.temporary { Glyph("temporary_fill", size: 15, color: Dusk.iris) }
                         Text(s.title)
                             .font(Dusk.text(16, .semibold))
                             .foregroundStyle(Dusk.ink)

@@ -25,7 +25,7 @@ struct NewChatButton: View, Equatable {
     var body: some View {
         Menu {
             Button { act(.temporary) } label: {
-                Label(uiString("new_temporary_chat", table: .chat), image: "cloud")
+                Label(uiString("new_temporary_chat", table: .chat), image: "temporary")
             }
         } label: {
             Glyph("note_pencil", size: 23)

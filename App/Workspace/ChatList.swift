@@ -1,7 +1,7 @@
 import DuskCore
 import SwiftUI
 
-/// The chat history: New chat (with a cloud for a temporary chat), search, then Temporary,
+/// The chat history: New chat (with a dashed bubble for a temporary chat), search, then Temporary,
 /// Pinned, Projects and the other chats by day (`ChatHistory`), and at the bottom the way to
 /// the terminal and the settings. The drawer in compact width, the sidebar in regular width.
 struct ChatList: View {
@@ -94,7 +94,8 @@ struct ChatList: View {
 
     // MARK: Top
 
-    /// "New chat" outside the projects, and beside it the chat that leaves nothing behind.
+    /// "New chat" outside the projects, and beside it the chat that leaves nothing behind: a
+    /// dashed bubble, filled while such a chat is open, as in the desktop app.
     private var newChat: some View {
         HStack(spacing: 0) {
             SheetOption(icon: "plus", title: uiString("new_chat", table: .chat), color: Dusk.amber) {
@@ -103,7 +104,8 @@ struct ChatList: View {
             }
             .duskHover()
             .accessibilityIdentifier("newChat")
-            ActionButton("cloud", label: uiString("new_temporary_chat", table: .chat), tint: Dusk.iris) {
+            ActionButton(s.temporary && s.project == nil ? "temporary_fill" : "temporary",
+                         label: uiString("new_temporary_chat", table: .chat), tint: Dusk.iris) {
                 filter = ""
                 select(.start(project: nil, temporary: true))
             }
@@ -142,6 +144,7 @@ struct ChatList: View {
                 ForEach(history.projects) { entry in
                     let isFolded = folded.contains(entry.id) && filter.isBlank
                     ProjectRow(project: entry.project, folded: isFolded,
+                               temporaryOpen: s.temporary && s.project?.id == entry.id,
                                fold: { toggle(entry.id) },
                                start: { select(.start(project: entry.id, temporary: $0)) },
                                edit: { open(.projects) }, forget: { forgetting = entry.project })
