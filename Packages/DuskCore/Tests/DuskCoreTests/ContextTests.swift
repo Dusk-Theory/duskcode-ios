@@ -4,8 +4,9 @@ import Testing
 
 // MARK: - Tokenizer
 
-/// Counts of tiktoken's o200k_base `encode_ordinary`.
-@Test(arguments: [
+/// Counts of tiktoken's o200k_base `encode_ordinary`. Typed explicitly: as an untyped
+/// literal inside `@Test(arguments:)` it exceeds the type checker's time limit.
+private let tiktokenCounts: [(String, Int)] = [
     ("hello world", 2),
     ("Hello, world!", 4),
     ("don't stop", 2),
@@ -28,7 +29,9 @@ import Testing
     ("日本語のテキストと English mixed 文章。", 12),
     ("    def f(x):\n        return x ** 2\n", 12),
     ("", 0),
-])
+]
+
+@Test(arguments: tiktokenCounts)
 func o200kCountsMatchTiktoken(text: String, tokens: Int) {
     #expect(O200kTokenCounter().count(text) == tokens)
 }

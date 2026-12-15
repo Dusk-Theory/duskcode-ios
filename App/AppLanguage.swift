@@ -15,8 +15,11 @@ final class AppLanguage: @unchecked Sendable {
 
     private init() {
         let saved = UserDefaults.standard.string(forKey: Self.key) ?? ""
-        tag = Self.tags.contains(saved) ? saved : ""
-        bundle = Self.bundle(for: tag)
+        // A local, not `tag`: @Observable turns `tag` into an accessor on `self`, which
+        // cannot be read before `bundle` is set.
+        let initial = Self.tags.contains(saved) ? saved : ""
+        tag = initial
+        bundle = Self.bundle(for: initial)
     }
 
     /// The locale for `\.locale` and number formatting.
