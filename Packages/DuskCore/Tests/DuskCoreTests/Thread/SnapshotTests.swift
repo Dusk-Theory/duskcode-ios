@@ -26,6 +26,7 @@ private let snapshot = Snapshot(
     #expect(Set(try json(snapshot.settings).keys) == [
         "effort", "prompt", "sendEffort", "rememberProvider", "endpoint", "remoteModel", "autoLimit", "limitSource",
         "zoom", "stream", "outputLimit", "timeout", "termux", "terminalTool", "commandTimeout", "steps", "wrapCode",
+        "theme", "themeMode", "labels",
     ])
     #expect(Set(try json(snapshot.usage).keys) == ["system", "tools", "history", "mcp", "project", "note", "reserve",
                                                    "omitted", "pinned", "draft", "live"])

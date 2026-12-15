@@ -1,10 +1,12 @@
 import SwiftUI
 
 /// A Phosphor icon from Assets.xcassets by its Android drawable name ("arrow_up", "gear_six").
+/// `Glyph(symbol:)` draws an SF Symbol instead, for the few icons the Phosphor set here lacks.
 struct Glyph: View {
     let name: String
     var size: CGFloat
     var color: Color
+    var symbol = false
 
     init(_ name: String, size: CGFloat, color: Color = Dusk.ink) {
         self.name = name
@@ -12,8 +14,13 @@ struct Glyph: View {
         self.color = color
     }
 
+    init(symbol: String, size: CGFloat, color: Color = Dusk.ink) {
+        self.init(symbol, size: size, color: color)
+        self.symbol = true
+    }
+
     var body: some View {
-        Image(name)
+        (symbol ? Image(systemName: name) : Image(name))
             .renderingMode(.template)
             .resizable()
             .scaledToFit()

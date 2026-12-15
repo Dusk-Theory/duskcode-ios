@@ -42,13 +42,20 @@ public struct Settings: Codable, Sendable, Equatable {
     public var consented: [String]
     /// Projects whose AGENTS.md / CLAUDE.md is not read.
     public var instructionsOff: [Int64]
+    /// Id of the chosen theme in `ThemeCatalog`; an unknown id wears the default.
+    public var theme: String
+    /// One of `ThemeCatalog.modes`: follow the system's light or dark, or keep the theme.
+    public var themeMode: String
+    /// Teach the model the `{{tone: label}}` colour labels (`Marks`) in the system prompt.
+    public var labels: Bool
 
     public init(effort: String = "medium", prompt: String = Settings.defaultPrompt, sendEffort: Bool = false,
                 rememberProvider: Bool = false, endpoint: String = "", remoteModel: String = "",
                 autoLimit: Int = 0, limitSource: String = "", zoom: Int = 100, stream: Bool = true,
                 outputLimit: Int = 0, timeout: Int = 90, termux: Bool = false, terminalTool: Bool = false,
                 commandTimeout: Int = 30, steps: Int = 0, wrapCode: Bool = false, profiles: [ProviderProfile] = [],
-                provider: String = "", consented: [String] = [], instructionsOff: [Int64] = []) {
+                provider: String = "", consented: [String] = [], instructionsOff: [Int64] = [],
+                theme: String = ThemeCatalog.defaultID, themeMode: String = "system", labels: Bool = true) {
         self.effort = effort
         self.prompt = prompt
         self.sendEffort = sendEffort
@@ -70,6 +77,9 @@ public struct Settings: Codable, Sendable, Equatable {
         self.provider = provider
         self.consented = consented
         self.instructionsOff = instructionsOff
+        self.theme = theme
+        self.themeMode = themeMode
+        self.labels = labels
     }
 
     /// Every field is optional in stored JSON (`#[serde(default)]`): a missing key takes its default.
@@ -97,12 +107,16 @@ public struct Settings: Codable, Sendable, Equatable {
         provider = try c.decodeIfPresent(String.self, forKey: .provider) ?? d.provider
         consented = try c.decodeIfPresent([String].self, forKey: .consented) ?? d.consented
         instructionsOff = try c.decodeIfPresent([Int64].self, forKey: .instructionsOff) ?? d.instructionsOff
+        theme = try c.decodeIfPresent(String.self, forKey: .theme) ?? d.theme
+        themeMode = try c.decodeIfPresent(String.self, forKey: .themeMode) ?? d.themeMode
+        labels = try c.decodeIfPresent(Bool.self, forKey: .labels) ?? d.labels
     }
 
     private enum CodingKeys: String, CodingKey {
         case effort, prompt, sendEffort, rememberProvider, endpoint, remoteModel, autoLimit, limitSource, zoom, stream
         case outputLimit, timeout, termux, terminalTool, commandTimeout, steps, wrapCode
         case profiles, provider, consented, instructionsOff
+        case theme, themeMode, labels
     }
 
     /// The keys Android knows always; the iOS-only keys only when they hold something, so
@@ -130,6 +144,9 @@ public struct Settings: Codable, Sendable, Equatable {
         if !provider.isEmpty { try c.encode(provider, forKey: .provider) }
         if !consented.isEmpty { try c.encode(consented, forKey: .consented) }
         if !instructionsOff.isEmpty { try c.encode(instructionsOff, forKey: .instructionsOff) }
+        if theme != ThemeCatalog.defaultID { try c.encode(theme, forKey: .theme) }
+        if themeMode != "system" { try c.encode(themeMode, forKey: .themeMode) }
+        if !labels { try c.encode(labels, forKey: .labels) }
     }
 }
 

@@ -32,6 +32,11 @@ extension Engine {
             settings.zoom = percent
             try settings.validate(remote: remote)
             try store.configure(settings)
+        case let .theme(theme, mode):
+            var settings = try store.settings()
+            settings.theme = ThemeCatalog.find(theme).id
+            settings.themeMode = ThemeCatalog.modes.contains(mode) ? mode : "system"
+            try store.configure(settings)
         case let .catalogLimit(endpoint, model, limit):
             var settings = try store.settings()
             if remote, settings.endpoint == endpoint, settings.remoteModel == model,

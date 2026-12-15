@@ -1,22 +1,34 @@
+import DuskCore
 import SwiftUI
 
-/// The Dusk Dark palette and type.
+/// The palette of the worn theme (`ThemeStore`) and the type. The colour names are the
+/// app's roles: `amber` is the accent, `iris` the informational colour (links, timing),
+/// `mint` success and `red` danger, whatever hue the theme gives them. Reading one in a
+/// view's body subscribes the view to theme changes.
 enum Dusk {
-    static let sky = Color(hex: 0x191929)
-    static let panel = Color(hex: 0x13131F)
-    static let surface = Color(hex: 0x212133)
-    static let raised = Color(hex: 0x2B2B3F)
-    static let ink = Color(hex: 0xE5DBCD)
-    static let secondary = Color(hex: 0xB9B1A8)
-    static let muted = Color(hex: 0x9798AB)
-    static let amber = Color(hex: 0xEEAC71)
-    static let iris = Color(hex: 0xA090E3)
-    static let mint = Color(hex: 0x82CCB0)
-    static let red = Color(hex: 0xDB7B83)
-    static let line = ink.opacity(0.10)
+    static var sky: Color { ThemeStore.shared.palette.background }
+    static var panel: Color { ThemeStore.shared.palette.panel }
+    static var surface: Color { ThemeStore.shared.palette.surface }
+    static var raised: Color { ThemeStore.shared.palette.raised }
+    static var ink: Color { ThemeStore.shared.palette.foreground }
+    static var secondary: Color { ThemeStore.shared.palette.secondary }
+    static var muted: Color { ThemeStore.shared.palette.muted }
+    /// The accent: tint, the send button, the selection.
+    static var amber: Color { ThemeStore.shared.palette.accent }
+    static var accent: Color { ThemeStore.shared.palette.accent }
+    /// Text and glyphs on a fill of the accent.
+    static var onAccent: Color { ThemeStore.shared.palette.onAccent }
+    static var iris: Color { ThemeStore.shared.palette.info }
+    static var mint: Color { ThemeStore.shared.palette.success }
+    static var red: Color { ThemeStore.shared.palette.danger }
+    static var warning: Color { ThemeStore.shared.palette.warning }
+    /// Hairlines between surfaces and around cards.
+    static var line: Color { ThemeStore.shared.palette.foreground.opacity(0.10) }
 
     /// The brand gradient of the "Dusk" wordmark.
-    static let brand = LinearGradient(colors: [amber, red, iris], startPoint: .leading, endPoint: .trailing)
+    static var brand: LinearGradient {
+        LinearGradient(colors: [warning, red, accent], startPoint: .leading, endPoint: .trailing)
+    }
 
     /// Body text. Android sizes are sp; the same numbers are used as points.
     static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
@@ -49,16 +61,9 @@ extension Color {
         self.init(.sRGB, red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255,
                   blue: Double(hex & 0xFF) / 255, opacity: opacity)
     }
-}
 
-extension View {
-    /// The Material dark scheme of `DuskTheme`: amber accent, ink text on sky, always dark.
-    func duskTheme() -> some View {
-        self
-            .tint(Dusk.amber)
-            .foregroundStyle(Dusk.ink)
-            .background(Dusk.sky.ignoresSafeArea())
-            .preferredColorScheme(.dark)
+    init(_ rgb: RGB) {
+        self.init(hex: rgb.value)
     }
 }
 

@@ -74,6 +74,9 @@ public enum Request: Sendable, Equatable {
     /// Report the window a model catalog states; ignored once the server told its own.
     case catalogLimit(endpoint: String, model: String, limit: Int)
     case zoom(percent: Int)
+    /// Wear a theme of `ThemeCatalog` in a mode of `ThemeCatalog.modes`; unknown values
+    /// fall back to the default theme and `system`.
+    case theme(id: String, mode: String)
     /// Direct: `Engine.models`.
     case models(endpoint: String, key: String?)
     case toolResult(ToolResult)
@@ -129,6 +132,7 @@ extension Request {
         case .send: "send"
         case .catalogLimit: "catalogLimit"
         case .zoom: "zoom"
+        case .theme: "theme"
         case .models: "models"
         case .toolResult: "toolResult"
         case .stop: "stop"
@@ -148,7 +152,7 @@ extension Request {
 extension Request: Codable {
     private enum Key: String, CodingKey {
         case op, chat, project, id, policy, endpoint, model, text, before, after, partial, path, plugins
-        case pinned, title, settings, remote, key, limit, percent, temporary, profile
+        case pinned, title, settings, remote, key, limit, percent, temporary, profile, mode
     }
 
     public init(from decoder: Decoder) throws {
@@ -196,6 +200,7 @@ extension Request: Codable {
             self = .catalogLimit(endpoint: try c.decode(String.self, forKey: .endpoint), model: try c.decode(String.self, forKey: .model),
                                  limit: try c.decode(Int.self, forKey: .limit))
         case "zoom": self = .zoom(percent: try c.decode(Int.self, forKey: .percent))
+        case "theme": self = .theme(id: try c.decode(String.self, forKey: .id), mode: try c.decode(String.self, forKey: .mode))
         case "models":
             self = .models(endpoint: try c.decode(String.self, forKey: .endpoint), key: try c.decodeIfPresent(String.self, forKey: .key))
         case "toolResult": self = .toolResult(try ToolResult(from: decoder))
@@ -274,6 +279,9 @@ extension Request: Codable {
             try c.encode(limit, forKey: .limit)
         case let .zoom(percent):
             try c.encode(percent, forKey: .percent)
+        case let .theme(id, mode):
+            try c.encode(id, forKey: .id)
+            try c.encode(mode, forKey: .mode)
         case let .models(endpoint, key):
             try c.encode(endpoint, forKey: .endpoint)
             try c.encodeIfPresent(key, forKey: .key)

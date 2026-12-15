@@ -802,6 +802,40 @@
         }
       }
     },
+    "follow_system" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow system appearance"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Как в системе"
+          }
+        }
+      }
+    },
+    "follow_system_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With the system in light mode a dark theme gives way to Dusk Light, and the other way round."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Когда система в светлом режиме, тёмная тема уступает Dusk Light, и наоборот."
+          }
+        }
+      }
+    },
     "forget_all" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1958,6 +1992,23 @@
         }
       }
     },
+    "sample_answer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All green:"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всё зелёное:"
+          }
+        }
+      }
+    },
     "sample_message" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1971,6 +2022,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пример сообщения"
+          }
+        }
+      }
+    },
+    "sample_question" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Did the tests pass?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тесты прошли?"
           }
         }
       }

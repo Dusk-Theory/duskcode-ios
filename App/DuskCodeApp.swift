@@ -9,7 +9,7 @@ struct DuskCodeApp: App {
     var body: some Scene {
         WindowGroup {
             Workspace(vm: chat)
-                .duskTheme()
+                .duskTheme(chat.state?.settings)
                 .environment(\.locale, AppLanguage.shared.locale)
                 .onOpenURL { chat.open($0) }
                 .onChange(of: phase, initial: true) { _, phase in

@@ -68,7 +68,7 @@ struct Sheet: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(Dusk.surface)
         .modifier(FormSizing())
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(ThemeStore.shared.scheme)
     }
 
     private var title: String {
