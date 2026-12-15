@@ -112,9 +112,9 @@ App/                                       1
 - `Shell/` — где выполняются команды: протокол `Shell`, встроенная оболочка ios_system
   (`IOSSystemShell`, `ProcessBaseline` — состояние процесса, с которого начинается каждый
   запрос), a-Shell через быстрые команды, адаптер `Terminal`, опись файлов проекта до и
-  после команды, имена сред. Не здесь: разбор командной строки и встроенные команды
-  (DuskShell, `Script/`), пути проекта и опись папки (DuskShell, `Project/`), решение,
-  выполнять ли команду (`Terminal/`), экраны.
+  после команды, запуск проверки рабочей папки, имена сред. Не здесь: разбор командной
+  строки и встроенные команды (DuskShell, `Script/`), пути проекта и опись папки
+  (DuskShell, `Project/`), решение, выполнять ли команду (`Terminal/`), экраны.
 - `Terminal/` — ручной терминал (`TerminalPanel`, `Console`), режим разрешений и решение по
   каждой команде модели (`CommandGate`), диалоги одобрения и проверки вывода. Не здесь:
   запуск команд (`Shell/`).
@@ -176,15 +176,16 @@ Packages/DuskCore/Sources/DuskCore/        1
 
 ```text
 Packages/DuskCore/Sources/DuskShell/       0
-  Project/                                 2
+  Project/                                 3
   Script/                                  2
 ```
 
 - `Project/` — папка проекта: какие относительные пути допустимы (`validPath`), кавычки
   для sh (`quotePath`), вход без перехода по ссылкам для a-Shell (`enterProject`) и для
   встроенной оболочки (`projectFolder`), опись текстовых файлов с пределами и списком
-  того, что не читается никогда (`ProjectInventory`). Не здесь: diff описей (DuskCore,
-  `Changes/`).
+  того, что не читается никогда (`ProjectInventory`), команды проверки «файлы и вывод» и
+  что каждая должна напечатать (`WorkspaceCheck`). Не здесь: diff описей (DuskCore,
+  `Changes/`), запуск проверки и её текст на языке пользователя (приложение, `Shell/`).
 - `Script/` — командная строка встроенной оболочки: список (`;`, перевод строки, `&&`,
   `||`) и слова с кавычками и переменными (`ShellScript`), встроенные команды, которых нет
   в ios_system (`Builtins`: `cd`, `exit`, `test`, `printf`, `umask`…). Не здесь: запуск
@@ -209,7 +210,7 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
 
 ```text
 Packages/DuskCore/Tests/DuskShellTests/    2
-  Project/                                 2
+  Project/                                 3
   Script/                                  3
 ```
 
