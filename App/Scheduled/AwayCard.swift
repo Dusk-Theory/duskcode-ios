@@ -29,8 +29,8 @@ struct AwayCard: View {
             }
             .padding(.leading, 14)
             .padding(.vertical, 6)
-            .background(Dusk.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Dusk.line))
+            .background(Dusk.surface, in: RoundedRectangle.rounded(.medium))
+            .overlay(RoundedRectangle.rounded(.medium).stroke(Dusk.line))
             .padding(.horizontal, 12)
             .padding(.bottom, 4)
             .accessibilityElement(children: .contain)

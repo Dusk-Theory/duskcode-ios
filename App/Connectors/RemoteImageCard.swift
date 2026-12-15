@@ -64,7 +64,7 @@ struct RemoteImageCard: View {
                     .resizable()
                     .scaledToFit()
                     .frame(maxWidth: .infinity, maxHeight: 360 * zoom, alignment: .leading)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .clipShape(RoundedRectangle.rounded(.medium))
                 Text(uiString("from_host", table: .connectors, host))
                     .font(Dusk.text(12 * zoom))
                     .foregroundStyle(Dusk.muted)
@@ -80,9 +80,9 @@ struct RemoteImageCard: View {
 
     /// The frame a trusted picture loads into, so text streamed below it stays put.
     private var pending: some View {
-        RoundedRectangle(cornerRadius: 10)
+        RoundedRectangle.rounded(.medium)
             .fill(Dusk.surface)
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Dusk.line))
+            .overlay(RoundedRectangle.rounded(.medium).stroke(Dusk.line))
             .overlay { ProgressView() }
             .frame(maxWidth: .infinity)
             .frame(height: 220 * zoom)
