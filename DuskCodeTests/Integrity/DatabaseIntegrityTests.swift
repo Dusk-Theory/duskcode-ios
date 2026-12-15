@@ -40,7 +40,7 @@ struct DatabaseIntegrityTests {
     @Test func theAppWarnsOnceAboutATamperedDatabase() async throws {
         try await withDatabases { _, copy in
             let chat = ChatViewModel(engine: Engine(dependencies: .live(sealer: { [key] in try key.sealer() })),
-                                     vault: ProviderVault(service: "duskcode.provider.test.\(UUID().uuidString)"),
+                                     secrets: MemorySecretStore(),
                                      preferences: nil, database: copy.path(percentEncoded: false))
             for _ in 0..<500 where chat.state == nil { try await Task.sleep(for: .milliseconds(10)) }
             let state = try #require(chat.state)

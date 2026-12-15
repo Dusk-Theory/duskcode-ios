@@ -1,6 +1,7 @@
 import DuskCore
 import Foundation
 import Observation
+import Security
 
 /// The state every view reads and the only way views change it.
 ///
@@ -10,7 +11,7 @@ import Observation
 @MainActor @Observable
 final class ChatViewModel {
     @ObservationIgnored private let engine: Engine
-    @ObservationIgnored private let vault: ProviderVault
+    @ObservationIgnored private let secrets: any SecretStore
     @ObservationIgnored private let database: String
 
     let runs: AgentRuns
@@ -40,12 +41,13 @@ final class ChatViewModel {
 
     /// `preferences` nil keeps the command mode in memory only (tests).
     init(engine: Engine = Engine(dependencies: .live(sealer: { try DatabaseKey().sealer() }, folders: .app)),
-         vault: ProviderVault = ProviderVault(), preferences: ProtectedPreferences? = ProtectedPreferences(),
+         secrets: any SecretStore = KeychainSecretStore(), preferences: ProtectedPreferences? = ProtectedPreferences(),
          database: String? = nil, runs: AgentRuns = AgentRuns()) {
         self.engine = engine
-        self.vault = vault
+        self.secrets = secrets
         self.runs = runs
         self.database = database ?? URL.applicationSupportDirectory.appending(path: "dusk.db").path(percentEncoded: false)
+        if preferences != nil { InstallMarker.purgeLeftovers(database: self.database) }
         let console = Console(terminal: Terminal(diff: { engine.diff(before: $0, after: $1, partial: $2) }))
         self.console = console
         if preferences != nil { ProtectedPreferences.dropLegacy(from: .standard) }
@@ -230,7 +232,11 @@ final class ChatViewModel {
         let next = try await exchange(command)
         if case .open = command, next.settings.rememberProvider, !next.remote {
             do {
-                let key = try vault.restore(endpoint: next.settings.endpoint)
+                let endpoint = next.settings.endpoint
+                guard let key = try secrets.secret(Self.secretName, endpoint: endpoint)
+                    ?? ProviderVault().adopt(endpoint: endpoint, into: secrets, name: Self.secretName) else {
+                    throw SecretFailure.store(errSecItemNotFound)
+                }
                 return try await engine.execute(.configure(settings: next.settings, remote: true, key: key))
             } catch is CancellationError {
                 throw CancellationError()
@@ -244,10 +250,10 @@ final class ChatViewModel {
                 if next.settings.rememberProvider {
                     if key != nil || previous?.settings.rememberProvider != true
                         || previous?.settings.endpoint != next.settings.endpoint {
-                        try vault.save(endpoint: next.settings.endpoint, key: key ?? "")
+                        try secrets.save(key ?? "", name: Self.secretName, endpoint: next.settings.endpoint)
                     }
                 } else if previous?.settings.rememberProvider == true {
-                    try vault.clear()
+                    try secrets.delete(Self.secretName)
                 }
             } catch {
                 self.error = uiString("key_failed", table: .settings)
@@ -256,6 +262,9 @@ final class ChatViewModel {
         }
         return next
     }
+
+    /// The Keychain name of the provider key.
+    private static let secretName = SecretBinding.provider("default")
 
     private func publish(_ next: Snapshot) async {
         show(next)
