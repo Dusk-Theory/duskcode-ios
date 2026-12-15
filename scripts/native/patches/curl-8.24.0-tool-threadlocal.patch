@@ -1,3 +1,51 @@
+--- a/src/config2setopts.c
++++ b/src/config2setopts.c
+@@ -124,8 +124,8 @@
+ /* return current SSL backend name, chop off multissl */
+ static char *ssl_backend(void)
+ {
+-  static char ssl_ver[80] = "no ssl";
+-  static bool already = FALSE;
++  static __thread char ssl_ver[80] = "no ssl";
++  static __thread bool already = FALSE;
+   if(!already) { /* if there is no existing version */
+     const char *v = curl_version_info(CURLVERSION_NOW)->ssl_version;
+     if(v)
+--- a/src/tool_cb_dbg.c
++++ b/src/tool_cb_dbg.c
+@@ -34,8 +34,8 @@
+  */
+ static const char *hms_for_sec(time_t tv_sec)
+ {
+-  static time_t cached_tv_sec;
+-  static char hms_buf[12];
++  static __thread time_t cached_tv_sec;
++  static __thread char hms_buf[12];
+ 
+   if(tv_sec != cached_tv_sec) {
+     struct tm now;
+@@ -188,8 +188,8 @@
+   }
+ 
+   if(global->tracetype == TRACE_PLAIN) {
+-    static bool newl = FALSE;
+-    static bool traced_data = FALSE;
++    static __thread bool newl = FALSE;
++    static __thread bool traced_data = FALSE;
+ 
+     switch(type) {
+     case CURLINFO_HEADER_OUT:
+--- a/src/tool_cb_rea.c
++++ b/src/tool_cb_rea.c
+@@ -175,7 +175,7 @@
+ {
+   struct per_transfer *per = clientp;
+   struct OperationConfig *config = per->config;
+-  static curl_off_t ulprev;
++  static __thread curl_off_t ulprev;
+ 
+   (void)dltotal;
+   (void)dlnow;
 --- a/src/tool_cfgable.c
 +++ b/src/tool_cfgable.c
 @@ -32,8 +32,8 @@
@@ -92,6 +140,17 @@
  extern CURLcode easysrc_add(struct slist_wc **plist, const char *line);
 --- a/src/tool_getparam.c
 +++ b/src/tool_getparam.c
+@@ -825,8 +825,8 @@
+ 
+ const struct LongShort *findshortopt(char letter)
+ {
+-  static const struct LongShort *singles[128 - ' ']; /* ASCII => pointer */
+-  static bool singles_done = FALSE;
++  static __thread const struct LongShort *singles[128 - ' ']; /* ASCII => pointer */
++  static __thread bool singles_done = FALSE;
+   if((letter >= 127) || (letter <= ' '))
+     return NULL;
+ 
 @@ -1513,7 +1513,7 @@
    return err;
  }
@@ -101,6 +160,40 @@
  
  static ParameterError parse_verbose(bool toggle)
  {
+--- a/src/tool_getpass.c
++++ b/src/tool_getpass.c
+@@ -126,8 +126,8 @@
+ static bool ttyecho(bool enable, int fd)
+ {
+ #ifdef struct_term
+-  static struct_term withecho;
+-  static struct_term noecho;
++  static __thread struct_term withecho;
++  static __thread struct_term noecho;
+ #endif
+   if(!enable) {
+     /* disable echo by extracting the current 'withecho' mode and remove the
+--- a/src/tool_libinfo.c
++++ b/src/tool_libinfo.c
+@@ -135,6 +135,7 @@
+ {
+   CURLcode result = CURLE_OK;
+   const char * const *builtin;
++  size_t count = 0;
+ 
+   /* Pointer to libcurl's runtime version information */
+   curlinfo = curl_version_info(CURLVERSION_NOW);
+@@ -179,8 +180,9 @@
+           *p->feature_presentp = TRUE;
+         break;
+       }
+-    ++feature_count;
++    ++count;
+   }
++  feature_count = count;
+ 
+   return CURLE_OK;
+ }
 --- a/src/tool_operate.c
 +++ b/src/tool_operate.c
 @@ -184,8 +184,8 @@
@@ -114,15 +207,26 @@
  
  /* add_per_transfer creates a new 'per_transfer' node in the linked
     list of transfers */
-@@ -1606,7 +1606,7 @@
+@@ -1606,8 +1606,8 @@
    return create_single(config, share, state, added, skipped);
  }
  
 -static long all_added; /* number of easy handles currently added */
+-static timediff_t retry_wait_ms; /* until the next delayed retry, or zero */
 +static __thread long all_added; /* number of easy handles currently added */
- static timediff_t retry_wait_ms; /* until the next delayed retry, or zero */
++static __thread timediff_t retry_wait_ms; /* until the next delayed retry, or zero */
  
  /*
+  * add_parallel_transfers() sets 'morep' to TRUE if there are more transfers
+@@ -2493,7 +2493,7 @@
+ {
+   CURLcode result = CURLE_OK;
+   int i;
+-  static int options[7] = {
++  static __thread int options[7] = {
+     CURL_LOCK_DATA_COOKIE,
+     CURL_LOCK_DATA_DNS,
+     CURL_LOCK_DATA_SSL_SESSION,
 --- a/src/tool_operate.h
 +++ b/src/tool_operate.h
 @@ -84,6 +84,6 @@
@@ -133,6 +237,58 @@
 +extern __thread struct per_transfer *transfers; /* first node */
  
  #endif /* HEADER_CURL_TOOL_OPERATE_H */
+--- a/src/tool_paramhlp.c
++++ b/src/tool_paramhlp.c
+@@ -37,7 +37,7 @@
+   struct getout *node = curlx_calloc(1, sizeof(struct getout));
+   struct getout *last = config->url_last;
+   if(node) {
+-    static int outnum = 0;
++    static __thread int outnum = 0;
+ 
+     /* append this new node last in the list */
+     if(last)
+--- a/src/tool_progress.c
++++ b/src/tool_progress.c
+@@ -139,10 +139,10 @@
+   }
+ }
+ 
+-static curl_off_t all_dltotal_done = 0;
+-static curl_off_t all_ultotal_done = 0;
+-static curl_off_t all_dlalready = 0;
+-static curl_off_t all_ulalready = 0;
++static __thread curl_off_t all_dltotal_done = 0;
++static __thread curl_off_t all_ultotal_done = 0;
++static __thread curl_off_t all_dlalready = 0;
++static __thread curl_off_t all_ulalready = 0;
+ 
+ struct speedcount {
+   curl_off_t dl;
+@@ -150,9 +150,9 @@
+   struct curltime stamp;
+ };
+ #define SPEEDCNT 10
+-static unsigned int speedindex;
+-static bool indexwrapped;
+-static struct speedcount speedstore[SPEEDCNT];
++static __thread unsigned int speedindex;
++static __thread bool indexwrapped;
++static __thread struct speedcount speedstore[SPEEDCNT];
+ 
+ /*
+    |DL% UL%  Dled  Uled  Xfers  Live Total     Current  Left    Speed
+@@ -160,8 +160,8 @@
+  */
+ bool progress_meter(CURLM *multi, struct curltime *start, bool final)
+ {
+-  static struct curltime stamp;
+-  static bool header = FALSE;
++  static __thread struct curltime stamp;
++  static __thread bool header = FALSE;
+   struct curltime now;
+   timediff_t diff;
+ 
 --- a/src/tool_setup.h
 +++ b/src/tool_setup.h
 @@ -39,7 +39,7 @@

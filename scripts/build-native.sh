@@ -508,6 +508,7 @@ build_curl() {
                     die "compile failed: $file, see $bld.tool.log"
                 echo "$obj/${file%.c}.o" >>"$bld.objs"
             done
+            check_thread_local "$bld.objs"
         done
         link_dylib "$sdk" curl_ios "$BUILD/curl_ios-$sdk.dylib" \
             -compatibility_version 1.0.0 -current_version "$CURL_VERSION" \
@@ -621,6 +622,24 @@ check_privacy() {
             esac
         done
     done
+}
+
+# ios_system runs each command on its own thread, often two at once, and the same process
+# runs a command many times. The curl tool's mutable state must therefore be thread-local
+# (patches/curl-*-tool-threadlocal.patch). This fails when an object file of the tool still
+# has writable data that is not thread-local, so that a curl update cannot bring back a
+# shared global unnoticed. The exceptions are tool_libinfo.c's tables of libcurl's protocols
+# and features: every run writes the same values to them, and other tables point at them.
+check_thread_local() {
+    local objs=$1 obj shared
+    shared=$(while IFS= read -r obj; do
+        # 2>&1: an object without symbols (a Windows-only file) is reported, not an error.
+        nm -m "$obj" 2>&1 | awk -v obj="$(basename "$obj")" '
+            /\(__DATA,(__data|__bss|__common)\)/ && $NF !~ /^ltmp[0-9]+$/ { print obj ": " $NF }' ||
+            echo "$obj: nm failed"
+    done <"$objs" | grep -Ev '^tool_libinfo\.o: _(curlinfo|built_in_protos|proto_[a-z]+|proto_count|feature_[a-z0-9_]+|fnames)$' || true)
+    [ -z "$shared" ] || die "curl tool state that is not thread-local:
+$shared"
 }
 
 expect() { # expect DESCRIPTION COMMAND...: fail with DESCRIPTION when COMMAND fails
