@@ -1,0 +1,113 @@
+// The settings pages, their groups and the rows on them, in the original's order: Agent,
+// Safety, App. Titles are the app's (localized); the core owns the structure, the words
+// search finds each row by, and which page owns a field that failed validation.
+
+/// A group of the settings list.
+public enum SettingsGroup: String, CaseIterable, Sendable {
+    /// What the agent is and works with.
+    case agent
+    /// What the agent may do and reach.
+    case safety
+    /// The app itself.
+    case app
+
+    public var pages: [SettingsPage] { SettingsPage.allCases.filter { $0.group == self } }
+}
+
+/// A page of the settings, in list order.
+public enum SettingsPage: String, CaseIterable, Sendable, Identifiable {
+    case models, tools, chat
+    case approvals, limits, secrets
+    case appearance, language, notifications, usage
+
+    public var id: String { rawValue }
+
+    public var group: SettingsGroup {
+        switch self {
+        case .models, .tools, .chat: .agent
+        case .approvals, .limits, .secrets: .safety
+        case .appearance, .language, .notifications, .usage: .app
+        }
+    }
+
+    public var rows: [SettingRow] { SettingRow.allCases.filter { $0.page == self } }
+
+    /// The page that owns the field a validation error names; nil when none does.
+    public static func owner(of error: DuskError) -> SettingsPage? {
+        switch error.name {
+        case DuskError.invalidEffort.code, DuskError.httpsRequired.code, DuskError.invalidURL.code,
+             DuskError.modelRequired.code, DuskError.invalidProvider.code, DuskError.keyRequired.code: .models
+        case DuskError.invalidTimeout.code, DuskError.invalidLimits.code: .limits
+        case DuskError.invalidZoom.code: .appearance
+        case DuskError.invalidPrompt.code: .chat
+        default: nil
+        }
+    }
+}
+
+/// One setting, findable by search.
+public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
+    case providers, defaultModel, effort, stream
+    case terminalTool, environment, shortcut
+    case systemPrompt, modes, snippets, instructions
+    case accessMode, steps
+    case outputLimit, serverTimeout, commandTimeout, window
+    case keys
+    case textSize, wrapCode
+    case language
+    case notifications
+    case background
+
+    public var id: String { rawValue }
+
+    public var page: SettingsPage {
+        switch self {
+        case .providers, .defaultModel, .effort, .stream: .models
+        case .terminalTool, .environment, .shortcut: .tools
+        case .systemPrompt, .modes, .snippets, .instructions: .chat
+        case .accessMode, .steps: .approvals
+        case .outputLimit, .serverTimeout, .commandTimeout, .window: .limits
+        case .keys: .secrets
+        case .textSize, .wrapCode: .appearance
+        case .language: .language
+        case .notifications: .notifications
+        case .background: .usage
+        }
+    }
+
+    /// English words people look for the row by, besides its localized title.
+    public var keywords: String {
+        switch self {
+        case .providers: "provider openai openrouter deepseek groq mistral lm studio ollama endpoint server connect"
+        case .defaultModel: "model default"
+        case .effort: "effort reasoning thinking"
+        case .stream: "stream streaming"
+        case .terminalTool: "terminal tool commands shell"
+        case .environment: "environment shell a-shell builtin"
+        case .shortcut: "shortcut a-shell"
+        case .systemPrompt: "system prompt instructions"
+        case .modes: "modes plan"
+        case .snippets: "snippets prompts mentions @"
+        case .instructions: "agents.md claude.md project instructions"
+        case .accessMode: "access permissions approve full manual auto bypass"
+        case .steps: "steps checkpoint budget commands"
+        case .outputLimit: "output tokens limit"
+        case .serverTimeout: "timeout server wait"
+        case .commandTimeout: "timeout command wait"
+        case .window: "context window tokens"
+        case .keys: "keys secrets tokens keychain api"
+        case .textSize: "text size zoom font"
+        case .wrapCode: "wrap code lines"
+        case .language: "language english russian"
+        case .notifications: "notifications alerts"
+        case .background: "background battery system usage"
+        }
+    }
+
+    /// The row matches every word of `query` in its title or keywords.
+    public func matches(_ query: String, title: String) -> Bool {
+        let haystack = (title + " " + keywords + " " + page.rawValue).lowercased()
+        let words = query.lowercased().split(whereSeparator: \.isWhitespace)
+        return !words.isEmpty && words.allSatisfy { haystack.contains($0) }
+    }
+}

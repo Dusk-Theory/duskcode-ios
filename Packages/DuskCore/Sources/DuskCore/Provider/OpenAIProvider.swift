@@ -61,14 +61,12 @@ public struct OpenAIProvider: ChatProvider {
     // MARK: Model catalog
 
     public func models(endpoint: String, key: String) async throws -> [ModelInfo] {
-        var probe = Settings(endpoint: endpoint, remoteModel: "probe")
-        if allowsHTTP, endpoint.lowercased().hasPrefix("http://") {
-            probe.endpoint = "https://" + endpoint.dropFirst("http://".count)
-        }
-        try probe.validate(remote: true)
+        // The Check step before a local profile is saved lists its models too (D4).
+        try Settings.checkEndpoint(endpoint, local: true)
+        let local = try await Self.localHTTP(endpoint, allowed: true)
         let transport = Transport(timeout: 15)
         defer { transport.close() }
-        let url = try transport.url(Self.trimSlashes(endpoint) + "/models", allowsHTTP: allowsHTTP)
+        let url = try transport.url(Self.trimSlashes(endpoint) + "/models", allowsHTTP: allowsHTTP || local)
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         let response = try await send(transport, request, key: key, handlers: nil)
@@ -127,7 +125,8 @@ public struct OpenAIProvider: ChatProvider {
     private func converse(_ transport: Transport, _ input: CompletionRequest,
                           _ handlers: CompletionHandlers) async throws -> String {
         let s = input.settings
-        let url = try transport.url(Self.trimSlashes(s.endpoint) + wire.path, allowsHTTP: allowsHTTP)
+        let local = try await Self.localHTTP(s.endpoint, allowed: s.profiles.contains { $0.endpoint == s.endpoint && $0.local })
+        let url = try transport.url(Self.trimSlashes(s.endpoint) + wire.path, allowsHTTP: allowsHTTP || local)
         var request = wire.body(s, input.history)
         // A server that refuses the effort level gets the same request once more without it.
         var effortRetry = true
@@ -212,6 +211,17 @@ public struct OpenAIProvider: ChatProvider {
     }
 
     // MARK: HTTP
+
+    /// Plain http may be used: the endpoint is http, `allowed` (a local profile), its host
+    /// is local and resolves only to local addresses. false for https.
+    static func localHTTP(_ endpoint: String, allowed: Bool) async throws -> Bool {
+        guard let url = URLComponents(string: endpoint), url.scheme?.lowercased() == "http", let host = url.host else {
+            return false
+        }
+        guard allowed, LocalNetwork.isLocal(host: host) else { return false }
+        try await LocalNetwork.verify(host: host)
+        return true
+    }
 
     static func trimSlashes(_ endpoint: String) -> String {
         var text = Substring(endpoint)

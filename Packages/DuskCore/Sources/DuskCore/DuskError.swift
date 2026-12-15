@@ -62,6 +62,11 @@ extension DuskError {
     public static let missingChat = DuskError("dusk.missing_chat")
     /// A chat's session folder cannot be made or entered (`ChatFolders`).
     public static let chatFolder = DuskError("dusk.chat_folder")
+    // providers and prompts (iOS)
+    public static let invalidProvider = DuskError("dusk.invalid_provider")
+    public static let keyRequired = DuskError("dusk.key_required")
+    public static let invalidPrompt = DuskError("dusk.invalid_prompt")
+    public static let invalidPolicy = DuskError("dusk.invalid_policy")
 
     public static func window(_ tokens: Int) -> DuskError { DuskError("dusk.window:\(tokens)") }
     public static func http(_ status: Int) -> DuskError { DuskError("dusk.http:\(status)") }

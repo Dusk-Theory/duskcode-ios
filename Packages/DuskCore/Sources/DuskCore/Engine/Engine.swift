@@ -47,12 +47,19 @@ public actor Engine {
         public var now: @Sendable () -> Date
         /// Where chats keep their files; nil makes none (tests).
         public var folders: ChatFolders?
+        /// Saved snippets and modes; nil has only the built-in modes.
+        public var prompts: PromptLibrary?
+        /// The instructions file of a project (AGENTS.md, else CLAUDE.md) as the app read
+        /// it without following links; nil when there is none. The engine caps and labels it.
+        public var instructions: @Sendable (_ project: Project) -> (file: String, text: String)?
 
         public init(openStore: @escaping @Sendable (_ path: String) throws -> any ChatStore,
                     provider: any ChatProvider, tokens: any TokenCounter, planner: any ContextPlanner,
                     markdown: any MarkdownParser, differ: any Differ,
                     textStats: @escaping @Sendable (_ text: String) -> Int64?,
-                    now: @escaping @Sendable () -> Date = { Date() }, folders: ChatFolders? = nil) {
+                    now: @escaping @Sendable () -> Date = { Date() }, folders: ChatFolders? = nil,
+                    prompts: PromptLibrary? = nil,
+                    instructions: @escaping @Sendable (_ project: Project) -> (file: String, text: String)? = { _ in nil }) {
             self.openStore = openStore
             self.provider = provider
             self.tokens = tokens
@@ -62,13 +69,21 @@ public actor Engine {
             self.textStats = textStats
             self.now = now
             self.folders = folders
+            self.prompts = prompts
+            self.instructions = instructions
         }
 
         /// The real subsystems. `sealer` is asked for the database key each time the store
         /// opens; the app reads it from the Keychain.
-        public static func live(sealer: @escaping @Sendable () throws -> Sealer, folders: ChatFolders? = nil) -> Dependencies {
+        public static func live(sealer: @escaping @Sendable () throws -> Sealer, prompts: PromptLibrary? = nil,
+                                instructions: @escaping @Sendable (_ project: Project) -> (file: String, text: String)? = { _ in nil },
+                                folders: ChatFolders? = nil) -> Dependencies {
             let tokens = O200kTokenCounter()
-            let provider = RoutingProvider(fallback: OpenAIProvider(tokens: tokens, planner: DefaultContextPlanner(tokens: tokens)))
+            let provider = RoutingProvider(fallback: OpenAIProvider(tokens: tokens, planner: DefaultContextPlanner(tokens: tokens)),
+                                           wire: { settings in
+                                               settings.profiles.first { $0.endpoint == settings.endpoint }?.kind.wire
+                                                   ?? RoutingProvider.openAIChat
+                                           })
             return Dependencies(
                 openStore: { try SQLiteStore(path: $0, sealer: sealer()) },
                 provider: provider,
@@ -77,7 +92,9 @@ public actor Engine {
                 markdown: DuskMarkdownParser(),
                 differ: LineDiffer(),
                 textStats: { TextStats.count($0) },
-                folders: folders
+                folders: folders,
+                prompts: prompts,
+                instructions: instructions
             )
         }
     }
@@ -87,8 +104,8 @@ public actor Engine {
     var subscribers: [UUID: AsyncStream<EngineUpdate>.Continuation] = [:]
     /// A provider is connected in this process.
     var remote = false
-    /// The API key. Memory only.
-    var key = ""
+    /// API keys by endpoint. Memory only; a key is only ever sent to its own endpoint.
+    var keys: [String: String] = [:]
     var turn: Turn?
     var serial: UInt64 = 0
     /// Diagnostic of a turn that ended while nobody listened to `updates()`; the next
@@ -190,16 +207,34 @@ public actor Engine {
         guard remote, turn == nil, try store.active() == chat, settings.endpoint == endpoint,
               settings.remoteModel == model else { throw DuskError.stale }
         let input = try dependencies.planner.summaryInput(settings: settings, history: try store.history(chat))
-        let request = CompletionRequest(settings: input.settings, key: key, history: input.history)
+        let request = CompletionRequest(settings: input.settings, key: keys[settings.endpoint] ?? "", history: input.history)
         return try await dependencies.provider.summarize(request)
     }
 
-    /// The provider's model catalog. With `key` nil the key in memory is used when
-    /// `endpoint` is the configured one, else no key.
+    /// The provider's model catalog. With `key` nil the key in memory for `endpoint` is
+    /// used, else no key.
     public func models(endpoint: String, key: String?) async throws -> [ModelInfo] {
-        guard let store else { throw DuskError.notOpen }
-        let saved = try store.settings().endpoint == endpoint ? self.key : ""
-        return try await dependencies.provider.models(endpoint: endpoint, key: key ?? saved)
+        guard store != nil else { throw DuskError.notOpen }
+        return try await dependencies.provider.models(endpoint: endpoint, key: key ?? keys[endpoint] ?? "")
+    }
+
+    // MARK: Prompts
+
+    /// Built-in modes and the saved snippets and modes.
+    public func prompts() -> PromptCatalog {
+        dependencies.prompts?.catalog() ?? PromptCatalog()
+    }
+
+    /// Save a snippet or mode. `dusk.invalid_prompt` for a bad name or text, or without a
+    /// library.
+    public func savePrompt(_ prompt: Prompt) throws {
+        guard let library = dependencies.prompts else { throw DuskError.invalidPrompt }
+        try library.save(prompt)
+    }
+
+    public func deletePrompt(_ kind: Prompt.Kind, name: String) throws {
+        guard let library = dependencies.prompts else { throw DuskError.invalidPrompt }
+        try library.delete(kind, name: name)
     }
 
     // MARK: Pure helpers (no engine state, callable from any thread)

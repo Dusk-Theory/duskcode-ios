@@ -41,12 +41,17 @@ extension Engine {
         // Settings reset after a failed integrity check have no endpoint; the next snapshot
         // also disconnects.
         guard remote, !stored.endpoint.isEmpty else { throw DuskError.noProvider }
-        var settings = stored
         var history = try store.history(chat)
         let tokens = dependencies.tokens.count(text)
-        let (plan, project) = try plan(store, chat: chat, settings: settings, remote: true, draft: tokens)
+        var (plan, project, settings) = try plan(store, chat: chat, settings: stored, remote: true, draft: tokens, text: text)
         guard settings.autoLimit == 0 || plan.usage.total + plan.usage.reserve <= settings.autoLimit else {
             throw DuskError.contextFull
+        }
+        // A chat on another saved provider needs that provider's key.
+        let key = keys[settings.endpoint] ?? ""
+        if settings.endpoint != stored.endpoint, key.isEmpty,
+           settings.profiles.first(where: { $0.endpoint == settings.endpoint })?.keyless != true {
+            throw DuskError.keyRequired
         }
         history = zip(history, plan.keep).filter(\.1).map(\.0)
         let trimAt = try store.policy(chat: chat).threshold
@@ -149,6 +154,8 @@ extension Engine {
         var command = command
         command.root = turn.root
         command.message = turn.message
+        // Read now, not at the start of the turn: a mode changed meanwhile applies.
+        if let store, let policy = try? store.policy(chat: turn.chat) { command.access = policy.access }
         let reply = Reply()
         turn.pending = (command, reply)
         self.turn = turn

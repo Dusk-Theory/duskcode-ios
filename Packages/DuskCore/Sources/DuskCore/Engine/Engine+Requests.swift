@@ -23,6 +23,7 @@ extension Engine {
             try start(project: project, temporary: temporary, store)
         case let .context(chat, policy):
             guard chat == id else { throw DuskError.stale }
+            try policy.validate()
             try store.setPolicy(chat: chat, policy: policy)
         case .summarize, .diff, .estimate, .markdown, .count, .models:
             throw DuskError.unavailable
@@ -70,6 +71,14 @@ extension Engine {
                      settings: try store.settings(), store)
         case .stop:
             try stop(store)
+        case let .saveProvider(profile, key):
+            try saveProvider(profile, key: key, store)
+        case let .selectProvider(provider):
+            try selectProvider(provider, store)
+        case let .forgetProvider(provider):
+            try forgetProvider(provider, store)
+        case let .unlock(endpoint, key):
+            try unlock(endpoint: endpoint, key: key, store)
         }
     }
 
@@ -99,6 +108,15 @@ extension Engine {
     private func configure(_ requested: Settings, remote: Bool, key: String?, _ store: any ChatStore) throws {
         var settings = requested
         let previous = try store.settings()
+        // Profiles, the active one and consent change only through the provider requests;
+        // with an active profile the endpoint is its own and the model is saved with it.
+        settings.profiles = previous.profiles
+        settings.provider = previous.provider
+        settings.consented = previous.consented
+        if let index = previous.profiles.firstIndex(where: { $0.id == previous.provider }) {
+            settings.endpoint = previous.profiles[index].endpoint
+            if !settings.remoteModel.isBlank { settings.profiles[index].model = settings.remoteModel }
+        }
         let same = settings.endpoint == previous.endpoint && settings.remoteModel == previous.remoteModel
         if same, previous.limitSource == "server" {
             // What the server said about its own window outranks anything typed or guessed.
@@ -109,11 +127,13 @@ extension Engine {
             settings.limitSource = settings.autoLimit > 0 ? "family" : ""
         }
         try settings.validate(remote: remote)
-        // A key is never carried over to another server.
-        if !remote || settings.endpoint != previous.endpoint { self.key = "" }
+        if previous.profiles.isEmpty {
+            // A single unsaved provider: its key is never carried over to another server.
+            if !remote { keys.removeAll() } else if settings.endpoint != previous.endpoint { keys[previous.endpoint] = nil }
+        }
         try store.configure(settings)
         self.remote = remote
-        if remote, let key { self.key = key }
+        if remote, let key { keys[settings.endpoint] = key }
     }
 
     func snapshot(_ store: any ChatStore, error: String?) throws -> Snapshot {
@@ -127,29 +147,45 @@ extension Engine {
         let tampering = store.takeTampering()
         if tampering.contains(.settings) {
             remote = false
-            key = ""
+            keys.removeAll()
         }
-        var usage = dependencies.planner.plan(
-            settings: settings, remote: remote, history: messages,
-            project: attached.flatMap { id in projects.first { $0.id == id } }, policy: policy, draft: 0
-        ).usage
+        var usage = plan(settings, remote: remote, history: messages,
+                         project: attached.flatMap { id in projects.first { $0.id == id } }, policy: policy, draft: 0).plan.usage
         let watched = turn.flatMap { $0.chat == active ? $0 : nil }
         usage.live = watched?.live ?? 0
         return Snapshot(
             active: active, projects: projects, policy: policy, chats: try store.list(), messages: messages,
-            settings: settings, usage: usage, remote: remote, hasKey: !key.isEmpty, generating: turn?.chat,
+            settings: settings, usage: usage, remote: remote, hasKey: !(keys[settings.endpoint] ?? "").isEmpty, generating: turn?.chat,
             partial: watched?.partial ?? "", elapsed: turn?.elapsed ?? 0, command: turn?.pending?.command,
             error: tampering.isEmpty ? error : DuskError.tampered.code
         )
     }
 
-    /// The plan for the next request of `chat` and the project it is attached to.
-    func plan(_ store: any ChatStore, chat: Int64, settings: Settings, remote: Bool,
-              draft: Int) throws -> (plan: ContextPlan, project: Project?) {
+    /// The plan for the next request of `chat`, the project it is attached to and the
+    /// settings the turn is sent with (`TurnSettings`); `text` is the message to send.
+    func plan(_ store: any ChatStore, chat: Int64, settings: Settings, remote: Bool, draft: Int,
+              text: String = "") throws -> (plan: ContextPlan, project: Project?, settings: Settings) {
         let attached = try store.projectID(chat: chat)
         let project = try attached.flatMap { id in try store.projects().first { $0.id == id } }
-        let plan = dependencies.planner.plan(settings: settings, remote: remote, history: try store.history(chat),
-                                             project: project, policy: try store.policy(chat: chat), draft: draft)
-        return (plan, project)
+        let found = plan(settings, remote: remote, history: try store.history(chat), project: project,
+                         policy: try store.policy(chat: chat), draft: draft, text: text)
+        return (found.plan, project, found.settings)
+    }
+
+    /// The chat's choices, mode and mentioned snippets applied to `stored`, and the
+    /// project's instructions file added to its note, then planned.
+    private func plan(_ stored: Settings, remote: Bool, history: [Message], project: Project?, policy: Policy,
+                      draft: Int, text: String = "") -> (plan: ContextPlan, settings: Settings) {
+        let planner = dependencies.planner
+        let settings = TurnSettings.resolve(stored, policy: policy, catalog: prompts(), text: text,
+                                            window: { planner.knownWindow(model: $0) })
+        var project = project
+        if var read = project, !stored.instructionsOff.contains(read.id), let file = dependencies.instructions(read) {
+            read.note += (read.note.isBlank ? "" : "\n\n") + TurnSettings.instructions(file.text, file: file.file)
+            project = read
+        }
+        let plan = planner.plan(settings: settings, remote: remote, history: history, project: project, policy: policy,
+                                draft: draft)
+        return (plan, settings)
     }
 }

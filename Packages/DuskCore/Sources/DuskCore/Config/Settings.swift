@@ -34,12 +34,21 @@ public struct Settings: Codable, Sendable, Equatable {
     /// Commands per turn before a checkpoint pause, 0 = no checkpoint.
     public var steps: Int
     public var wrapCode: Bool
+    /// Saved providers. Changed only through `.saveProvider` and `.forgetProvider`.
+    public var profiles: [ProviderProfile]
+    /// Id of the active profile, "" without one; `endpoint` and `remoteModel` mirror it.
+    public var provider: String
+    /// Hosts the user agreed to send chats to (App Review 5.1.2), lowercased.
+    public var consented: [String]
+    /// Projects whose AGENTS.md / CLAUDE.md is not read.
+    public var instructionsOff: [Int64]
 
     public init(effort: String = "medium", prompt: String = Settings.defaultPrompt, sendEffort: Bool = false,
                 rememberProvider: Bool = false, endpoint: String = "", remoteModel: String = "",
                 autoLimit: Int = 0, limitSource: String = "", zoom: Int = 100, stream: Bool = true,
                 outputLimit: Int = 0, timeout: Int = 90, termux: Bool = false, terminalTool: Bool = false,
-                commandTimeout: Int = 30, steps: Int = 0, wrapCode: Bool = false) {
+                commandTimeout: Int = 30, steps: Int = 0, wrapCode: Bool = false, profiles: [ProviderProfile] = [],
+                provider: String = "", consented: [String] = [], instructionsOff: [Int64] = []) {
         self.effort = effort
         self.prompt = prompt
         self.sendEffort = sendEffort
@@ -57,6 +66,10 @@ public struct Settings: Codable, Sendable, Equatable {
         self.commandTimeout = commandTimeout
         self.steps = steps
         self.wrapCode = wrapCode
+        self.profiles = profiles
+        self.provider = provider
+        self.consented = consented
+        self.instructionsOff = instructionsOff
     }
 
     /// Every field is optional in stored JSON (`#[serde(default)]`): a missing key takes its default.
@@ -80,6 +93,43 @@ public struct Settings: Codable, Sendable, Equatable {
         commandTimeout = try c.decodeIfPresent(Int.self, forKey: .commandTimeout) ?? d.commandTimeout
         steps = try c.decodeIfPresent(Int.self, forKey: .steps) ?? d.steps
         wrapCode = try c.decodeIfPresent(Bool.self, forKey: .wrapCode) ?? d.wrapCode
+        profiles = try c.decodeIfPresent([ProviderProfile].self, forKey: .profiles) ?? d.profiles
+        provider = try c.decodeIfPresent(String.self, forKey: .provider) ?? d.provider
+        consented = try c.decodeIfPresent([String].self, forKey: .consented) ?? d.consented
+        instructionsOff = try c.decodeIfPresent([Int64].self, forKey: .instructionsOff) ?? d.instructionsOff
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case effort, prompt, sendEffort, rememberProvider, endpoint, remoteModel, autoLimit, limitSource, zoom, stream
+        case outputLimit, timeout, termux, terminalTool, commandTimeout, steps, wrapCode
+        case profiles, provider, consented, instructionsOff
+    }
+
+    /// The keys Android knows always; the iOS-only keys only when they hold something, so
+    /// a record without them reads the same on both.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(effort, forKey: .effort)
+        try c.encode(prompt, forKey: .prompt)
+        try c.encode(sendEffort, forKey: .sendEffort)
+        try c.encode(rememberProvider, forKey: .rememberProvider)
+        try c.encode(endpoint, forKey: .endpoint)
+        try c.encode(remoteModel, forKey: .remoteModel)
+        try c.encode(autoLimit, forKey: .autoLimit)
+        try c.encode(limitSource, forKey: .limitSource)
+        try c.encode(zoom, forKey: .zoom)
+        try c.encode(stream, forKey: .stream)
+        try c.encode(outputLimit, forKey: .outputLimit)
+        try c.encode(timeout, forKey: .timeout)
+        try c.encode(termux, forKey: .termux)
+        try c.encode(terminalTool, forKey: .terminalTool)
+        try c.encode(commandTimeout, forKey: .commandTimeout)
+        try c.encode(steps, forKey: .steps)
+        try c.encode(wrapCode, forKey: .wrapCode)
+        if !profiles.isEmpty { try c.encode(profiles, forKey: .profiles) }
+        if !provider.isEmpty { try c.encode(provider, forKey: .provider) }
+        if !consented.isEmpty { try c.encode(consented, forKey: .consented) }
+        if !instructionsOff.isEmpty { try c.encode(instructionsOff, forKey: .instructionsOff) }
     }
 }
 
@@ -104,18 +154,30 @@ extension Settings {
         guard autoLimit == 0 || outputLimit <= autoLimit, outputLimit >= 0, (0...999_999).contains(steps) else {
             throw DuskError.invalidLimits
         }
+        guard profiles.count <= ProviderProfile.limit, consented.count <= 256,
+              instructionsOff.count <= 10_000 else { throw DuskError.invalidLimits }
         if remote || !endpoint.isEmpty {
-            guard let url = URLComponents(string: endpoint), let scheme = url.scheme, !scheme.isEmpty,
-                  let host = url.host, !host.isEmpty else {
-                throw DuskError.httpsRequired
-            }
-            guard scheme.lowercased() == "https", (url.user ?? "").isEmpty, url.password == nil,
-                  url.query == nil, url.fragment == nil else {
-                throw DuskError.invalidURL
-            }
+            try Self.checkEndpoint(endpoint, local: profiles.contains { $0.endpoint == endpoint && $0.local })
             guard !remote || !remoteModel.isBlank else {
                 throw DuskError.modelRequired
             }
         }
     }
+
+    /// An endpoint the app may send to: https without credentials, query or fragment; plain
+    /// http only when `local` and the host is on the user's own network (D4).
+    /// `dusk.https_required` without a scheme or host, `dusk.invalid_url` otherwise.
+    public static func checkEndpoint(_ endpoint: String, local: Bool) throws {
+        guard let url = URLComponents(string: endpoint), let scheme = url.scheme, !scheme.isEmpty,
+              let host = url.host, !host.isEmpty else {
+            throw DuskError.httpsRequired
+        }
+        let secure = scheme.lowercased() == "https" || scheme.lowercased() == "http" && local && LocalNetwork.isLocal(host: host)
+        guard secure, (url.user ?? "").isEmpty, url.password == nil, url.query == nil, url.fragment == nil else {
+            throw DuskError.invalidURL
+        }
+    }
+
+    /// The active profile.
+    public var activeProfile: ProviderProfile? { profiles.first { $0.id == provider } }
 }

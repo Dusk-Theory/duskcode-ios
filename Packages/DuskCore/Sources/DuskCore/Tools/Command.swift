@@ -16,9 +16,12 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
     public var step: Int64
     public var position: Int
     public var batch: Int
+    /// The access mode the turn's chat chose (`Policy.access`), read by the engine just
+    /// before the command is shown; nil follows the global default.
+    public var access: String?
 
     public init(id: Int64, text: String, server: String, termux: Bool, timeout: Int, root: String = "",
-                message: Int64 = 0, step: Int64 = 1, position: Int = 1, batch: Int = 1) {
+                message: Int64 = 0, step: Int64 = 1, position: Int = 1, batch: Int = 1, access: String? = nil) {
         self.id = id
         self.text = text
         self.server = server
@@ -29,6 +32,7 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
         self.step = step
         self.position = position
         self.batch = batch
+        self.access = access
     }
 
     public init(from decoder: Decoder) throws {
@@ -43,5 +47,6 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
         step = try c.decodeIfPresent(Int64.self, forKey: .step) ?? 1
         position = try c.decodeIfPresent(Int.self, forKey: .position) ?? 1
         batch = try c.decodeIfPresent(Int.self, forKey: .batch) ?? 1
+        access = try c.decodeIfPresent(String.self, forKey: .access)
     }
 }

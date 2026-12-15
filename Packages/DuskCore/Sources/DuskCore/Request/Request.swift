@@ -90,6 +90,17 @@ public enum Request: Sendable, Equatable {
     case deleteChat(id: Int64)
     /// Pin a chat to the top of the history, or unpin it.
     case pinChat(id: Int64, pinned: Bool)
+    /// Add or update a provider profile (an empty id adds one), make it active and connect.
+    /// Saving records consent to send chats to its host. `key` nil keeps the key in memory
+    /// for its endpoint; keyless profiles need none.
+    case saveProvider(profile: ProviderProfile, key: String?)
+    /// Make a saved profile active and connect. `dusk.key_required` without its key.
+    case selectProvider(id: String)
+    /// Remove a profile and forget its key; forgetting the active one disconnects.
+    case forgetProvider(id: String)
+    /// Hand the engine the key of a saved profile's endpoint (memory only), e.g. at launch;
+    /// an empty key forgets it.
+    case unlock(endpoint: String, key: String)
 }
 
 extension Request {
@@ -126,6 +137,10 @@ extension Request {
         case .renameChat: "renameChat"
         case .deleteChat: "deleteChat"
         case .pinChat: "pinChat"
+        case .saveProvider: "saveProvider"
+        case .selectProvider: "selectProvider"
+        case .forgetProvider: "forgetProvider"
+        case .unlock: "unlock"
         }
     }
 }
@@ -133,7 +148,7 @@ extension Request {
 extension Request: Codable {
     private enum Key: String, CodingKey {
         case op, chat, project, id, policy, endpoint, model, text, before, after, partial, path, plugins
-        case pinned, title, settings, remote, key, limit, percent, temporary
+        case pinned, title, settings, remote, key, limit, percent, temporary, profile
     }
 
     public init(from decoder: Decoder) throws {
@@ -194,6 +209,13 @@ extension Request: Codable {
         case "deleteChat": self = .deleteChat(id: try c.decode(Int64.self, forKey: .id))
         case "pinChat":
             self = .pinChat(id: try c.decode(Int64.self, forKey: .id), pinned: try c.decode(Bool.self, forKey: .pinned))
+        case "saveProvider":
+            self = .saveProvider(profile: try c.decode(ProviderProfile.self, forKey: .profile),
+                                 key: try c.decodeIfPresent(String.self, forKey: .key))
+        case "selectProvider": self = .selectProvider(id: try c.decode(String.self, forKey: .id))
+        case "forgetProvider": self = .forgetProvider(id: try c.decode(String.self, forKey: .id))
+        case "unlock":
+            self = .unlock(endpoint: try c.decode(String.self, forKey: .endpoint), key: try c.decode(String.self, forKey: .key))
         default:
             throw DecodingError.dataCorruptedError(forKey: .op, in: c, debugDescription: "unknown op \(op)")
         }
@@ -270,6 +292,14 @@ extension Request: Codable {
         case let .pinChat(id, pinned):
             try c.encode(id, forKey: .id)
             try c.encode(pinned, forKey: .pinned)
+        case let .saveProvider(profile, key):
+            try c.encode(profile, forKey: .profile)
+            try c.encodeIfPresent(key, forKey: .key)
+        case let .selectProvider(id), let .forgetProvider(id):
+            try c.encode(id, forKey: .id)
+        case let .unlock(endpoint, key):
+            try c.encode(endpoint, forKey: .endpoint)
+            try c.encode(key, forKey: .key)
         }
     }
 }
