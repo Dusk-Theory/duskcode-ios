@@ -90,7 +90,7 @@ struct Workspace: View {
 
     private func chat(_ s: Snapshot) -> some View {
         VStack(spacing: 0) {
-            Header(s: s, usage: vm.estimate ?? s.usage, mode: vm.commands.mode, menu: toggleChats, show: { show($0) },
+            Header(s: s, usage: vm.estimate ?? s.usage, mode: vm.commands.mode(for: s), menu: toggleChats, show: { show($0) },
                    act: perform)
             Dusk.line.frame(height: 1)
             VStack(spacing: 0) {
@@ -119,6 +119,7 @@ struct Workspace: View {
                     .duskHover()
                     .accessibilityLabel(uiString("terminal", table: .common))
                 }
+                AccessBanner(mode: vm.commands.mode(for: s)) { show(.permissions) }
                 Composer(vm: vm, s: s, show: { show($0) })
             }
             .frame(maxWidth: Dusk.columnWidth)

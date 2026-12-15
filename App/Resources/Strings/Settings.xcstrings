@@ -1,6 +1,74 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "access_scope" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chats without a mode of their own use this one. It is kept in the Keychain, where commands cannot change it."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Действует в чатах без собственного режима. Хранится в Связке ключей, где команды не могут его изменить."
+          }
+        }
+      }
+    },
+    "add_mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add mode"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить режим"
+          }
+        }
+      }
+    },
+    "add_provider" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add provider"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить провайдера"
+          }
+        }
+      }
+    },
+    "add_snippet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add snippet"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить фрагмент"
+          }
+        }
+      }
+    },
     "after_save" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -48,6 +116,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Если при блокировке работа прерывается, разрешите Duskcode обновление контента в фоне. iOS ограничивает время фоновой работы, а командам a-Shell нужно, чтобы приложение было на экране. Долгие задачи увеличивают расход заряда."
+          }
+        }
+      }
+    },
+    "agent_channel_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent notifications"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уведомления агента"
           }
         }
       }
@@ -154,23 +239,6 @@
         }
       }
     },
-    "auto_context" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Context · Auto"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Контекст · авто"
-          }
-        }
-      }
-    },
     "auto_limit" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -258,19 +326,70 @@
         }
       }
     },
-    "chat_zoom" : {
+    "chat_access_scope" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chat zoom · %1$@%%"
+            "value" : "This chat only. Commands that name the app's data (Library/ or dusk.db) are refused in every mode."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Масштаб чата · %1$@%%"
+            "value" : "Только для этого чата. Команды, затрагивающие данные приложения (Library/ или dusk.db), отклоняются в любом режиме."
+          }
+        }
+      }
+    },
+    "chat_mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode of this chat"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Режим этого чата"
+          }
+        }
+      }
+    },
+    "check" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check and list models"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверить и показать модели"
+          }
+        }
+      }
+    },
+    "check_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check sends the key to this server and lists its models before anything is saved. Hold a model to hide it from the picker."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверка отправляет ключ этому серверу и показывает его модели до сохранения. Удерживайте модель, чтобы скрыть её из списка."
           }
         }
       }
@@ -288,6 +407,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Проверяю подключение…"
+          }
+        }
+      }
+    },
+    "clear" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить"
           }
         }
       }
@@ -326,6 +462,23 @@
         }
       }
     },
+    "command_timeout" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command timeout"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ожидание команды"
+          }
+        }
+      }
+    },
     "command_wait" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -343,6 +496,57 @@
         }
       }
     },
+    "consent_agree" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agree and save"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Согласиться и сохранить"
+          }
+        }
+      }
+    },
+    "consent_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send chats to %1$@?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправлять чаты на %1$@?"
+          }
+        }
+      }
+    },
+    "context_window" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Context window"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Окно контекста"
+          }
+        }
+      }
+    },
     "custom_provider" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -356,6 +560,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Свой провайдер"
+          }
+        }
+      }
+    },
+    "default_access" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default access for all chats"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Доступ по умолчанию для всех чатов"
+          }
+        }
+      }
+    },
+    "default_model" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default model"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модель по умолчанию"
+          }
+        }
+      }
+    },
+    "default_shell" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default shell"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оболочка по умолчанию"
           }
         }
       }
@@ -394,6 +649,125 @@
         }
       }
     },
+    "edit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить"
+          }
+        }
+      }
+    },
+    "effort_default" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По умолчанию"
+          }
+        }
+      }
+    },
+    "effort_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default sends no effort, so the model decides. A server that refuses the level gets the request again without it."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«По умолчанию» не отправляет параметр, и модель решает сама. Если сервер отклонит уровень, запрос уйдёт повторно без него."
+          }
+        }
+      }
+    },
+    "effort_minimal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimal"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Минимальная"
+          }
+        }
+      }
+    },
+    "effort_off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выкл."
+          }
+        }
+      }
+    },
+    "effort_reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to default"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вернуть по умолчанию"
+          }
+        }
+      }
+    },
+    "enable_chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enable for this chat"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включить для этого чата"
+          }
+        }
+      }
+    },
     "find_model" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -407,6 +781,125 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Найти модель"
+          }
+        }
+      }
+    },
+    "follow_default" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow the default"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Как по умолчанию"
+          }
+        }
+      }
+    },
+    "forget_all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forget all providers and keys"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Забыть всех провайдеров и ключи"
+          }
+        }
+      }
+    },
+    "forget_all_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chats stay, but cannot continue until a provider is connected again."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чаты останутся, но продолжить их можно будет только после нового подключения."
+          }
+        }
+      }
+    },
+    "forget_all_question" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forget all providers and keys?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Забыть всех провайдеров и ключи?"
+          }
+        }
+      }
+    },
+    "forget_provider" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forget"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Забыть"
+          }
+        }
+      }
+    },
+    "forget_question" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forget %1$@?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Забыть %1$@?"
+          }
+        }
+      }
+    },
+    "full_access_banner" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full access: commands run and their output is sent without asking"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Полный доступ: команды запускаются, а вывод отправляется без вопросов"
           }
         }
       }
@@ -428,6 +921,108 @@
         }
       }
     },
+    "group_agent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент"
+          }
+        }
+      }
+    },
+    "group_app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приложение"
+          }
+        }
+      }
+    },
+    "group_safety" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safety"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Безопасность"
+          }
+        }
+      }
+    },
+    "hide_model" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide from picker"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скрыть из списка"
+          }
+        }
+      }
+    },
+    "instructions_files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project instructions files"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Файлы инструкций проекта"
+          }
+        }
+      }
+    },
+    "instructions_files_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AGENTS.md, or else CLAUDE.md, in the project folder is sent with each request, up to 32 KB, marked as text from the repository. Switch it off for projects you do not trust."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AGENTS.md, а если его нет — CLAUDE.md из папки проекта отправляется с каждым запросом, до 32 КБ, с пометкой, что это текст из репозитория. Выключите для проектов, которым не доверяете."
+          }
+        }
+      }
+    },
     "key_failed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -445,19 +1040,19 @@
         }
       }
     },
-    "key_memory" : {
+    "key_saved" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Key in memory"
+            "value" : "Saved key (type to replace)"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ключ в памяти"
+            "value" : "Ключ сохранён (введите, чтобы заменить)"
           }
         }
       }
@@ -479,19 +1074,36 @@
         }
       }
     },
-    "key_temporary" : {
+    "keyless" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The key stays in memory until you disconnect the provider or the app process ends."
+            "value" : "No key needed"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ключ хранится в памяти до отключения провайдера или завершения процесса."
+            "value" : "Без ключа"
+          }
+        }
+      }
+    },
+    "keys_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Names only: values never leave the Keychain. Keys stay on this device, are not synced, and are removed when the app is reinstalled."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Только имена: значения не покидают Связку ключей. Ключи остаются на этом устройстве, не синхронизируются и удаляются при переустановке."
           }
         }
       }
@@ -581,19 +1193,53 @@
         }
       }
     },
-    "manual_suffix" : {
+    "local_hint" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " · Manual"
+            "value" : "Plain http is allowed only to this device, a private network address or a .local name. Put the address of the computer that runs the server."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " · вручную"
+            "value" : "Обычный http разрешён только к этому устройству, адресу частной сети или имени .local. Укажите адрес компьютера, на котором работает сервер."
+          }
+        }
+      }
+    },
+    "local_http" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server on my network (http)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сервер в моей сети (http)"
+          }
+        }
+      }
+    },
+    "make_default" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make default"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сделать основной"
           }
         }
       }
@@ -611,6 +1257,108 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Средний"
+          }
+        }
+      }
+    },
+    "mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Режим"
+          }
+        }
+      }
+    },
+    "mode_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added to the system prompt of chats in this mode."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавляется к системному промпту чатов в этом режиме."
+          }
+        }
+      }
+    },
+    "mode_no_tools" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminal off"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Терминал выключен"
+          }
+        }
+      }
+    },
+    "mode_none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No mode"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Без режима"
+          }
+        }
+      }
+    },
+    "mode_tools" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow the terminal tool"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешить терминал"
+          }
+        }
+      }
+    },
+    "model_effort" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model & effort"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модель и глубина"
           }
         }
       }
@@ -666,6 +1414,74 @@
         }
       }
     },
+    "modes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modes"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Режимы"
+          }
+        }
+      }
+    },
+    "modes_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A chat in a mode follows its instructions. Plan turns the terminal tool off. Choose the mode of a chat in the composer's + menu."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чат в режиме следует его инструкциям. Режим plan выключает терминал. Режим чата выбирается в меню + поля ввода."
+          }
+        }
+      }
+    },
+    "more_modes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More modes"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Другие режимы"
+          }
+        }
+      }
+    },
+    "no_keys" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No keys stored"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ключей нет"
+          }
+        }
+      }
+    },
     "no_limit" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -679,6 +1495,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Без лимита"
+          }
+        }
+      }
+    },
+    "no_sandbox" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS gives Duskcode no sandbox between the agent's commands and the app: they run with the app's own access."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В iOS между командами агента и приложением нет отдельной песочницы: команды выполняются с правами самого приложения."
+          }
+        }
+      }
+    },
+    "nothing_found" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing found"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ничего не найдено"
           }
         }
       }
@@ -734,6 +1584,23 @@
         }
       }
     },
+    "orphan_key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No provider uses it"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не используется провайдером"
+          }
+        }
+      }
+    },
     "output_limit" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -751,19 +1618,138 @@
         }
       }
     },
-    "permissions_path" : {
+    "page_approvals" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Commands and output require confirmation by default. Tap the chat title → Terminal permissions to change this for all chats."
+            "value" : "Approvals"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "По умолчанию запуск и отправка вывода требуют подтверждения. Чтобы изменить режим для всех чатов, нажмите на название чата → «Разрешения терминала»."
+            "value" : "Одобрения"
+          }
+        }
+      }
+    },
+    "page_chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chat"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чат"
+          }
+        }
+      }
+    },
+    "page_models" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Models"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модели"
+          }
+        }
+      }
+    },
+    "page_notifications" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уведомления"
+          }
+        }
+      }
+    },
+    "page_secrets" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secrets"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Секреты"
+          }
+        }
+      }
+    },
+    "page_tools" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tools"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Инструменты"
+          }
+        }
+      }
+    },
+    "page_usage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System usage"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Система"
+          }
+        }
+      }
+    },
+    "preset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preset"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Шаблон"
           }
         }
       }
@@ -785,6 +1771,23 @@
         }
       }
     },
+    "prompt_name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name (a-z, 0-9, - and _)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Имя (a-z, 0-9, - и _)"
+          }
+        }
+      }
+    },
     "prompt_scope" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -798,6 +1801,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Применяется ко всем чатам. Очистите поле для отключения."
+          }
+        }
+      }
+    },
+    "prompt_text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Текст"
           }
         }
       }
@@ -819,53 +1839,104 @@
         }
       }
     },
-    "provider_model" : {
+    "provider_forget_hint" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Provider and model"
+            "value" : "The provider and its key are removed from this device. Chats that used it switch to the default."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Провайдер и модель"
+            "value" : "Провайдер и его ключ удаляются с устройства. Чаты, которые его использовали, перейдут на провайдера по умолчанию."
           }
         }
       }
     },
-    "reenter_key" : {
+    "provider_name" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enter the key again to save it on this device."
+            "value" : "Name"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Введите ключ повторно для сохранения на устройстве"
+            "value" : "Название"
           }
         }
       }
     },
-    "remember_provider" : {
+    "providers" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remember provider and key"
+            "value" : "Providers"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Запомнить провайдера и ключ"
+            "value" : "Провайдеры"
+          }
+        }
+      }
+    },
+    "providers_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap a provider to make it the default. Hold it to edit or forget it. Keys stay in the Keychain on this device."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите на провайдера, чтобы сделать его основным. Удерживайте, чтобы изменить или забыть его. Ключи хранятся в Связке ключей этого устройства."
+          }
+        }
+      }
+    },
+    "reasoning_effort" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reasoning effort"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Глубина рассуждений"
+          }
+        }
+      }
+    },
+    "recent_models" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Недавние"
           }
         }
       }
@@ -904,19 +1975,53 @@
         }
       }
     },
-    "send_effort" : {
+    "save_snippet" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send reasoning_effort"
+            "value" : "Save draft as snippet"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Передавать reasoning_effort"
+            "value" : "Сохранить черновик как фрагмент"
+          }
+        }
+      }
+    },
+    "search_settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search settings"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск по настройкам"
+          }
+        }
+      }
+    },
+    "server_timeout" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server timeout"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ожидание сервера"
           }
         }
       }
@@ -955,6 +2060,40 @@
         }
       }
     },
+    "shortcut_name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a-Shell Shortcut name"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Имя быстрой команды a-Shell"
+          }
+        }
+      }
+    },
+    "show_model" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in picker"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывать в списке"
+          }
+        }
+      }
+    },
     "small" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -968,6 +2107,91 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Мелкий"
+          }
+        }
+      }
+    },
+    "snippet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snippet"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фрагмент"
+          }
+        }
+      }
+    },
+    "snippet_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mention it as @name in a message."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Упоминайте его как @имя в сообщении."
+          }
+        }
+      }
+    },
+    "snippets" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snippets"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фрагменты"
+          }
+        }
+      }
+    },
+    "snippets_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type @name in a message to send the snippet with it. Saved in the app only; commands cannot change them."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Напишите @имя в сообщении, чтобы отправить фрагмент вместе с ним. Хранятся только в приложении, команды не могут их изменить."
+          }
+        }
+      }
+    },
+    "stored_keys" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stored keys"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранённые ключи"
           }
         }
       }
@@ -1040,23 +2264,6 @@
         }
       }
     },
-    "terminal_tools" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Terminal and tools"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Терминал и инструменты"
-          }
-        }
-      }
-    },
     "text_size" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1070,6 +2277,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Размер текста"
+          }
+        }
+      }
+    },
+    "tools_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The model can ask to run commands in the selected shell. Approvals decide which run without asking."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модель может просить выполнить команды в выбранной оболочке. Что запускается без вопросов, решают одобрения."
+          }
+        }
+      }
+    },
+    "tools_turn_on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This also turns on the terminal tool."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это также включит терминал."
+          }
+        }
+      }
+    },
+    "unlisted_model" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another model id"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Другой id модели"
+          }
+        }
+      }
+    },
+    "use_in_chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use in this chat"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Использовать в этом чате"
           }
         }
       }

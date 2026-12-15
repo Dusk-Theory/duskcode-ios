@@ -12,8 +12,8 @@ struct AShellAccess: View {
                 Hint(uiString("ashell_missing", table: .settings))
                 SheetLink(uiString("get_ashell", table: .settings)) { open("https://apps.apple.com/app/a-shell/id1473805438") }
             } else {
-                Hint(uiString("ashell_setup", table: .settings, AShellShortcut.shortcutName))
-                Text(AShellShortcut.shortcutName)
+                Hint(uiString("ashell_setup", table: .settings, AShellShortcut.configuredName()))
+                Text(AShellShortcut.configuredName())
                     .font(Dusk.mono(14))
                     .foregroundStyle(Dusk.mint)
                     .textSelection(.enabled)

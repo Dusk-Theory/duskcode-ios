@@ -126,13 +126,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask"
+            "value" : "Manual approve"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Спрашивать"
+            "value" : "Подтверждать вручную"
           }
         }
       }
@@ -177,13 +177,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bypass permissions"
+            "value" : "Full access"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bypass permissions"
+            "value" : "Полный доступ"
           }
         }
       }
@@ -798,23 +798,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Разрешения терминала"
-          }
-        }
-      }
-    },
-    "permissions_scope" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This setting applies to all chats, models and providers in iOS and a-Shell. It stays on after you restart the app."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Режим действует во всех чатах, для всех моделей и провайдеров, в iOS и a-Shell. Он сохраняется после перезапуска."
           }
         }
       }

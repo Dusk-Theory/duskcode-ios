@@ -1,0 +1,66 @@
+// App › Appearance, Language, Notifications and System usage.
+import DuskCore
+import SwiftUI
+import UIKit
+
+struct AppearancePage: View {
+    @Bindable var draft: SettingsDraft
+
+    var body: some View {
+        Section {
+            Picker(SettingRow.textSize.title, selection: $draft.settings.zoom) {
+                Text(uiString("small", table: .settings)).tag(82)
+                Text(uiString("medium", table: .settings)).tag(100)
+                Text(uiString("large", table: .settings)).tag(125)
+                if ![82, 100, 125].contains(draft.settings.zoom) { Text("\(draft.settings.zoom)%").tag(draft.settings.zoom) }
+            }
+            .pickerStyle(.segmented)
+            Text(uiString("sample_message", table: .settings)).font(Dusk.text(16 * CGFloat(draft.settings.zoom) / 100))
+        } header: {
+            Text(SettingRow.textSize.title)
+        } footer: {
+            Text(uiString("zoom_hint", table: .settings))
+        }
+        Section {
+            Toggle(SettingRow.wrapCode.title, isOn: $draft.settings.wrapCode)
+        }
+    }
+}
+
+struct LanguagePage: View {
+    @Bindable var draft: SettingsDraft
+
+    var body: some View {
+        Section {
+            Picker(SettingRow.language.title, selection: $draft.language) {
+                Text(uiString("system_language", table: .settings)).tag("")
+                Text("English").tag("en")
+                Text(uiString("language_ru", table: .settings)).tag("ru")
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        }
+    }
+}
+
+/// Notifications and background work are iOS settings; these rows say why and open them.
+struct SystemPage: View {
+    let page: SettingsPage
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Section {
+            if page == .notifications {
+                Button(uiString("agent_channel", table: .background)) { open(UIApplication.openNotificationSettingsURLString) }
+            } else {
+                Button(SettingRow.background.title) { open(UIApplication.openSettingsURLString) }
+            }
+        } footer: {
+            Text(uiString(page == .notifications ? "agent_hint" : "agent_battery_hint", table: .settings))
+        }
+    }
+
+    private func open(_ address: String) {
+        if let url = URL(string: address) { openURL(url) }
+    }
+}

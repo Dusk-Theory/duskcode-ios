@@ -35,40 +35,6 @@
         }
       }
     },
-    "effort" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reasoning effort"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Уровень рассуждения"
-          }
-        }
-      }
-    },
-    "effort_disabled" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sending reasoning_effort is disabled in settings."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Передача reasoning_effort отключена в настройках."
-          }
-        }
-      }
-    },
     "effort_high" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -218,40 +184,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Примеры запросов"
-          }
-        }
-      }
-    },
-    "model" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Model"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Модель"
-          }
-        }
-      }
-    },
-    "setup_provider" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Set up provider"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Настроить провайдера"
           }
         }
       }

@@ -21,6 +21,20 @@ struct Sheet: View {
     private var folder: String? { s.chats.first { $0.id == s.active }?.folder }
 
     var body: some View {
+        if page == .settings || page == .provider {
+            // The settings bring their own navigation, search and toolbar.
+            SettingsPanel(s: s, vm: vm, start: page == .provider ? .models : nil) { show(nil) }
+                .id(page)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Dusk.panel)
+                .modifier(FormSizing())
+        } else {
+            scrolled
+        }
+    }
+
+    private var scrolled: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline) {
@@ -63,8 +77,7 @@ struct Sheet: View {
         case .addProject, .newProject: uiString("add_project", table: .projects)
         case .changes: uiString("changes", table: .activity)
         case .navigator: uiString("navigator", table: .chat)
-        case .model: uiString("model", table: .composer)
-        case .effort: uiString("effort", table: .composer)
+        case .model, .effort: uiString("model_effort", table: .settings)
         case .context: uiString("context", table: .common)
         case .settings, .provider: uiString("settings", table: .common)
         case .chat: s.title
@@ -79,7 +92,7 @@ struct Sheet: View {
     /// Lists open at half height; anything with a text field needs the room above the keyboard.
     private var detents: Set<PresentationDetent> {
         switch page {
-        case .effort, .chat, .delete, .prompts, .permissions: [.medium, .large]
+        case .chat, .delete, .prompts, .permissions: [.medium, .large]
         default: [.large]
         }
     }
@@ -89,7 +102,7 @@ struct Sheet: View {
     }
 
     private var permissions: some View {
-        SheetOption(icon: "terminal_window", title: uiString("permissions", table: .terminal), hint: uiString(vm.commands.mode.title, table: .terminal)) {
+        SheetOption(icon: "terminal_window", title: uiString("permissions", table: .terminal), hint: uiString(vm.commands.mode(for: s).title, table: .terminal)) {
             show(.permissions)
         }
     }
@@ -101,27 +114,8 @@ struct Sheet: View {
                 show(nil)
                 jump(index)
             }
-        case .model:
-            if s.remote {
-                SheetOption(icon: "globe", title: s.model, selected: true, hint: "Chat Completions") { show(.settings) }
-                Models(endpoint: s.settings.endpoint, key: nil, vm: vm) { model in
-                    var settings = s.settings
-                    settings.remoteModel = model
-                    run(.configure(settings: settings, remote: true, key: nil))
-                }
-            }
-            SheetRule()
-            SheetOption(icon: "gear_six", title: uiString("setup_provider", table: .composer)) { show(.provider) }
-        case .effort:
-            ForEach(Settings.efforts, id: \.self) { effort in
-                SheetOption(icon: "gauge", title: effortTitle(effort),
-                            selected: s.settings.effort == effort) {
-                    var settings = s.settings
-                    settings.effort = effort
-                    run(.configure(settings: settings, remote: s.remote, key: nil))
-                }
-            }
-            if s.remote, !s.settings.sendEffort { Hint(uiString("effort_disabled", table: .composer)) }
+        case .model, .effort:
+            ModelSheet(s: s, vm: vm, show: show)
         case .context:
             ContextPanel(s: s, vm: vm, run: run)
         case .projects:
@@ -133,9 +127,9 @@ struct Sheet: View {
         case .changes:
             ChangeHistory(s: s)
         case .settings, .provider:
-            SettingsPanel(s: s, vm: vm, connect: page == .provider) { show(nil) }
+            EmptyView()
         case .permissions:
-            CommandPermissions(s: s, gate: vm.commands, show: show)
+            CommandPermissions(s: s, vm: vm, show: show)
         case .terminal:
             // Never a sheet: `Workspace` shows the terminal through `terminalHost`.
             EmptyView()
@@ -167,12 +161,7 @@ struct Sheet: View {
             }
             .padding(.top, 16)
         case .prompts:
-            ForEach([uiString("example_button", table: .composer), uiString("example_plan", table: .composer), uiString("example_pwd", table: .composer)], id: \.self) { text in
-                SheetOption(icon: "terminal_window", title: text) {
-                    vm.edit([vm.draft, text].filter { !$0.isBlank }.joined(separator: "\n"))
-                    show(nil)
-                }
-            }
+            PromptsSheet(s: s, vm: vm, show: show)
         }
     }
 }

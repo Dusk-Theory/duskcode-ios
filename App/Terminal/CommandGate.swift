@@ -16,6 +16,14 @@ extension CommandMode {
         case .bypass: "bypass"
         }
     }
+    /// String key of the one-line explanation.
+    var hint: String {
+        switch self {
+        case .ask: "ask_hint"
+        case .run: "run_hint"
+        case .bypass: "bypass_hint"
+        }
+    }
 }
 
 extension CommandPause {
@@ -28,8 +36,9 @@ extension CommandPause {
     }
 }
 
-// Only the user's choice is global, kept in the Keychain (`ProtectedPreferences`) where a
-// shell command cannot change it. Pending commands and results stay in memory.
+// The global default is kept in the Keychain (`ProtectedPreferences`) where a shell command
+// cannot change it; a chat's own mode is in its sealed policy and comes with each command
+// (`Command.access`). Pending commands and results stay in memory.
 @MainActor @Observable
 final class CommandGate {
     @ObservationIgnored private let console: Console
@@ -67,7 +76,15 @@ final class CommandGate {
         pause = nil
     }
 
-    private var policy: CommandPolicy { CommandPolicy(mode: mode) }
+    /// The mode in force in the chat `s` shows: its own, else the default.
+    func mode(for s: Snapshot) -> CommandMode {
+        AccessPolicy.mode(global: mode, chat: s.policy.access)
+    }
+
+    /// The rules for a command: its chat's mode as read just before it was shown.
+    private func policy(_ command: Command) -> CommandPolicy {
+        CommandPolicy(mode: AccessPolicy.mode(global: mode, chat: command.access))
+    }
 
     private func checkpoint(_ command: Command, steps: Int) {
         guard checked != command.id else { return }
@@ -82,10 +99,9 @@ final class CommandGate {
                                     last: result, repeats: repeats)
     }
 
-    /// Choose a mode. Anything but `.ask` needs a connected provider with the terminal tool
-    /// and no running turn.
+    /// Choose the default mode. Anything but `.ask` waits until no turn runs.
     func choose(_ s: Snapshot, _ choice: CommandMode) {
-        if choice != .ask, !s.remote || !s.settings.terminalTool || s.generating != nil || s.command != nil { return }
+        if choice != .ask, s.generating != nil || s.command != nil { return }
         // A failed write only means the next launch starts in ask.
         try? preferences?.set(choice.id, for: .commandMode)
         mode = choice
@@ -132,6 +148,10 @@ final class CommandGate {
         return true
     }
 
+    /// What the model reads for a refused command.
+    static let refusal = "Refused by Duskcode: the command names the app's own data (Library/ or dusk.db). "
+        + "Work inside the project folder."
+
     func stop() {
         pause = nil
         unavailable = nil
@@ -145,7 +165,7 @@ final class CommandGate {
 
     /// The user must act on this command: approve it, or approve sending its output.
     func needsApproval(_ command: Command) -> Bool {
-        policy.needsApproval(markedForReview: manual == command.id, hasResult: console.reviewed?.id == command.id)
+        policy(command).needsApproval(markedForReview: manual == command.id, hasResult: console.reviewed?.id == command.id)
     }
 
     /// The turn stands still until the user does something.
@@ -172,8 +192,15 @@ final class CommandGate {
         }
         guard let command = s.command else { return nil }
         if stopping || submitted == command.id { return nil }
+        // Whatever the mode: a command that names the app's own data never runs.
+        if AccessPolicy.touchesAppData(command.text) {
+            submitted = command.id
+            return ToolResult(id: command.id, output: Self.refusal)
+        }
+        let policy = policy(command)
         let project = s.project(for: s.generating)
-        let matchesTurn = s.remote && s.settings.terminalTool && s.generating != nil && command.server == s.settings.endpoint
+        let server = command.server == s.settings.endpoint || s.settings.profiles.contains { $0.endpoint == command.server }
+        let matchesTurn = s.remote && s.settings.terminalTool && s.generating != nil && server
             && command.termux == (project?.termux ?? s.settings.termux) && command.root == (project?.path ?? "")
         switch policy.admit(CommandFacts(markedForReview: manual == command.id, matchesTurn: matchesTurn)) {
         case .allow: break

@@ -32,7 +32,7 @@ DYNAMIC = [("core_", "Diagnostics.swift", "core")]
 # table each must be in. A key moved to another table, or a plural turned plain, fails here.
 VARIABLE = {
     "Background": ["agent_timeout", "agent_unavailable", "agent_done", "agent_failed"],
-    "Settings": ["appearance", "provider_model", "system_prompt", "limits", "terminal_tools"],
+    "Settings": ["appearance", "system_prompt", "limits"],
     "Terminal": ["ask", "auto_run", "bypass"],
     "Activity": ["file_added", "file_deleted", "file_modified"],
     "Chat": ["morning", "afternoon", "evening", "night"],

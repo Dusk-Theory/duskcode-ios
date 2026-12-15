@@ -324,6 +324,57 @@
         }
       }
     },
+    "core_invalid_policy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This chat setting is not valid."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эта настройка чата недопустима."
+          }
+        }
+      }
+    },
+    "core_invalid_prompt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use a name of a-z, 0-9, - and _ (up to 32) and text up to 32 KB. Built-in modes cannot be changed."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Имя — из a-z, 0-9, - и _ (до 32 символов), текст — до 32 КБ. Встроенные режимы менять нельзя."
+          }
+        }
+      }
+    },
+    "core_invalid_provider" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the provider: it needs a name, a model and an https address (http only for a server on your network)."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверьте провайдера: нужны название, модель и адрес https (http — только для сервера в вашей сети)."
+          }
+        }
+      }
+    },
     "core_invalid_timeout" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -371,6 +422,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Масштаб от 65 до 200%"
+          }
+        }
+      }
+    },
+    "core_key_required" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This provider needs its API key. Open Settings › Models and enter it."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этому провайдеру нужен API-ключ. Откройте Настройки › Модели и введите его."
           }
         }
       }

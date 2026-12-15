@@ -98,7 +98,7 @@ struct Composer: View {
         HStack(spacing: 0) {
             ActionButton("plus", label: uiString("examples", table: .composer), tint: Dusk.secondary) { show(.prompts) }
             picker("cpu", s.model) { show(s.remote ? .model : .provider) }
-            picker("gauge", effortTitle(s.settings.effort)) { show(.effort) }
+            picker("gauge", effortTitle(s.effort)) { show(.effort) }
         }
         .padding(.trailing, 48)
     }
@@ -126,6 +126,9 @@ struct Composer: View {
 /// The name of a reasoning effort from `Settings.efforts`; an unknown value as it is.
 func effortTitle(_ effort: String) -> String {
     switch effort {
+    case "default": uiString("effort_default", table: .settings)
+    case "off": uiString("effort_off", table: .settings)
+    case "minimal": uiString("effort_minimal", table: .settings)
     case "low": uiString("effort_low", table: .composer)
     case "medium": uiString("effort_medium", table: .composer)
     case "high": uiString("effort_high", table: .composer)

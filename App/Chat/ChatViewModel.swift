@@ -1,7 +1,6 @@
 import DuskCore
 import Foundation
 import Observation
-import Security
 
 /// The state every view reads and the only way views change it.
 ///
@@ -11,12 +10,15 @@ import Security
 @MainActor @Observable
 final class ChatViewModel {
     @ObservationIgnored private let engine: Engine
-    @ObservationIgnored private let secrets: any SecretStore
     @ObservationIgnored private let database: String
 
     let runs: AgentRuns
     let console: Console
     let commands: CommandGate
+    /// Provider keys in the Keychain.
+    let keys: ProviderKeys
+    /// Model lists by endpoint, and the models picked lately.
+    let catalog = ModelCatalog()
 
     /// nil until the database is open. A failed open leaves it nil with `error` set.
     private(set) var state: Snapshot?
@@ -40,11 +42,12 @@ final class ChatViewModel {
     var draft: String { state.flatMap { drafts[$0.active] } ?? "" }
 
     /// `preferences` nil keeps the command mode in memory only (tests).
-    init(engine: Engine = Engine(dependencies: .live(sealer: { try DatabaseKey().sealer() }, folders: .app)),
+    init(engine: Engine = Engine(dependencies: .live(sealer: { try DatabaseKey().sealer() }, prompts: PromptFiles.library,
+                                                     instructions: { PromptFiles.instructions($0) }, folders: .app)),
          secrets: any SecretStore = KeychainSecretStore(), preferences: ProtectedPreferences? = ProtectedPreferences(),
          database: String? = nil, runs: AgentRuns = AgentRuns()) {
         self.engine = engine
-        self.secrets = secrets
+        keys = ProviderKeys(secrets: secrets)
         self.runs = runs
         self.database = database ?? URL.applicationSupportDirectory.appending(path: "dusk.db").path(percentEncoded: false)
         if preferences != nil { InstallMarker.purgeLeftovers(database: self.database) }
@@ -153,6 +156,20 @@ final class ChatViewModel {
         try await engine.models(endpoint: endpoint, key: key)
     }
 
+    // MARK: Prompts
+
+    func prompts() async -> PromptCatalog {
+        await engine.prompts()
+    }
+
+    func savePrompt(_ prompt: Prompt) async throws {
+        try await engine.savePrompt(prompt)
+    }
+
+    func deletePrompt(_ prompt: Prompt) async throws {
+        try await engine.deletePrompt(prompt.kind, name: prompt.name)
+    }
+
     /// Parse answer text for display. Safe to call off the main actor.
     nonisolated func markdown(_ text: String) -> [MarkdownBlock] {
         engine.markdown(text)
@@ -218,53 +235,28 @@ final class ChatViewModel {
     }
 
     private func apply(_ request: Request) async throws -> Snapshot {
-        let previous = state
-        var command = request
-        if case let .configure(settings, remote, key) = request, !remote {
-            var settings = settings
-            settings.rememberProvider = false
-            command = .configure(settings: settings, remote: remote, key: key)
-        }
-        if case let .configure(settings, _, key) = command, settings.rememberProvider, key == nil,
-           let previous, previous.hasKey, !previous.settings.rememberProvider {
-            throw Failure(message: uiString("reenter_key", table: .settings))
-        }
-        let next = try await exchange(command)
-        if case .open = command, next.settings.rememberProvider, !next.remote {
+        let next = try await exchange(request)
+        switch request {
+        case .open:
             do {
-                let endpoint = next.settings.endpoint
-                guard let key = try secrets.secret(Self.secretName, endpoint: endpoint)
-                    ?? ProviderVault().adopt(endpoint: endpoint, into: secrets, name: Self.secretName) else {
-                    throw SecretFailure.store(errSecItemNotFound)
-                }
-                return try await engine.execute(.configure(settings: next.settings, remote: true, key: key))
+                return try await keys.restore(next, engine: engine)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
                 self.error = uiString("restore_failed", table: .settings)
-                return try await engine.execute(.configure(settings: forgetting(next.settings), remote: false, key: nil))
+                return try await engine.execute(.refresh)
             }
-        }
-        if case let .configure(_, _, key) = command {
-            do {
-                if next.settings.rememberProvider {
-                    if key != nil || previous?.settings.rememberProvider != true
-                        || previous?.settings.endpoint != next.settings.endpoint {
-                        try secrets.save(key ?? "", name: Self.secretName, endpoint: next.settings.endpoint)
-                    }
-                } else if previous?.settings.rememberProvider == true {
-                    try secrets.delete(Self.secretName)
-                }
-            } catch {
-                self.error = uiString("key_failed", table: .settings)
-                return try await engine.execute(.configure(settings: forgetting(next.settings), remote: false, key: nil))
-            }
+        case let .saveProvider(profile, key?) where !key.isEmpty:
+            // The engine has the key for this session either way; only the next launch
+            // would miss it.
+            do { try keys.save(key, for: profile) } catch { self.error = uiString("key_failed", table: .settings) }
+        case let .forgetProvider(id):
+            do { try keys.forget(id) } catch { self.error = uiString("key_failed", table: .settings) }
+        default:
+            break
         }
         return next
     }
-
-    /// The Keychain name of the provider key.
-    private static let secretName = SecretBinding.provider("default")
 
     private func publish(_ next: Snapshot) async {
         show(next)
@@ -308,7 +300,7 @@ final class ChatViewModel {
 
     private func needsDiscovery(_ request: Request, _ previous: Snapshot?, _ next: Snapshot) -> Bool {
         switch request {
-        case .open:
+        case .open, .saveProvider, .selectProvider:
             return true
         case let .configure(_, _, key):
             return key != nil || previous?.remote != next.remote || previous?.settings.endpoint != next.settings.endpoint
@@ -320,26 +312,16 @@ final class ChatViewModel {
 
     private func changesEstimate(_ request: Request) -> Bool {
         switch request {
-        case .context, .pin, .saveProject, .attach, .forgetProject, .configure: true
+        case .context, .pin, .saveProject, .attach, .forgetProject, .configure, .saveProvider, .selectProvider,
+             .forgetProvider: true
         default: false
         }
-    }
-
-    private func forgetting(_ settings: Settings) -> Settings {
-        var settings = settings
-        settings.rememberProvider = false
-        return settings
-    }
-
-    private struct Failure: Error {
-        let message: String
     }
 
     /// The text to show for an error: the diagnostic code, the view model's own message, or
     /// the system's description.
     private static func message(_ error: any Error) -> String? {
         if let error = error as? DuskError { return error.code }
-        if let error = error as? Failure { return error.message }
         let text = error.localizedDescription
         return text.isEmpty ? nil : text
     }

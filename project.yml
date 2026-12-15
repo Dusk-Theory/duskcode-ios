@@ -66,6 +66,11 @@ targets:
             CFBundleTypeRole: Editor
             CFBundleURLSchemes: [duskcode]
         LSApplicationQueriesSchemes: [shortcuts, ashell]
+        # Plain http only to a model server on the user's own network (decision D4); the
+        # core checks the profile, the host and every resolved address first.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Duskcode connects to a model server on your network, such as LM Studio or Ollama, only when you add one.
         # A turn keeps running after the app leaves the screen (Background/AgentRuns).
         UIBackgroundModes: [processing]
         BGTaskSchedulerPermittedIdentifiers: [dev.duskcode.ios.agent]

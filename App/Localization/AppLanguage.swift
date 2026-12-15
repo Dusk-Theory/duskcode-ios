@@ -96,6 +96,9 @@ extension Snapshot {
         return title.isBlank ? uiString("new_chat", table: .chat) : title
     }
 
-    /// The connected model, or "Connect".
-    var model: String { remote ? settings.remoteModel : uiString("connect", table: .chat) }
+    /// The model of the active chat (its own or the default), or "Connect".
+    var model: String {
+        guard remote else { return uiString("connect", table: .chat) }
+        return policy.model ?? settings.profiles.first { $0.id == policy.provider }?.model ?? settings.remoteModel
+    }
 }
