@@ -50,7 +50,10 @@ struct SettingsPanel: View {
     // MARK: Menu
 
     private var menu: some View {
-        List(selection: width == .regular ? $selection : .constant(nil)) {
+        // Only the iPad sidebar selects. A list with any selection binding, even a constant
+        // one, takes the tap of a `NavigationLink(value:)` as a selection, so on iPhone the
+        // link would never push.
+        List(selection: width == .regular ? $selection : nil) {
             Group {
                 if query.isBlank {
                     ForEach(SettingsGroup.allCases, id: \.self) { group in
