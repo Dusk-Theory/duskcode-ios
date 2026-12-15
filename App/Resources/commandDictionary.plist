@@ -58,13 +58,6 @@
 		<string>ACEHILNPRVXafghinorstuvwx</string>
 		<string>file</string>
 	</array>
-	<key>chown</key>
-	<array>
-		<string>files.framework/files</string>
-		<string>chown_main</string>
-		<string>fhHLPRv</string>
-		<string>file</string>
-	</array>
 	<key>cksum</key>
 	<array>
 		<string>files.framework/files</string>
@@ -98,13 +91,6 @@
 		<string>shell.framework/shell</string>
 		<string>date_main</string>
 		<string>d:f:jnRr:t:uv:</string>
-		<string>no</string>
-	</array>
-	<key>df</key>
-	<array>
-		<string>files.framework/files</string>
-		<string>df_main</string>
-		<string>abgHhiklmnPT:t:</string>
 		<string>no</string>
 	</array>
 	<key>diff</key>
@@ -204,13 +190,6 @@
 		<string>head_main</string>
 		<string>n:c:</string>
 		<string>file</string>
-	</array>
-	<key>id</key>
-	<array>
-		<string>shell.framework/shell</string>
-		<string>id_main</string>
-		<string>AFGMPagnpru</string>
-		<string>no</string>
 	</array>
 	<key>link</key>
 	<array>
@@ -440,13 +419,6 @@
 	<array>
 		<string>shell.framework/shell</string>
 		<string>unsetenv_main</string>
-		<string></string>
-		<string>no</string>
-	</array>
-	<key>uptime</key>
-	<array>
-		<string>shell.framework/shell</string>
-		<string>w_main</string>
 		<string></string>
 		<string>no</string>
 	</array>

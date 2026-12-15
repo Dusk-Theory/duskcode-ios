@@ -18,8 +18,9 @@
 #     curl_ios and tar frameworks that ios_system loads by name (commandDictionary.plist);
 #   - the ios_system, files, shell, text and awk frameworks are the verified prebuilt
 #     release of ios_system v3.0.6 with a privacy manifest added;
+#   - the curl tool's object files are checked for mutable state that is not thread-local;
 #   - every framework binary is scanned for required-reason APIs, and the build fails when
-#     its manifest does not declare one it uses.
+#     its manifest does not declare one it uses or the scan itself fails.
 #
 # Environment:
 #   DUSK_NATIVE_WORK   work directory (default: $TMPDIR/duskcode-native); never the repo
@@ -78,12 +79,12 @@ prebuilt_sha256() {
 privacy_reasons() {
     case $1 in
         ios_system) echo "UserDefaults:CA92.1 FileTimestamp:C617.1" ;;
-        files | shell | text) echo "FileTimestamp:C617.1,DDA9.1 DiskSpace:85F4.1" ;;
+        files | shell | text) echo "FileTimestamp:C617.1 DiskSpace:85F4.1" ;;
         awk) echo "" ;;
         openssl) echo "FileTimestamp:C617.1" ;;
         libssh2) echo "" ;;
         curl_ios) echo "FileTimestamp:C617.1" ;;
-        tar) echo "FileTimestamp:C617.1,DDA9.1" ;;
+        tar) echo "FileTimestamp:C617.1" ;;
         *) die "no privacy reasons for $1" ;;
     esac
 }
@@ -586,36 +587,49 @@ build_tar() {
 
 # --- Checks ----------------------------------------------------------------------------------
 
-# Required-reason API categories a binary uses (Apple's list, "Describing use of required
-# reason API").
+# Required-reason API categories a binary uses, from Apple's list ("Describing use of
+# required reason API" and NSPrivacyAccessedAPIType): C functions and Foundation constants
+# from its undefined symbols, Objective-C selectors from its strings. Prints one category per
+# line; fails when the binary cannot be read, so that a scan error never passes as "none".
 used_categories() {
     local bin=$1 undef text
     # shellcheck disable=SC2016 # a literal $ in the symbol suffix
-    undef=$(nm -u -arch all "$bin" 2>/dev/null | sed 's/\$INODE64$//' | sort -u)
-    text=$(strings -a "$bin")
-    has() { grep -Eq "^_($1)\$" <<<"$undef"; }
-    if has 'stat|fstat|lstat|fstatat|getattrlist|getattrlistbulk|fgetattrlist|getattrlistat'; then
+    undef=$(nm -u -arch all "$bin" | sed 's/\$INODE64$//' | sort -u) || return 1
+    text=$(strings -a "$bin") || return 1
+    [ -n "$undef" ] || return 1 # every framework binary imports something
+    sym() { grep -Eq "^_($1)\$" <<<"$undef"; }
+    swift() { grep -Eq "$1" <<<"$undef"; }
+    selector() { grep -Eqx "$1" <<<"$text"; }
+    if sym 'stat|fstat|lstat|fstatat|getattrlist|getattrlistbulk|fgetattrlist|getattrlistat' ||
+        sym 'NSFileCreationDate|NSFileModificationDate|NSURLCreationDateKey|NSURLContentModificationDateKey' ||
+        swift 'URLResourceValuesV(12creationDate|23contentModificationDate)' ||
+        selector 'fileModificationDate|attributesOfItemAtPath:error:'; then
         echo FileTimestamp
     fi
-    if has 'statfs|statvfs|fstatfs|fstatvfs|getattrlist|fgetattrlist|getattrlistat'; then
+    if sym 'statfs|statvfs|fstatfs|fstatvfs|getattrlist|fgetattrlist|getattrlistat' ||
+        sym 'NSFileSystemFreeSize|NSFileSystemSize|NSURLVolume(Available|Total)Capacity[A-Za-z]*Key' ||
+        swift 'URLResourceValuesV[0-9]+volume(Available|Total)Capacity' ||
+        selector 'attributesOfFileSystemForPath:error:'; then
         echo DiskSpace
     fi
-    if has mach_absolute_time || grep -qx systemUptime <<<"$text"; then
+    if sym mach_absolute_time || selector systemUptime; then
         echo SystemBootTime
     fi
-    if grep -q NSUserDefaults <<<"$undef"; then
+    # shellcheck disable=SC2016 # a literal $ in the class symbol
+    if sym 'OBJC_CLASS_\$_NSUserDefaults' || selector 'NSUserDefaults'; then
         echo UserDefaults
     fi
-    if grep -qx activeInputModes <<<"$text"; then
+    if selector activeInputModes; then
         echo ActiveKeyboards
     fi
 }
 
 check_privacy() {
-    local name=$1 sdk bin category
+    local name=$1 sdk bin categories category
     for sdk in $PLATFORMS; do
         bin=$(framework_dir "$sdk" "$name")/$name
-        for category in $(used_categories "$bin"); do
+        categories=$(used_categories "$bin") || die "cannot scan $bin for required-reason APIs"
+        for category in $categories; do
             case " $(privacy_reasons "$name") " in
                 *" $category:"*) ;;
                 *) die "$name uses NSPrivacyAccessedAPICategory$category but does not declare it" ;;
