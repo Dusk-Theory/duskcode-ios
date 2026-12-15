@@ -1,139 +1,322 @@
-// The draft field (`vm.draft`, `vm.edit`), send and stop, and the model / effort / examples
-// pickers that open sheets through `show`.
+// The message box as the original lays it out: one card (radius 16) with the pastes, the
+// field and a row [+] [access] … [history] [context ring] [send/stop]; under it [project] …
+// [model]. On iPad the history and the ring stand in side columns. Typed during a turn, a
+// message waits in a queue and goes when the turn ends. `/commands` open the app's own
+// places; nothing typed here reaches a shell.
 import DuskCore
 import SwiftUI
+import UIKit
 
 struct Composer: View {
     let vm: ChatViewModel
     let s: Snapshot
     let show: (Page) -> Void
 
-    /// With the software keyboard up the composer shrinks to the field and the send button.
-    @Environment(\.keyboardShown) private var compact
-    @FocusState private var focused: Bool
+    /// With the software keyboard up the row under the card makes way on iPhone.
+    @Environment(\.keyboardShown) private var keyboard
+    @Environment(\.horizontalSizeClass) private var width
+    @State private var focused = false
+    @State private var cursor = 0
+    @State private var height: CGFloat = 44
+    @State private var history = false
+    @State private var attachNotice = false
+
+    private var store: ComposerStore { .shared }
+    private var chat: Int64 { s.active }
+    private var busy: Bool { s.generating != nil }
+    private var side: Bool { width == .regular }
+    private var under: Bool { side || !keyboard }
 
     var body: some View {
-        let busy = s.generating != nil
-        let enabled = busy || !vm.draft.isBlank
-        let shape = RoundedRectangle(cornerRadius: 22)
-        ZStack(alignment: .bottomTrailing) {
-            VStack(spacing: 0) {
-                field
-                    .padding(.leading, 7)
-                    .padding(.trailing, compact ? 48 : 5)
-                if !compact { pickers }
+        let outbox = store.outbox(chat)
+        VStack(spacing: 0) {
+            if !outbox.isEmpty {
+                OutboxList(items: outbox.items, edit: editQueued, sendNow: sendNow,
+                           remove: { _ = store.remove($0, chat: chat) })
             }
-            Button {
-                if busy {
-                    vm.execute(.stop)
-                } else if !s.remote {
-                    show(.provider)
-                } else {
-                    vm.execute(.send(text: vm.draft))
-                }
-            } label: {
-                ZStack {
-                    Circle().fill(enabled ? Dusk.amber : Dusk.raised).frame(width: 38, height: 38)
-                    if busy {
-                        RoundedRectangle(cornerRadius: 3).fill(Dusk.panel).frame(width: 14, height: 14)
-                    } else {
-                        Glyph("arrow_up", size: 22, color: enabled ? Dusk.panel : Dusk.muted)
+            HStack(alignment: .bottom, spacing: 6) {
+                if side { historyButton.padding(.bottom, under ? 46 : 2).frame(width: 44) }
+                VStack(spacing: 0) {
+                    card
+                    if under {
+                        HStack(spacing: 0) {
+                            ProjectChip(s: s, show: show)
+                            Spacer(minLength: 8)
+                            ModelChipSlot(s: s, show: show)
+                        }
+                        .padding(.horizontal, 2)
                     }
                 }
-                .frame(width: 48, height: 48)
-                .contentShape(Circle())
+                if side { ring.padding(.bottom, under ? 46 : 2).frame(width: 44) }
             }
-            .buttonStyle(.plain)
-            .disabled(!enabled)
-            .keyboardShortcut(.return, modifiers: .command)
-            .accessibilityLabel(uiString(busy ? "stop" : "send", table: .common))
+            .padding(EdgeInsets(top: 4, leading: side ? 6 : 12, bottom: keyboard ? 4 : 6, trailing: side ? 6 : 12))
         }
-        .padding(compact ? 2 : 6)
-        .background(Dusk.surface, in: shape)
-        .overlay(shape.strokeBorder(focused ? Dusk.amber.opacity(0.64) : Dusk.ink.opacity(0.16), lineWidth: 1))
-        .padding(EdgeInsets(top: 4, leading: 12, bottom: compact ? 4 : 10, trailing: 12))
-        .animation(.easeOut(duration: 0.18), value: compact)
-        .animation(.easeOut(duration: 0.18), value: focused)
-        .animation(.easeOut(duration: 0.18), value: enabled)
+        .animation(.easeOut(duration: 0.18), value: keyboard)
+        .animation(.easeOut(duration: 0.18), value: outbox.items.count)
+        .sheet(isPresented: $history) { HistorySheet(s: s) }
+        .alert(uiString("attachments_soon", table: .composer), isPresented: $attachNotice) {
+            Button(uiString("close", table: .common), role: .cancel) {}
+        }
+        .onChange(of: vm.draft) { _, text in store.setText(text, chat: chat) }
+        .onChange(of: s.active, initial: true) { restoreDraft() }
+        .onChange(of: s.generating) { _, running in
+            if running == nil { sendQueued() }
+        }
     }
 
-    /// A hidden copy of the draft gives the height (one line up to three with the keyboard,
-    /// five without); the editor lies over it and scrolls beyond that.
-    private var field: some View {
-        let draft = vm.draft
-        return Text(draft.isEmpty || draft.hasSuffix("\n") ? draft + " " : draft)
-            .font(Dusk.text(16))
-            .lineSpacing(3)
-            .lineLimit(compact ? 3 : 5)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 14)
-            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-            .hidden()
-            .overlay {
-                TextEditor(text: Binding(get: { vm.draft }, set: { vm.edit($0) }))
-                    .font(Dusk.text(16))
-                    .lineSpacing(3)
-                    .foregroundStyle(Dusk.ink)
-                    .tint(Dusk.amber)
-                    .scrollContentBackground(.hidden)
-                    .focused($focused)
-                    .padding(.vertical, 6)
-                    .accessibilityIdentifier("draft")
-                    .accessibilityLabel(uiString("ask_code", table: .composer))
+    // MARK: Card
+
+    private var card: some View {
+        let shape = RoundedRectangle(cornerRadius: 16)
+        let pastes = store.pastes(chat)
+        let suggestions = suggestions
+        return VStack(spacing: 0) {
+            if !pastes.isEmpty { PasteChips(pastes: pastes) { store.removePaste(at: $0, chat: chat) } }
+            field
+            HStack(spacing: 2) {
+                ComposerPlus(attach: { _ in attachNotice = true }, paste: pasteClipboard, examples: { show(.prompts) })
+                AccessChipSlot(s: s, vm: vm, show: show)
+                Spacer(minLength: 4)
+                if !side {
+                    historyButton
+                    ring
+                }
+                sendButtons
             }
+            .padding(.horizontal, 4)
+            .padding(.bottom, 4)
+        }
+        .background(Dusk.surface, in: shape)
+        .overlay(shape.strokeBorder(focused ? Dusk.amber.opacity(0.5) : Dusk.ink.opacity(0.14), lineWidth: 1))
+        .shadow(color: focused ? Dusk.amber.opacity(0.14) : .clear, radius: 9)
+        .overlay(alignment: .topLeading) {
+            if !suggestions.isEmpty {
+                SuggestionMenu(items: suggestions, choose: choose)
+                    .alignmentGuide(.top) { $0[.bottom] + 6 }
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.18), value: focused)
+    }
+
+    private var field: some View {
+        ComposerField(text: Binding(get: { vm.draft }, set: { vm.edit($0) }), cursor: $cursor, height: $height,
+                      focused: $focused, maxLines: keyboard && !side ? 5 : 10, keys: keys)
+            .frame(height: height)
+            .padding(.horizontal, 10)
+            .padding(.top, 2)
             .overlay(alignment: .topLeading) {
-                if draft.isEmpty {
+                if vm.draft.isEmpty {
                     Text(uiString("ask_code", table: .composer))
                         .font(Dusk.text(16))
                         .foregroundStyle(Dusk.muted)
-                        .padding(.leading, 5)
-                        .padding(.top, 14)
+                        .padding(.leading, 14)
+                        .padding(.top, 12)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
             }
     }
 
-    private var pickers: some View {
-        HStack(spacing: 0) {
-            ActionButton("plus", label: uiString("examples", table: .composer), tint: Dusk.secondary) { show(.prompts) }
-            picker("cpu", s.model) { show(s.remote ? .model : .provider) }
-            picker("gauge", effortTitle(s.effort)) { show(.effort) }
-        }
-        .padding(.trailing, 48)
+    private var keys: ComposerField.Keys {
+        ComposerField.Keys(
+            send: submit,
+            paste: { store.takePaste($0, chat: chat) },
+            tab: {
+                guard let first = suggestions.first else { return false }
+                choose(first)
+                return true
+            },
+            escape: { focused = false },
+            upOnEmpty: {
+                guard let text = store.popLast(chat) else { return false }
+                vm.edit(text)
+                return true
+            })
     }
 
-    private func picker(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                Glyph(icon, size: 17, color: Dusk.secondary)
-                Text(label)
-                    .font(Dusk.text(13))
-                    .foregroundStyle(Dusk.ink)
-                    .lineLimit(1)
-                Glyph("caret_down", size: 12, color: Dusk.muted)
+    // MARK: Controls
+
+    private var ring: some View {
+        ContextRing(meter: ContextMeter(used: (vm.estimate ?? s.usage).total, limit: s.settings.autoLimit)) {
+            show(.context)
+        }
+    }
+
+    @ViewBuilder private var historyButton: some View {
+        if s.messages.count > 1 {
+            Button { history = true } label: {
+                Glyph(symbol: "clock.arrow.circlepath", size: 18, color: Dusk.secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
-            .padding(.horizontal, 4)
-            .frame(minHeight: 48)
-            .contentShape(RoundedRectangle(cornerRadius: 8))
+            .buttonStyle(.plain)
+            .duskHover()
+            .accessibilityLabel(uiString("message_history", table: .chat))
+            .accessibilityIdentifier("history")
+        }
+    }
+
+    /// Send; Stop while a turn runs and nothing is typed; with text during a turn, Send
+    /// queues it and a quiet Stop stands beside.
+    @ViewBuilder private var sendButtons: some View {
+        let typed = !Draft(text: vm.draft, pastes: store.pastes(chat)).isEmpty
+        if busy, typed {
+            Button { vm.execute(.stop) } label: {
+                RoundedRectangle(cornerRadius: 2.5).fill(Dusk.secondary).frame(width: 11, height: 11)
+                    .frame(width: 32, height: 32)
+                    .background(Dusk.raised, in: Circle())
+                    .frame(width: 40, height: 44)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(uiString("stop", table: .common))
+        }
+        Button {
+            if busy, !typed { vm.execute(.stop) } else { submit() }
+        } label: {
+            ZStack {
+                Circle().fill(typed || busy ? Dusk.amber : Dusk.raised).frame(width: 36, height: 36)
+                if busy, !typed {
+                    RoundedRectangle(cornerRadius: 3).fill(Dusk.onAccent).frame(width: 13, height: 13)
+                } else {
+                    Glyph("arrow_up", size: 20, color: typed ? Dusk.onAccent : Dusk.muted)
+                    if busy {
+                        Glyph(symbol: "clock.fill", size: 10, color: Dusk.onAccent).offset(x: 11, y: 11)
+                    }
+                }
+            }
+            .frame(width: 44, height: 44)
+            .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .duskHover()
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .disabled(!typed && !busy)
+        .accessibilityLabel(busy && typed ? uiString("queue", table: .composer)
+            : uiString(busy ? "stop" : "send", table: .common))
+        .accessibilityIdentifier("send")
     }
-}
 
-/// The name of a reasoning effort from `Settings.efforts`; an unknown value as it is.
-func effortTitle(_ effort: String) -> String {
-    switch effort {
-    case "default": uiString("effort_default", table: .settings)
-    case "off": uiString("effort_off", table: .settings)
-    case "minimal": uiString("effort_minimal", table: .settings)
-    case "low": uiString("effort_low", table: .composer)
-    case "medium": uiString("effort_medium", table: .composer)
-    case "high": uiString("effort_high", table: .composer)
-    case "xhigh": uiString("effort_xhigh", table: .composer)
-    case "max": uiString("effort_max", table: .composer)
-    default: effort
+    // MARK: Suggestions
+
+    private var suggestions: [Suggestion] {
+        guard focused else { return [] }
+        let text = vm.draft
+        let commands = SlashCommand.matches(text)
+        if !commands.isEmpty { return commands.map { Suggestion(kind: .command, value: $0) } }
+        guard let word = Mention.word(in: text, cursor: cursor) else { return [] }
+        let names = s.projects.map(\.name).filter { !$0.isEmpty && $0.allSatisfy(Mention.isNameCharacter) }
+        return Mention.matches(word.typed, names: names).map { Suggestion(kind: .mention(word.range), value: $0) }
+    }
+
+    private func choose(_ suggestion: Suggestion) {
+        switch suggestion.kind {
+        case .command:
+            let text = suggestion.value + " "
+            vm.edit(text)
+            cursor = text.utf16.count
+        case let .mention(range):
+            guard range.upperBound <= vm.draft.endIndex else { return }
+            let done = Mention.complete(vm.draft, range: range, name: suggestion.value)
+            vm.edit(done.text)
+            cursor = done.cursor
+        }
+    }
+
+    // MARK: Sending
+
+    private func submit() {
+        let draft = Draft(text: vm.draft, pastes: store.pastes(chat))
+        guard !draft.isEmpty else { return }
+        if draft.pastes.isEmpty, let command = SlashCommand.parse(draft.text) {
+            vm.edit("")
+            run(command)
+            return
+        }
+        guard s.remote else {
+            show(.provider)
+            return
+        }
+        let text = draft.flat()
+        let chat = chat
+        if busy {
+            if store.enqueue(text, chat: chat) {
+                vm.edit("")
+                store.clear(chat)
+            }
+            return
+        }
+        let typed = vm.draft
+        vm.execute(.send(text: text)) { [vm] in
+            if vm.draft == typed { vm.edit("") }
+            if !draft.pastes.isEmpty { store.clear(chat) }
+        }
+    }
+
+    /// The turn ended: the first queued message goes, unless the turn failed.
+    private func sendQueued() {
+        guard vm.error == nil, s.remote, let text = store.popNext(chat) else { return }
+        vm.execute(.send(text: text))
+    }
+
+    private func editQueued(_ id: Int) {
+        guard let text = store.remove(id, chat: chat) else { return }
+        vm.edit([vm.draft, text].filter { !$0.isBlank }.joined(separator: "\n"))
+        focused = true
+    }
+
+    /// The message goes first: it is sent now, or the running turn is stopped and it follows.
+    private func sendNow(_ id: Int) {
+        store.promote(id, chat: chat)
+        if busy {
+            vm.execute(.stop)
+        } else {
+            sendQueued()
+        }
+    }
+
+    private func run(_ command: SlashCommand) {
+        switch command {
+        case .new: vm.execute(.new)
+        case let .model(name):
+            if let name, s.remote {
+                var settings = s.settings
+                settings.remoteModel = name
+                vm.execute(.configure(settings: settings, remote: true, key: nil))
+            } else {
+                show(s.remote ? .model : .provider)
+            }
+        case let .effort(level):
+            if let level, Settings.efforts.contains(level) {
+                var settings = s.settings
+                settings.effort = level
+                vm.execute(.configure(settings: settings, remote: s.remote, key: nil))
+            } else {
+                show(.effort)
+            }
+        case .context: show(.context)
+        case .history: history = true
+        case .settings: show(.settings)
+        case .projects: show(.projects)
+        case .rename: show(.rename)
+        case .terminal: show(.terminal)
+        case .changes: show(.changes)
+        }
+    }
+
+    // MARK: Drafts
+
+    /// A chat shown again (or after a relaunch) gets its stored draft back.
+    private func restoreDraft() {
+        guard vm.draft.isEmpty else { return }
+        let stored = store.storedText(chat)
+        if !stored.isEmpty { vm.edit(stored) }
+    }
+
+    private func pasteClipboard() {
+        guard let text = UIPasteboard.general.string, !text.isEmpty else { return }
+        if !store.takePaste(text, chat: chat) {
+            vm.edit(vm.draft + text)
+        }
+        focused = true
     }
 }
