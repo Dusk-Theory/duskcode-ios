@@ -279,7 +279,7 @@ private struct CodeCard: View, Equatable {
                 }
                 .buttonStyle(.plain)
                 if !streaming, shells.contains(language.lowercased()),
-                   !code.isBlank, code.count <= 8192 {
+                   !code.isBlank, code.count <= Limits.command {
                     ActionButton("play", label: uiString("run_block", table: .chat), tint: console.busy ? Dusk.muted : Dusk.mint) {
                         confirm = true
                     }

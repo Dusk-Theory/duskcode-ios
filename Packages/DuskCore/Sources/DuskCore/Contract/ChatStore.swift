@@ -62,7 +62,7 @@ public protocol ChatStore: AnyObject, Sendable {
     /// `project.id == 0`: create and attach to `chat` (`dusk.duplicate_project` when the same
     /// shell and path exist). Otherwise update name and note of the project with that id,
     /// path and shell (`dusk.stale` when none). `dusk.invalid_project` for a blank or
-    /// overlong name, an overlong note or a path with empty, "." or ".." components or
+    /// overlong name, a note over `Limits.noteCharacters` or a path with empty, "." or ".." components or
     /// control characters; limits as in `save_project`.
     func saveProject(chat: Int64, project: Project) throws
     /// Delete a project. Its chats stay and lose the attachment.
@@ -70,6 +70,6 @@ public protocol ChatStore: AnyObject, Sendable {
     /// The chat's context policy, `Policy.default` when none was stored.
     func policy(chat: Int64) throws -> Policy
     /// `dusk.invalid_limits` unless turns is -1...10000, threshold is 0 or 50...95 and the
-    /// note is at most 64000 bytes.
+    /// note is at most `Limits.noteCharacters` characters.
     func setPolicy(chat: Int64, policy: Policy) throws
 }

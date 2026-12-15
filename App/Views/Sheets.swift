@@ -312,7 +312,7 @@ private struct ContextPanel: View {
         }
         ContextSummary(s: s, vm: vm, policy: policy) { policy = $0 }
         SheetField(label: uiString("chat_notes", table: .context),
-                   value: Binding(get: { policy.note }, set: { policy.note = String($0.prefix(12000)) }), multiline: true)
+                   value: Binding(get: { policy.note }, set: { policy.note = String($0.prefix(Limits.noteCharacters)) }), multiline: true)
         Hint(uiString("context_policy_hint", table: .context))
         SaveButton(enabled: policy != s.policy) { run(.context(chat: s.active, policy: policy)) }
         Hint(uiString("context_hint", table: .context))

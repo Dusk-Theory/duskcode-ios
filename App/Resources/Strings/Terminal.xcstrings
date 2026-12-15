@@ -349,13 +349,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enter up to 8,192 characters."
+            "value" : "Enter up to %1$@ characters."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Введите до 8192 символов"
+            "value" : "Введите до %1$@ символов"
           }
         }
       }

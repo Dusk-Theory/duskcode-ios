@@ -123,7 +123,7 @@ private struct ProjectEditor: View {
                 .padding(.vertical, 6)
         }
         SheetField(label: uiString("project_instructions", table: .projects),
-                   value: Binding(get: { note }, set: { note = String($0.prefix(12000)) }), multiline: true)
+                   value: Binding(get: { note }, set: { note = String($0.prefix(Limits.noteCharacters)) }), multiline: true)
         Hint(uiString("instructions_hint", table: .projects))
         if let failure {
             Text(diagnostic(failure)).font(Dusk.text(15)).foregroundStyle(Dusk.red).padding(.horizontal, 6)

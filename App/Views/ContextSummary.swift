@@ -31,9 +31,11 @@ struct ContextSummary: View {
                 }
                 if let preview = summary {
                     SheetField(label: uiString("summary_preview", table: .context),
-                               value: Binding(get: { preview }, set: { summary = String($0.prefix(12000)) }), multiline: true)
+                               value: Binding(get: { preview }, set: { summary = String($0.prefix(Limits.noteCharacters)) }), multiline: true)
                     let combined = [policy.note, preview].filter { !$0.isBlank }.joined(separator: "\n\n")
-                    if combined.count > 12000 { Hint(uiString("notes_long", table: .context)) }
+                    if combined.count > Limits.noteCharacters {
+                        Hint(uiString("notes_long", table: .context, uiNumber(Limits.noteCharacters)))
+                    }
                     SheetLink(uiString("use_summary", table: .context)) {
                         var next = policy
                         next.turns = 3
@@ -41,14 +43,14 @@ struct ContextSummary: View {
                         update(next)
                         summary = nil
                     }
-                    .disabled(preview.isBlank || combined.count > 12000)
+                    .disabled(preview.isBlank || combined.count > Limits.noteCharacters)
                     SheetLink(uiString("cancel", table: .common)) { summary = nil }
                 }
             }
             .task(id: requesting) {
                 guard requesting else { return }
                 do {
-                    summary = String(try await vm.summarize(s).prefix(12000))
+                    summary = String(try await vm.summarize(s).prefix(Limits.noteCharacters))
                 } catch is CancellationError {
                 } catch {
                     let message = (error as? DuskError)?.code ?? error.localizedDescription

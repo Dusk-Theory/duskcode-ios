@@ -196,13 +196,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shorten the notes and summary to 12,000 characters in total."
+            "value" : "Shorten the notes and summary to %1$@ characters in total."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сократите заметки и сводку до 12 000 символов в сумме."
+            "value" : "Сократите заметки и сводку до %1$@ символов в сумме."
           }
         }
       }

@@ -81,7 +81,7 @@ struct TerminalPanel: View {
             SheetField(label: uiString("command", table: .terminal), value: $console.draft, multiline: true, code: true,
                        placeholder: "pwd && ls -la")
                 .onChange(of: console.draft) { _, text in
-                    if text.count > 8192 { console.draft = String(text.prefix(8192)) }
+                    if text.count > Limits.command { console.draft = String(text.prefix(Limits.command)) }
                 }
             HStack {
                 SheetLink(uiString("environment", table: .terminal), action: settings)

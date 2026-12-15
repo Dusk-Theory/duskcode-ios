@@ -374,7 +374,7 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
     invalid(" ")
     invalid(String(repeating: "x", count: 321))
     invalid(String(repeating: "я", count: 161)) // 322 bytes
-    invalid(note: String(repeating: "x", count: 64001))
+    invalid(note: String(repeating: "x", count: Limits.noteCharacters + 1))
     invalid(path: "")
     invalid(path: "/abs")
     invalid(path: "a/")
@@ -387,8 +387,42 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
     #expect(try store.projects().isEmpty)
     try store.saveProject(chat: 1, project: Project(id: 0, name: String(repeating: "x", count: 320),
         path: "ok/.hidden/a..b/" + String(repeating: "x", count: 496), termux: false,
-        note: String(repeating: "x", count: 64000)))
+        note: String(repeating: "x", count: Limits.noteCharacters)))
     #expect(try store.projects().count == 1)
+}
+
+// MARK: Note limit (12000 characters on write)
+
+@Test func noteLimitCountsCharactersNotBytes() throws {
+    #expect(Limits.noteCharacters == 12_000)
+    let store = try SQLiteStore(path: ":memory:")
+    // 12000 two-byte letters and 12000 flags (8 bytes each) are within the limit.
+    for (index, unit) in ["ж", "🇷🇺"].enumerated() {
+        let note = String(repeating: unit, count: 12_000)
+        try store.saveProject(chat: 1, project: Project(id: 0, name: "P\(index)", path: "p\(index)", termux: false, note: note))
+        try store.setPolicy(chat: 1, policy: Policy(note: note))
+        #expect(try store.policy(chat: 1).note == note)
+    }
+    #expect(try store.projects().map(\.note.count) == [12_000, 12_000])
+    let over = String(repeating: "x", count: 12_001)
+    expectError(.invalidProject) {
+        try store.saveProject(chat: 1, project: Project(id: 0, name: "Q", path: "q", termux: false, note: over))
+    }
+    var project = try store.projects()[0]
+    project.note = over
+    expectError(.invalidProject) { try store.saveProject(chat: 1, project: project) }
+    expectError(.invalidLimits) { try store.setPolicy(chat: 1, policy: Policy(note: over)) }
+    #expect(try store.projects().map(\.note.count) == [12_000, 12_000])
+}
+
+@Test func notesStoredBeforeTheLimitStillLoad() throws {
+    let store = try SQLiteStore(path: ":memory:")
+    let long = String(repeating: "x", count: 64_000)
+    try store.db.execute("INSERT INTO projects(name,path,termux,note) VALUES('Old','old',0,?)", [.text(long)])
+    try store.db.execute("UPDATE chats SET policy=? WHERE id=1",
+                         [.text(#"{"turns":3,"threshold":85,"note":""# + long + #""}"#)])
+    #expect(try store.projects().map(\.note) == [long])
+    #expect(try store.policy(chat: 1).note == long)
 }
 
 @Test func attachChecksChatAndProject() throws {
@@ -411,12 +445,12 @@ private let activity = ActivityStep(command: "pwd", termux: true, path: "demo", 
 @Test func policyValidationAndStorage() throws {
     let store = try SQLiteStore(path: ":memory:")
     for policy in [Policy(turns: -2), Policy(turns: 10001), Policy(threshold: 49), Policy(threshold: 96),
-                   Policy(threshold: 10), Policy(note: String(repeating: "ж", count: 32001))] {
+                   Policy(threshold: 10), Policy(note: String(repeating: "ж", count: Limits.noteCharacters + 1))] {
         expectError(.invalidLimits) { try store.setPolicy(chat: 1, policy: policy) }
     }
     #expect(try store.policy(chat: 1) == .default)
     for policy in [Policy(turns: -1, threshold: 0), Policy(turns: 10000, threshold: 50),
-                   Policy(turns: 0, threshold: 95, note: String(repeating: "x", count: 64000))] {
+                   Policy(turns: 0, threshold: 95, note: String(repeating: "x", count: Limits.noteCharacters))] {
         try store.setPolicy(chat: 1, policy: policy)
         #expect(try store.policy(chat: 1) == policy)
     }

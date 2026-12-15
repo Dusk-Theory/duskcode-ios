@@ -246,12 +246,13 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
     }
 
     /// The checks of `save_project`: byte lengths as Rust's `str::len`, control characters
-    /// as `char::is_control` (general category Cc).
+    /// as `char::is_control` (general category Cc). The note is capped in characters
+    /// (`Limits.noteCharacters`), as the app's field is.
     static func validProject(_ project: Project) -> Bool {
         let path = project.path
         return !project.name.isBlank
             && project.name.utf8.count <= 320
-            && project.note.utf8.count <= 64000
+            && project.note.count <= Limits.noteCharacters
             && path.utf8.count <= 512
             && !path.unicodeScalars.contains { $0.properties.generalCategory == .control }
             && path.split(separator: "/", omittingEmptySubsequences: false)
@@ -295,7 +296,7 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
     public func setPolicy(chat: Int64, policy: Policy) throws {
         guard (-1...10000).contains(policy.turns),
               policy.threshold == 0 || (50...95).contains(policy.threshold),
-              policy.note.utf8.count <= 64000 else { throw DuskError.invalidLimits }
+              policy.note.count <= Limits.noteCharacters else { throw DuskError.invalidLimits }
         try locked {
             _ = try db.execute("UPDATE chats SET policy=? WHERE id=?", [.text(Self.json(policy)), .int(chat)])
         }

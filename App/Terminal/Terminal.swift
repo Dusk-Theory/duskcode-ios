@@ -43,8 +43,8 @@ final class Terminal: Sendable {
             let start = DispatchTime.now()
             let result: ShellResult
             do {
-                guard !command.isBlank, command.count <= 8192 else {
-                    throw ShellFailure(message: uiString("command_size", table: .terminal))
+                guard !command.isBlank, command.count <= Limits.command else {
+                    throw ShellFailure(message: uiString("command_size", table: .terminal, uiNumber(Limits.command)))
                 }
                 result = try await self.shell(command, termux: termux, timeout: timeout, root: root)
             } catch is CancellationError {

@@ -209,7 +209,7 @@ public struct OpenAIProvider: ChatProvider {
         guard let text = (args as? [String: Any])?["command"] as? String else { throw DuskError.missingCommand }
         let hidden: [ClosedRange<UInt32>] = [0x202A...0x202E, 0x2066...0x2069, 0x200B...0x200F]
         let valid = !text.isBlank
-            && text.utf8.count <= 8192
+            && text.utf8.count <= Limits.command
             && !text.unicodeScalars.contains { c in
                 (c.properties.generalCategory == .control && c != "\n") || hidden.contains { $0.contains(c.value) }
             }

@@ -77,6 +77,11 @@ func uiString(_ key: String, table: StringTable, _ arguments: Any...) -> String 
     return String(format: format, arguments: arguments.map { String(describing: $0) as NSString })
 }
 
+/// `number` grouped as the chosen language writes it ("12,000", "12 000").
+func uiNumber(_ number: Int) -> String {
+    number.formatted(.number.locale(AppLanguage.shared.locale))
+}
+
 /// A string with plural forms (one, few, many, other) for `count`. Its only placeholder is
 /// `%lld`, the count.
 func uiPlural(_ key: String, count: Int, table: StringTable) -> String {
