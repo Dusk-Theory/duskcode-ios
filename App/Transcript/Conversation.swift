@@ -46,6 +46,7 @@ struct Conversation: View {
                         ForEach(day.items) { item in
                             MessageRow(item: item, s: s, vm: vm)
                                 .background(FlashTint(on: item.id == navigation.flash))
+                                .background(FindTint(id: item.id))
                                 .onAppear { navigation.visible = item.id }
                         }
                     } header: {
@@ -88,11 +89,12 @@ struct Conversation: View {
             if s.messages.indices.contains(index) { navigation.jump(to: s.messages[index].id) }
         }
         .onChange(of: navigation.target, initial: true) { _, target in
-            guard let target else { return }
+            // A jump into another chat waits for that chat's transcript, which takes it.
+            guard let target, s.messages.contains(where: { $0.id == target }) else { return }
             navigation.target = nil
-            guard s.messages.contains(where: { $0.id == target }) else { return }
             follow = false
-            withAnimation { proxy.scrollTo(target, anchor: .center) }
+            // After this transcript's own first scroll to the end.
+            Task { @MainActor in withAnimation { proxy.scrollTo(target, anchor: .center) } }
         }
         .overlay(alignment: .bottomTrailing) {
             ZStack {

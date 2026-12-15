@@ -20,6 +20,8 @@ struct Workspace: View {
     @State private var search = false
     /// The terminal is shown (`terminalHost`), instead of a sheet.
     @State private var terminal = false
+    /// Find in the active chat (⌘F, the ⋯ menu).
+    @State private var find = FindState()
 
     var body: some View {
         ZStack {
@@ -93,11 +95,16 @@ struct Workspace: View {
             Header(s: s, mode: vm.commands.mode(for: s), menu: toggleChats, show: { show($0) },
                    act: perform)
             Dusk.line.frame(height: 1)
+            if find.open {
+                FindBar(find: find, messages: s.messages)
+                Dusk.line.frame(height: 1)
+            }
             VStack(spacing: 0) {
                 ZoomChat(saved: s.settings.zoom, save: { vm.execute(.zoom(percent: $0)) }) {
                     Conversation(s: s, vm: vm, jump: $jump)
                 }
                 .id(s.active)
+                .environment(find)
                 if let command = s.command, !vm.commands.needsApproval(command) {
                     Button {
                         show(.terminal)
@@ -126,6 +133,7 @@ struct Workspace: View {
             .frame(maxWidth: .infinity)
         }
         .background(Dusk.sky.ignoresSafeArea())
+        .onChange(of: s.active) { find.close() }
         .terminalHost(open: $terminal, vm: vm, show: { show($0) })
     }
 
@@ -137,7 +145,7 @@ struct Workspace: View {
         case .new: vm.execute(.new)
         case .temporary: vm.execute(.start(project: s.project?.id, temporary: true))
         case .rename: show(.rename)
-        case .search: show(.navigator)
+        case .search: find.show()
         case let .attach(project): vm.execute(.attach(chat: s.active, project: project))
         case .newProject: show(.addProject)
         case .delete: show(.delete)
@@ -162,7 +170,19 @@ struct Workspace: View {
                      drawer = false
                  },
                  run: { vm.execute($0) },
-                 open: { show($0) }, close: { drawer = false })
+                 open: { show($0) }, close: { drawer = false },
+                 searchMessages: { await vm.search($0) }, openHit: openHit)
+    }
+
+    /// Open the chat of a message found by the search and jump to the message.
+    private func openHit(_ hit: SearchHit) {
+        hideKeyboard()
+        drawer = false
+        if hit.chat == vm.state?.active {
+            ChatNavigation.shared.jump(to: hit.message)
+        } else {
+            vm.execute(.select(id: hit.chat)) { ChatNavigation.shared.jump(to: hit.message) }
+        }
     }
 
     // MARK: Commands of the model
@@ -180,8 +200,8 @@ struct Workspace: View {
 
     // MARK: Keyboard
 
-    /// ⌘N new chat, ⌘⇧N temporary chat, ⌘F search chats, ⌘, settings. ⌘↩ belongs to the
-    /// send button.
+    /// ⌘N new chat, ⌘⇧N temporary chat, ⌘F find in the chat, ⇧⌘F search chats, ⌘, settings.
+    /// ⌘↩ belongs to the send button; ⌘G and Esc belong to the find bar.
     private var shortcuts: some View {
         Group {
             Button(uiString("new_chat", table: .chat)) {
@@ -195,6 +215,12 @@ struct Workspace: View {
                 perform(.temporary)
             }
             .keyboardShortcut("n", modifiers: [.command, .shift])
+            Button(uiString("find_in_chat", table: .search)) {
+                guard vm.state != nil else { return }
+                drawer = false
+                find.show()
+            }
+            .keyboardShortcut("f", modifiers: .command)
             Button(uiString("search", table: .chat)) {
                 guard vm.state != nil else { return }
                 search = true
@@ -205,7 +231,7 @@ struct Workspace: View {
                     drawer = true
                 }
             }
-            .keyboardShortcut("f", modifiers: .command)
+            .keyboardShortcut("f", modifiers: [.command, .shift])
             Button(uiString("settings", table: .common)) {
                 if vm.state != nil { show(.settings) }
             }

@@ -15,6 +15,9 @@ struct ChatList: View {
     let run: (Request) -> Void
     let open: (Page) -> Void
     let close: () -> Void
+    /// Search inside saved chats (`ChatViewModel.search`) and open a message found.
+    let searchMessages: (String) async -> [SearchHit]
+    let openHit: (SearchHit) -> Void
 
     @State private var filter = ""
     @State private var folded: Set<Int64> = []
@@ -22,6 +25,7 @@ struct ChatList: View {
     @State private var title = ""
     @State private var deleting: Chat?
     @State private var forgetting: Project?
+    @State private var hits: [SearchHit] = []
     @FocusState private var searching: Bool
 
     var body: some View {
@@ -38,7 +42,11 @@ struct ChatList: View {
             field
             List {
                 sections(history)
-                if history.isEmpty {
+                MessageHits(query: filter, hits: hits) { hit in
+                    filter = ""
+                    openHit(hit)
+                }
+                if history.isEmpty && hits.isEmpty {
                     Text(uiString("no_chats", table: .chat))
                         .font(Dusk.text(16))
                         .foregroundStyle(Dusk.muted)
@@ -58,6 +66,9 @@ struct ChatList: View {
         }
         .padding(.horizontal, 14)
         .onChange(of: search, initial: true) { focusSearch() }
+        .task(id: filter) {
+            if let found = await MessageHits.load(filter, search: searchMessages) { hits = found }
+        }
         .alert(uiString("rename", table: .chat), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { chat in
             TextField(uiString("title", table: .chat), text: $title)
             Button(uiString("cancel", table: .common), role: .cancel) {}

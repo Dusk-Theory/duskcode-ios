@@ -32,6 +32,7 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
     public init(path: String, sealer: Sealer) throws {
         self.sealer = sealer
         db = try SQLiteConnection(path: path)
+        try db.defineSearchFunctions()
         try db.batch(Schema.base)
         try db.transaction {
             if try db.userVersion < 1 { try db.batch(Schema.v1) }
@@ -484,6 +485,20 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
             try db.transaction {
                 let changed = try db.execute("UPDATE chats SET policy=? WHERE id=?", [.text(json), .int(chat)])
                 if changed == 1 { try sealLocked(Self.policyRecord(chat), [json]) }
+            }
+        }
+    }
+
+    // MARK: Search
+
+    public func search(_ query: String, limit: Int) throws -> [SearchHit] {
+        try locked {
+            try db.query("""
+                SELECT m.chat, c.title, m.id, m.role, m.content, m.created FROM messages m JOIN chats c ON c.id = m.chat
+                WHERE m.role IN ('user','assistant') AND dusk_contains(m.content, ?) ORDER BY m.id DESC LIMIT ?
+                """, [.text(query), .int(Int64(limit))]) { row in
+                SearchHit(chat: try row.int64(0), title: try row.string(1), message: try row.int64(2), role: try row.string(3),
+                          snippet: TextFold.snippet(try row.string(4), query: query), created: row.optionalInt64(5))
             }
         }
     }

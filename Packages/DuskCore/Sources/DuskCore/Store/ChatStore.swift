@@ -94,9 +94,17 @@ public protocol ChatStore: AnyObject, Sendable {
     /// `dusk.invalid_limits` unless turns is -1...10000, threshold is 0 or 50...95 and the
     /// note is at most `Limits.noteCharacters` characters.
     func setPolicy(chat: Int64, policy: Policy) throws
+
+    // MARK: Search
+
+    /// Messages of the user and the model that hold `query` (`TextFold`), newest first, at
+    /// most `limit`. A store without search finds nothing.
+    func search(_ query: String, limit: Int) throws -> [SearchHit]
 }
 
 extension ChatStore {
+    public func search(_ query: String, limit: Int) throws -> [SearchHit] { [] }
+
     /// A new chat in the active chat's project (`Request.new`).
     @discardableResult func newChat() throws -> Int64 {
         try newChat(project: projectID(chat: active()), created: nil)

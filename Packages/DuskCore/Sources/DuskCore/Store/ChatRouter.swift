@@ -182,4 +182,11 @@ final class ChatRouter: ChatStore, @unchecked Sendable {
         guard chat < 0 else { return try saved.setPolicy(chat: chat, policy: policy) }
         try memory { try $0.setPolicy(chat: chat, policy: policy) }
     }
+
+    // MARK: Search
+
+    /// Saved chats only: a temporary chat leaves no trace, in search either.
+    func search(_ query: String, limit: Int) throws -> [SearchHit] {
+        try saved.search(query, limit: limit)
+    }
 }

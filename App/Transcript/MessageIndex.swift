@@ -25,7 +25,7 @@ struct MessageIndex: View {
             case .all: true
             case .pinned: message.pinned
             }
-            return kept && (needle.isEmpty || message.content.range(of: needle, options: .caseInsensitive) != nil)
+            return kept && (needle.isEmpty || TextFold.contains(message.content, needle))
         }
         let here = hereIndex(matches)
         SheetField(label: uiString("find_messages", table: .chat), value: $query)

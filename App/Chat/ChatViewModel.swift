@@ -157,6 +157,11 @@ final class ChatViewModel {
         try await engine.models(endpoint: endpoint, key: key)
     }
 
+    /// Messages of saved chats holding `text` (`Engine.search`); nothing on failure.
+    func search(_ text: String) async -> [SearchHit] {
+        (try? await engine.search(text)) ?? []
+    }
+
     // MARK: Prompts
 
     func prompts() async -> PromptCatalog {

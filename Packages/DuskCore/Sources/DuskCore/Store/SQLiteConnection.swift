@@ -61,7 +61,7 @@ struct SQLiteRow {
 }
 
 final class SQLiteConnection {
-    private let db: OpaquePointer
+    let db: OpaquePointer
 
     init(path: String) throws {
         var handle: OpaquePointer?

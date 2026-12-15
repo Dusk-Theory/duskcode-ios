@@ -62,6 +62,7 @@ enum StringTable: String, Sendable {
     case context = "Context"
     case diagnostics = "Diagnostics"
     case logs = "Logs"
+    case search = "Search"
     case projects = "Projects"
     case settings = "Settings"
     case setup = "Setup"
