@@ -1,5 +1,9 @@
 // The UI state and the two local merges after an incremental reply (`submit`, `poll`).
-// JSON keys are the ones Android uses (ContractTests).
+//
+// JSON of the core's value types, this one and those it holds: keys are the property names
+// (camelCase) and mean what they mean on Android, whose `Long` is `Int64` here. Optional
+// values are omitted when nil on encode and accepted as missing or `null` on decode.
+// SnapshotTests pins the keys.
 import Foundation
 
 /// Everything the UI shows. Built by `Engine.execute`.

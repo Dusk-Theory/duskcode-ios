@@ -1,14 +1,9 @@
-// Port of bridge/src/main/kotlin/dev/duskcode/bridge/Contract.kt and the serde types in
-// native/src/{bridge.rs,databases/,changes.rs,markdown.rs,context.rs,provider/mod.rs}.
-// Field names and meaning are identical to Android. `Long` is `Int64`, `Int` is `Int`.
-//
-// JSON: keys are the property names (camelCase). Optional values are omitted when nil on
-// encode and accepted as missing or `null` on decode.
 import Foundation
 
 /// `role` is "user" or "assistant". `detail` is a display-only tag, see Diagnostics
 /// (`dusk.stats:<chars>:<tokens>:<model>`, `dusk.meter:<in>:<out>:<rest>`, `dusk.stopped`).
-/// `elapsed` is milliseconds, nil for user messages and legacy rows.
+/// `elapsed` is milliseconds, nil for user messages and legacy rows. `actions` may be
+/// missing in JSON and then decodes as empty.
 public struct Message: Codable, Sendable, Equatable, Identifiable {
     public var role: String
     public var content: String
