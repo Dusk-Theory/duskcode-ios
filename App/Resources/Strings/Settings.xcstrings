@@ -1023,6 +1023,40 @@
         }
       }
     },
+    "haptics" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haptics"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вибрация"
+          }
+        }
+      }
+    },
+    "haptics_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light taps confirm presses, choices, sending and the end of an answer."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Лёгкие отклики подтверждают нажатия, выбор, отправку и конец ответа."
+          }
+        }
+      }
+    },
     "hide_model" : {
       "extractionState" : "manual",
       "localizations" : {

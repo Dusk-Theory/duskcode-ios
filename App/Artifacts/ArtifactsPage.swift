@@ -44,7 +44,10 @@ struct ArtifactsPage: View {
         .confirmationDialog(uiString("delete_artifact", table: .artifacts),
                             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible, presenting: deleting) { artifact in
-            Button(uiString("delete", table: .common), role: .destructive) { delete(artifact) }
+            Button(uiString("delete", table: .common), role: .destructive) {
+                Haptics.play(.destructive)
+                delete(artifact)
+            }
             Button(uiString("cancel", table: .common), role: .cancel) {}
         } message: { artifact in
             Text(uiString("delete_artifact_hint", table: .artifacts, artifact.path))
@@ -64,7 +67,10 @@ struct ArtifactsPage: View {
 
     private func chip(_ kind: Artifact.Kind?, count: Int) -> some View {
         let selected = filter == kind
-        return Button { filter = kind } label: {
+        return Button {
+            if filter != kind { Haptics.play(.select) }
+            filter = kind
+        } label: {
             Text("\(Self.title(kind)) \(count)")
                 .font(Dusk.text(14, selected ? .semibold : .regular))
                 .foregroundStyle(selected ? Dusk.onAccent : Dusk.ink)

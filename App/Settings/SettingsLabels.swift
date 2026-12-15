@@ -77,6 +77,7 @@ extension SettingRow {
         case .keys: uiString("stored_keys", table: .settings)
         case .textSize: uiString("text_size", table: .settings)
         case .wrapCode: uiString("wrap", table: .settings)
+        case .haptics: uiString("haptics", table: .settings)
         case .language: uiString("language", table: .settings)
         case .notifications: uiString("agent_channel_title", table: .settings)
         case .background: uiString("agent_battery", table: .settings)

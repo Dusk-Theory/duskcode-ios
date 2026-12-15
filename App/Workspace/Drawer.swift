@@ -35,6 +35,9 @@ struct SlidingDrawer<Content: View, Menu: View>: View {
                 }
             }
             .animation(settling, value: open)
+            .haptic(.snap, trigger: open)
+            // A detent under the finger as the drawer passes halfway, either way.
+            .haptic(trigger: dragged.map { $0 >= 0.5 }) { old, new in old != nil && new != nil ? .tick : nil }
         }
     }
 
@@ -66,6 +69,7 @@ struct SlidingDrawer<Content: View, Menu: View>: View {
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 10)
                 .onChanged { drag in
+                    if dragged == nil { Haptics.prepare(.snap) }
                     hideKeyboard()
                     dragged = min(1, max(0, drag.translation.width / width))
                 }

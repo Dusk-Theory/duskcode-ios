@@ -8,7 +8,7 @@ struct CopyButton: View {
     @State private var copied = false
 
     var body: some View {
-        ActionButton(copied ? "check" : "copy_simple", label: label, tint: copied ? Dusk.mint : Dusk.muted) {
+        ActionButton(copied ? "check" : "copy_simple", label: label, tint: copied ? Dusk.mint : Dusk.muted, haptic: .copy) {
             #if canImport(UIKit)
             UIPasteboard.general.string = text
             #endif

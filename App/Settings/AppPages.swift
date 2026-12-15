@@ -7,6 +7,8 @@ struct AppearancePage: View {
     let s: Snapshot
     let vm: ChatViewModel
     @Bindable var draft: SettingsDraft
+    /// A preference of this device, applied at once like the theme (`Haptics.settingKey`).
+    @AppStorage(Haptics.settingKey) private var haptics = true
 
     var body: some View {
         // The theme is worn at once and saved by its own request, not by Save.
@@ -23,6 +25,7 @@ struct AppearancePage: View {
                 if ![82, 100, 125].contains(draft.settings.zoom) { Text("\(draft.settings.zoom)%").tag(draft.settings.zoom) }
             }
             .pickerStyle(.segmented)
+            .haptic(.select, trigger: draft.settings.zoom)
             Text(uiString("sample_message", table: .settings)).font(Dusk.text(16 * CGFloat(draft.settings.zoom) / 100))
         } header: {
             Text(SettingRow.textSize.title)
@@ -34,6 +37,11 @@ struct AppearancePage: View {
             Toggle(uiString("colour_labels", table: .settings), isOn: $draft.settings.labels)
         } footer: {
             Text(uiString("colour_labels_hint", table: .settings))
+        }
+        Section {
+            Toggle(SettingRow.haptics.title, isOn: $haptics)
+        } footer: {
+            Text(uiString("haptics_hint", table: .settings))
         }
     }
 }
@@ -50,6 +58,7 @@ struct LanguagePage: View {
             }
             .pickerStyle(.inline)
             .labelsHidden()
+            .haptic(.select, trigger: draft.language)
         }
     }
 }

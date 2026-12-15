@@ -15,11 +15,14 @@ struct MessageActions: View {
         HStack(spacing: 0) {
             CopyButton(text: Marks.unmarked(message.content), label: uiString("copy_response", table: .chat))
             ActionButton("pin", label: uiString(message.pinned ? "unpin" : "pin", table: .chat),
-                         tint: message.pinned ? Dusk.amber : Dusk.muted) {
+                         tint: message.pinned ? Dusk.amber : Dusk.muted, haptic: .toggle(on: !message.pinned)) {
                 vm.execute(.pin(chat: s.active, id: message.id, pinned: !message.pinned))
             }
             ActionButton("fork", label: uiString("fork", table: .chat), tint: Dusk.muted) { fork = true }
-            Button { vm.quote(message.content) } label: {
+            Button {
+                Haptics.play(.tap)
+                vm.quote(message.content)
+            } label: {
                 Glyph(symbol: "arrowshape.turn.up.left", size: 19, color: Dusk.muted)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
@@ -43,6 +46,7 @@ extension View {
         alert(uiString("fork", table: .chat), isPresented: shown) {
             Button(uiString("cancel", table: .common), role: .cancel) {}
             Button(uiString("create_branch", table: .chat)) {
+                Haptics.play(.success)
                 vm.execute(.fork(chat: s.active, id: message.id, title: uiString("branch", table: .chat, String(s.title.prefix(60)))))
             }
         } message: {
@@ -66,27 +70,39 @@ private struct MessageMenu: ViewModifier {
             .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 14))
             .contextMenu {
                 Button {
+                    Haptics.play(.copy)
                     UIPasteboard.general.string = text
                 } label: {
                     Label(uiString(user ? "copy_message" : "copy_response", table: .chat), systemImage: "doc.on.doc")
                 }
-                Button { select = true } label: {
+                Button {
+                    Haptics.play(.select)
+                    select = true
+                } label: {
                     Label(uiString("select_text", table: .chat), systemImage: "selection.pin.in.out")
                 }
-                Button { vm.quote(message.content) } label: {
+                Button {
+                    Haptics.play(.tap)
+                    vm.quote(message.content)
+                } label: {
                     Label(uiString("quote", table: .chat), systemImage: "arrowshape.turn.up.left")
                 }
                 Button {
+                    Haptics.play(.tap)
                     vm.edit([vm.draft, text].filter { !$0.isBlank }.joined(separator: "\n"))
                 } label: {
                     Label(uiString("reuse", table: .chat), systemImage: "pencil")
                 }
                 Button {
+                    Haptics.play(.toggle(on: !message.pinned))
                     vm.execute(.pin(chat: s.active, id: message.id, pinned: !message.pinned))
                 } label: {
                     Label(uiString(message.pinned ? "unpin" : "pin", table: .chat), systemImage: message.pinned ? "pin.slash" : "pin")
                 }
-                Button { fork = true } label: {
+                Button {
+                    Haptics.play(.select)
+                    fork = true
+                } label: {
                     Label(uiString("fork", table: .chat), systemImage: "arrow.triangle.branch")
                 }
             } preview: {

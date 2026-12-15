@@ -16,6 +16,8 @@ struct Sheet: View {
     let show: (Page?) -> Void
 
     @Environment(\.openURL) private var openURL
+    /// The height the sheet rests at, once the user drags it (`detents`).
+    @State private var detent: PresentationDetent?
 
     /// The active chat's session folder, if it has one yet.
     private var folder: String? { s.chats.first { $0.id == s.active }?.folder }
@@ -43,7 +45,10 @@ struct Sheet: View {
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityAddTraits(.isHeader)
-                    Button { show(nil) } label: {
+                    Button {
+                        Haptics.play(.tap)
+                        show(nil)
+                    } label: {
                         Glyph("x", size: 18, color: Dusk.muted)
                             .frame(width: 44, height: 32)
                             .contentShape(Rectangle())
@@ -64,7 +69,8 @@ struct Sheet: View {
         .id(page)
         .foregroundStyle(Dusk.ink)
         .tint(Dusk.amber)
-        .presentationDetents(detents)
+        .presentationDetents(detents, selection: Binding(get: { detent ?? resting }, set: { detent = $0 }))
+        .haptic(.snap, trigger: detent)
         .presentationDragIndicator(.visible)
         .presentationBackground(Dusk.surface)
         .modifier(FormSizing())
@@ -98,6 +104,11 @@ struct Sheet: View {
         case .chat, .delete, .prompts, .permissions, .tasks: [.medium, .large]
         default: [.large]
         }
+    }
+
+    /// Where the sheet opens: the lower of its heights.
+    private var resting: PresentationDetent {
+        detents.contains(.medium) ? .medium : .large
     }
 
     private func run(_ request: Request) {
@@ -171,7 +182,7 @@ struct Sheet: View {
             HStack(spacing: 8) {
                 Spacer()
                 SheetLink(uiString("cancel", table: .common)) { show(nil) }
-                SheetLink(uiString("delete_chat", table: .chat), color: Dusk.red) { run(.delete) }
+                SheetLink(uiString("delete_chat", table: .chat), color: Dusk.red, haptic: .destructive) { run(.delete) }
             }
             .padding(.top, 16)
         case .prompts:

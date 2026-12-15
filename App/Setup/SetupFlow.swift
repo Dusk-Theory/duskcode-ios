@@ -42,6 +42,7 @@ struct SetupFlow: View {
         .tint(Dusk.amber)
         .preferredColorScheme(.dark)
         .animation(.easeInOut(duration: 0.2), value: step)
+        .haptic(.select, trigger: step)
         .task(id: phase) {
             if phase == .active { system = await SetupFacts.read(vm.state) }
         }

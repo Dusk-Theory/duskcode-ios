@@ -30,12 +30,14 @@ struct LogsPage: View {
                 Text(uiString("level_warnings", table: .logs)).tag(LogLevel.warning)
                 Text(uiString("level_errors", table: .logs)).tag(LogLevel.error)
             }
+            .haptic(.select, trigger: filter.minimum)
             Picker(uiString("category", table: .logs), selection: $filter.category) {
                 Text(uiString("level_all", table: .logs)).tag(LogCategory?.none)
                 ForEach(LogCategory.allCases, id: \.self) { category in
                     Text(category.title).tag(LogCategory?.some(category))
                 }
             }
+            .haptic(.select, trigger: filter.category)
             TextField(uiString("search_logs", table: .logs), text: $filter.query)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)

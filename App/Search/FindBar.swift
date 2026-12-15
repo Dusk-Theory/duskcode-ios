@@ -22,14 +22,17 @@ struct FindBar: View {
                 .submitLabel(.search)
                 .focused($focused)
                 .onSubmit {
+                    Haptics.play(.select)
                     find.step(-1)
                     focused = true
                 }
                 .onKeyPress(.upArrow) {
+                    Haptics.play(.select)
                     find.step(-1)
                     return .handled
                 }
                 .onKeyPress(.downArrow) {
+                    Haptics.play(.select)
                     find.step(1)
                     return .handled
                 }
@@ -40,10 +43,10 @@ struct FindBar: View {
                 .foregroundStyle(Dusk.muted)
                 .lineLimit(1)
                 .fixedSize()
-            ActionButton("arrow_up", label: uiString("previous_match", table: .search), tint: Dusk.secondary) { find.step(-1) }
+            ActionButton("arrow_up", label: uiString("previous_match", table: .search), tint: Dusk.secondary, haptic: .select) { find.step(-1) }
                 .keyboardShortcut("g", modifiers: [.command, .shift])
                 .disabled(find.matches.isEmpty)
-            ActionButton("arrow_down", label: uiString("next_match", table: .search), tint: Dusk.secondary) { find.step(1) }
+            ActionButton("arrow_down", label: uiString("next_match", table: .search), tint: Dusk.secondary, haptic: .select) { find.step(1) }
                 .keyboardShortcut("g", modifiers: .command)
                 .disabled(find.matches.isEmpty)
             ActionButton("x", label: uiString("close_find", table: .search), tint: Dusk.muted) { find.close() }
@@ -51,6 +54,8 @@ struct FindBar: View {
         }
         .frame(minHeight: 48)
         .background(Dusk.panel)
+        // A query that stops matching anything warns once.
+        .haptic(trigger: !find.query.isBlank && find.matches.isEmpty) { _, none in none ? .warning : nil }
         .onChange(of: find.query) { find.update(messages, queryChanged: true) }
         .onChange(of: messages.count) { find.update(messages, queryChanged: false) }
         .onChange(of: find.focus, initial: true) { focused = true }

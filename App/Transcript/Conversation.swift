@@ -75,6 +75,8 @@ struct Conversation: View {
         }
         .onChange(of: s.partial) { settle(proxy) }
         .onChange(of: generating) { settle(proxy) }
+        .haptic(trigger: generating && !s.partial.isEmpty) { _, writing in writing ? .firstToken : nil }
+        .haptic(trigger: generating) { _, running in running || !finished ? nil : .complete }
         .onChange(of: height) { settle(proxy) }
         .onChange(of: zoom) { settle(proxy) }
         .onChange(of: s.messages.count) {
@@ -150,6 +152,12 @@ struct Conversation: View {
             proxy.scrollTo(Self.bottom, anchor: .bottom)
         }
         if atEnd != end { atEnd = end }
+    }
+
+    /// The turn that just ended left an answer: it was neither stopped nor failed.
+    private var finished: Bool {
+        guard vm.error == nil, let last = s.messages.last, last.role == "assistant" else { return false }
+        return last.detail != DuskError.stopped.code
     }
 
     private func settle(_ proxy: ScrollViewProxy) {

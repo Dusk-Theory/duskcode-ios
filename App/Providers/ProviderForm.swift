@@ -46,6 +46,7 @@ struct ProviderForm: View {
                                 Text(kind == .custom ? uiString("custom_provider", table: .settings) : kind.name).tag(kind)
                             }
                         }
+                        .haptic(.select, trigger: profile.kind)
                     }
                 }
                 Section {
@@ -147,10 +148,12 @@ struct ProviderForm: View {
                 found = models
                 checked = (profile.endpoint, typed)
                 status = uiString("models_count", table: .settings, models.count)
+                Haptics.play(.success)
                 if profile.model.isBlank, let first = models.first { profile.model = first.id }
             } catch {
                 found = []
                 status = (error as? DuskError)?.code ?? error.localizedDescription
+                Haptics.play(.error)
             }
         }
     }

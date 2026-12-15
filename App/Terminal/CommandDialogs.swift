@@ -25,9 +25,9 @@ private struct DialogCard<Content: View>: View {
                 }
                 HStack(spacing: 8) {
                     Spacer()
-                    SheetLink(dismiss.title, action: dismiss.action)
+                    SheetLink(dismiss.title, haptic: .warning, action: dismiss.action)
                         .keyboardShortcut(.cancelAction)
-                    SheetButton(confirm.title, action: confirm.action)
+                    SheetButton(confirm.title, haptic: .success, action: confirm.action)
                         .disabled(!confirm.enabled)
                         .keyboardShortcut(.defaultAction)
                 }
@@ -41,6 +41,10 @@ private struct DialogCard<Content: View>: View {
         .foregroundStyle(Dusk.ink)
         .tint(Dusk.amber)
         .accessibilityAddTraits(.isModal)
+        .onAppear {
+            Haptics.play(.snap)
+            Haptics.prepare(.success)
+        }
     }
 }
 
@@ -170,7 +174,7 @@ struct ToolApproval: View {
                 Text(field.name).font(Dusk.text(13, .medium)).foregroundStyle(Dusk.secondary).padding(.top, 6)
                 Output(field.value)
             }
-            SheetLink(uiString("decline_tool", table: .terminal)) { vm.declineTool(cmd) }
+            SheetLink(uiString("decline_tool", table: .terminal), haptic: .warning) { vm.declineTool(cmd) }
                 .padding(.top, 8)
         }
         .font(Dusk.text(15))

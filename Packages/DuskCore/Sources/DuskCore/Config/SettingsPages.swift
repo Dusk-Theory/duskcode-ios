@@ -56,7 +56,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
     case accessMode, steps
     case outputLimit, serverTimeout, commandTimeout, window
     case keys
-    case textSize, wrapCode
+    case textSize, wrapCode, haptics
     case language
     case notifications
     case background
@@ -75,7 +75,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .accessMode, .steps: .approvals
         case .outputLimit, .serverTimeout, .commandTimeout, .window: .limits
         case .keys: .secrets
-        case .textSize, .wrapCode: .appearance
+        case .textSize, .wrapCode, .haptics: .appearance
         case .language: .language
         case .notifications: .notifications
         case .background: .usage
@@ -110,6 +110,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .keys: "keys secrets tokens keychain api"
         case .textSize: "text size zoom font"
         case .wrapCode: "wrap code lines"
+        case .haptics: "haptics vibration feedback taptic touch"
         case .language: "language english russian"
         case .notifications: "notifications alerts"
         case .background: "background battery system usage"

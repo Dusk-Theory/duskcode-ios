@@ -35,7 +35,11 @@ final class KeyRow: UIInputView {
             for key in keys {
                 let button = Self.button(key)
                 button.configurationUpdateHandler = { [weak self] in self?.paint($0) }
-                button.addAction(UIAction { [weak self] _ in self?.onKey(key) }, for: .touchUpInside)
+                button.addAction(UIAction { [weak self] _ in
+                    Haptics.play(key == .control ? .arm : .key)
+                    self?.onKey(key)
+                }, for: .touchUpInside)
+                button.addAction(UIAction { _ in Haptics.prepare(.key) }, for: .touchDown)
                 if key == .control { controlButton = button }
                 buttons.append(button)
                 row.addArrangedSubview(button)

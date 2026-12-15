@@ -32,6 +32,7 @@ struct TurnActivity: View {
         let files = files
         VStack(alignment: .leading, spacing: 0) {
             Button {
+                Haptics.play(.tap)
                 withAnimation(.easeOut(duration: 0.18)) { open.toggle() }
             } label: {
                 header
@@ -105,6 +106,7 @@ struct TurnActivity: View {
             if steps.count + (current == nil ? 0 : 1) > 3 {
                 SheetRule()
                 Button {
+                    Haptics.play(.tap)
                     withAnimation(.easeOut(duration: 0.18)) { open = false }
                 } label: {
                     HStack(spacing: 6) {

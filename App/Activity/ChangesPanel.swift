@@ -25,6 +25,7 @@ private struct FilePatch: View {
     var body: some View {
         let kind = file.kind == "added" ? "file_added" : file.kind == "deleted" ? "file_deleted" : "file_modified"
         Button {
+            Haptics.play(.tap)
             expanded.toggle()
         } label: {
             HStack(spacing: 6) {

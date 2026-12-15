@@ -126,6 +126,7 @@ struct ToolsPage: View {
                 Text(environment(true)).tag(true)
             }
             .pickerStyle(.segmented)
+            .haptic(.select, trigger: draft.settings.termux)
             if let project = s.project {
                 Text(uiString("project_override", table: .settings, project.name, environment(s.shell)))
                     .font(Dusk.text(13)).foregroundStyle(Dusk.muted)

@@ -19,6 +19,7 @@ struct DuskCodeApp: App {
         WindowGroup {
             Workspace(vm: chat)
                 .duskTheme(chat.state?.settings)
+                .toggleStyle(.haptic)
                 .environment(\.locale, AppLanguage.shared.locale)
                 .onOpenURL { chat.open($0) }
                 .openURLPrompts()
@@ -32,6 +33,7 @@ struct DuskCodeApp: App {
                 .onChange(of: chat.state == nil, initial: true) { setup.consider(chat.state) }
                 .fullScreenCover(isPresented: $setup.presented) {
                     SetupFlow(vm: chat) { setup.finish() }
+                        .toggleStyle(.haptic)
                 }
                 .overlay { if phase != .active, chat.state?.temporary == true { PrivacyCover() } }
         }

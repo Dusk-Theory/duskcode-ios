@@ -77,18 +77,27 @@ struct ChatList: View {
             TextField(uiString("title", table: .chat), text: $title)
             Button(uiString("cancel", table: .common), role: .cancel) {}
             Button(uiString("save", table: .common)) {
-                if !title.isBlank { run(.renameChat(id: chat.id, text: String(title.prefix(80)))) }
+                if !title.isBlank {
+                    Haptics.play(.success)
+                    run(.renameChat(id: chat.id, text: String(title.prefix(80))))
+                }
             }
         }
         .alert(uiString("delete_question", table: .chat), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { chat in
             Button(uiString("cancel", table: .common), role: .cancel) {}
-            Button(uiString("delete_chat", table: .chat), role: .destructive) { run(.deleteChat(id: chat.id)) }
+            Button(uiString("delete_chat", table: .chat), role: .destructive) {
+                Haptics.play(.destructive)
+                run(.deleteChat(id: chat.id))
+            }
         } message: { chat in
             Text(deleteHint(chat))
         }
         .alert(uiString("forget_project", table: .projects), isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }), presenting: forgetting) { project in
             Button(uiString("cancel", table: .common), role: .cancel) {}
-            Button(uiString("forget_project", table: .projects), role: .destructive) { run(.forgetProject(id: project.id)) }
+            Button(uiString("forget_project", table: .projects), role: .destructive) {
+                Haptics.play(.destructive)
+                run(.forgetProject(id: project.id))
+            }
         } message: { project in
             Text(uiString("forget_hint", table: .projects, project.name))
         }
@@ -201,21 +210,27 @@ struct ChatList: View {
     private func perform(_ action: RowAction) {
         switch action {
         case let .open(chat):
+            Haptics.play(.select)
             filter = ""
             select(.select(id: chat.id))
         case let .rename(chat):
+            Haptics.play(.select)
             title = chat.title
             renaming = chat
         case let .pin(chat):
+            Haptics.play(.toggle(on: !chat.pinned))
             run(.pinChat(id: chat.id, pinned: !chat.pinned))
         case let .move(chat, project):
+            Haptics.play(.success)
             run(.attach(chat: chat.id, project: project))
         case let .delete(chat):
+            Haptics.play(.warning)
             deleting = chat
         }
     }
 
     private func toggle(_ project: Int64) {
+        Haptics.play(.select)
         if folded.contains(project) { folded.remove(project) } else { folded.insert(project) }
     }
 

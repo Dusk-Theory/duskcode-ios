@@ -30,22 +30,27 @@ struct Glyph: View {
     }
 }
 
-/// An icon button with a 23 pt glyph and an accessibility label.
+/// An icon button with a 23 pt glyph and an accessibility label; a press feels `haptic`.
 struct ActionButton: View {
     let icon: String
     let label: String
     var tint: Color = Dusk.ink
+    var haptic: Haptic?
     let action: () -> Void
 
-    init(_ icon: String, label: String, tint: Color = Dusk.ink, action: @escaping () -> Void) {
+    init(_ icon: String, label: String, tint: Color = Dusk.ink, haptic: Haptic? = .tap, action: @escaping () -> Void) {
         self.icon = icon
         self.label = label
         self.tint = tint
+        self.haptic = haptic
         self.action = action
     }
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            if let haptic { Haptics.play(haptic) }
+            action()
+        } label: {
             Glyph(icon, size: 23, color: tint)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())

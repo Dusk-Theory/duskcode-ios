@@ -28,7 +28,10 @@ struct SheetOption: View {
     @State private var hovered = false
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.play(.select)
+            action()
+        } label: {
             HStack(spacing: 12) {
                 if let icon { Glyph(icon, size: 21, color: selected ? Dusk.amber : color) }
                 VStack(alignment: .leading, spacing: 0) {
@@ -102,7 +105,10 @@ struct SheetSegment: View {
         HStack(spacing: 0) {
             ForEach(Array(labels.enumerated()), id: \.offset) { index, label in
                 let selected = index == current
-                Button { choose(index) } label: {
+                Button {
+                    if index != current { Haptics.play(.select) }
+                    choose(index)
+                } label: {
                     Text(label)
                         .font(Dusk.text(14))
                         .foregroundStyle(selected ? Dusk.amber : Dusk.secondary)

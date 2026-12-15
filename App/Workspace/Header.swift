@@ -17,6 +17,7 @@ struct Header: View {
             ActionButton("list", label: uiString("chat_list", table: .chat), action: menu)
                 .accessibilityIdentifier("history")
             Button {
+                Haptics.play(.tap)
                 show(.chat)
             } label: {
                 VStack(alignment: .leading, spacing: 1) {

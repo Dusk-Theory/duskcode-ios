@@ -2,7 +2,6 @@
 // (the parameter is not sent), Off, Minimal, Low, Medium, High, Extra high, Max.
 import DuskCore
 import SwiftUI
-import UIKit
 
 struct EffortSlider: View {
     /// One of `Settings.efforts`.
@@ -46,11 +45,10 @@ struct EffortSlider: View {
             }
             Slider(value: Binding(get: { position ?? Double(index(effort)) }, set: { value in
                 let stop = value.rounded()
-                if Int(stop) != Int((position ?? Double(index(effort))).rounded()) {
-                    UISelectionFeedbackGenerator().selectionChanged()
-                }
+                if Int(stop) != Int((position ?? Double(index(effort))).rounded()) { Haptics.play(.tick) }
                 position = stop
             }), in: 0...Double(levels.count - 1), step: 1) { editing in
+                if editing { Haptics.prepare(.tick) }
                 guard !editing, let position else { return }
                 self.position = nil
                 choose(levels[Int(position.rounded())])
@@ -82,7 +80,7 @@ struct EffortSlider: View {
 
     private func choose(_ level: String) {
         guard level != effort else { return }
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        Haptics.play(.snap)
         commit(level)
     }
 }

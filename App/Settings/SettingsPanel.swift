@@ -109,7 +109,12 @@ struct SettingsPanel: View {
         }
         ToolbarItem(placement: .confirmationAction) {
             Button(uiString("save", table: .common)) {
-                if let page = draft.save(vm, remote: s.remote, done: close) { open(page) }
+                if let page = draft.save(vm, remote: s.remote, done: close) {
+                    Haptics.play(.error)
+                    open(page)
+                } else {
+                    Haptics.play(.success)
+                }
             }
             .disabled(!draft.changed || draft.steps.isEmpty || draft.output.isEmpty)
         }

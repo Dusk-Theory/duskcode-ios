@@ -59,7 +59,10 @@ struct MessageIndex: View {
         case .all: uiString("all_messages", table: .chat)
         case .pinned: uiString("pinned_count", table: .chat, pins)
         }
-        return Button { filter = option } label: {
+        return Button {
+            if filter != option { Haptics.play(.select) }
+            filter = option
+        } label: {
             Text(label)
                 .font(Dusk.text(14, .medium))
                 .foregroundStyle(selected ? Dusk.amber : Dusk.secondary)

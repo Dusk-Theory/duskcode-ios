@@ -22,6 +22,7 @@ struct ThemePicker: View {
     }
 
     private func choose(_ id: String, follow: Bool) {
+        if id != ThemeCatalog.find(s.settings.theme).id { Haptics.play(.select) }
         vm.execute(.theme(id: id, mode: follow ? "system" : "fixed"))
     }
 

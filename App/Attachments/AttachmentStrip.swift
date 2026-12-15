@@ -55,7 +55,10 @@ struct AttachmentStrip: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            Button { remove(attachment) } label: {
+            Button {
+                Haptics.play(.destructive)
+                remove(attachment)
+            } label: {
                 Glyph("x", size: 12, color: Dusk.muted).frame(width: 28, height: 28).contentShape(Rectangle())
             }
             .buttonStyle(.plain)

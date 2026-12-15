@@ -12,7 +12,10 @@ struct ContextRing: View {
     @State private var breath = false
 
     var body: some View {
-        Button(action: open) {
+        Button {
+            Haptics.play(.tap)
+            open()
+        } label: {
             ZStack {
                 Quarters(fills: meter.quarters, color: color)
                     .opacity(meter.nearlyFull && !still && breath ? 0.5 : 1)

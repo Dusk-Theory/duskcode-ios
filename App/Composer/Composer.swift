@@ -61,6 +61,7 @@ struct Composer: View {
         .attachmentPickers($picking, vm: vm)
         .onChange(of: vm.draft) { _, text in store.setText(text, chat: chat) }
         .onChange(of: focused, initial: true) { _, now in
+            if now { Haptics.prepare(.send) }
             if now || snippets.isEmpty { Task { snippets = await vm.prompts().snippets.map(\.name) } }
         }
         .onChange(of: s.active, initial: true) { restoreDraft() }
@@ -154,7 +155,10 @@ struct Composer: View {
 
     @ViewBuilder private var historyButton: some View {
         if s.messages.count > 1 {
-            Button { history = true } label: {
+            Button {
+                Haptics.play(.tap)
+                history = true
+            } label: {
                 Glyph(symbol: "clock.arrow.circlepath", size: 18, color: Dusk.secondary)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
@@ -171,7 +175,10 @@ struct Composer: View {
     @ViewBuilder private var sendButtons: some View {
         let typed = !Draft(text: vm.draft, pastes: store.pastes(chat)).isEmpty || !vm.attachments.isEmpty
         if busy, typed {
-            Button { vm.execute(.stop) } label: {
+            Button {
+                Haptics.play(.stop)
+                vm.execute(.stop)
+            } label: {
                 RoundedRectangle(cornerRadius: 2.5).fill(Dusk.secondary).frame(width: 11, height: 11)
                     .frame(width: 32, height: 32)
                     .background(Dusk.raised, in: Circle())
@@ -182,7 +189,12 @@ struct Composer: View {
             .accessibilityLabel(uiString("stop", table: .common))
         }
         Button {
-            if busy, !typed { vm.execute(.stop) } else { submit() }
+            if busy, !typed {
+                Haptics.play(.stop)
+                vm.execute(.stop)
+            } else {
+                submit()
+            }
         } label: {
             ZStack {
                 Circle().fill(typed || busy ? Dusk.amber : Dusk.raised).frame(width: 36, height: 36)
@@ -217,6 +229,7 @@ struct Composer: View {
     }
 
     private func choose(_ suggestion: Suggestion) {
+        Haptics.play(.select)
         switch suggestion.kind {
         case .command:
             let text = suggestion.value + " "
@@ -237,11 +250,13 @@ struct Composer: View {
         let attachments = vm.attachments
         guard !draft.isEmpty || !attachments.isEmpty else { return }
         if draft.pastes.isEmpty, attachments.isEmpty, let command = SlashCommand.parse(draft.text) {
+            Haptics.play(.tap)
             vm.edit("")
             run(command)
             return
         }
         guard s.remote else {
+            Haptics.play(.warning)
             show(.provider)
             return
         }
@@ -251,12 +266,14 @@ struct Composer: View {
         if busy {
             guard !draft.isEmpty else { return }
             if store.enqueue(text, chat: chat) {
+                Haptics.play(.send)
                 vm.edit("")
                 store.clear(chat)
             }
             return
         }
         let typed = vm.draft
+        Haptics.play(.send)
         vm.execute(attachments.isEmpty ? .send(text: text) : .sendAttached(text: text, attachments: attachments)) { [vm] in
             if vm.draft == typed { vm.edit("") }
             if !draft.pastes.isEmpty { store.clear(chat) }
@@ -271,12 +288,14 @@ struct Composer: View {
 
     private func editQueued(_ id: Int) {
         guard let text = store.remove(id, chat: chat) else { return }
+        Haptics.play(.tap)
         vm.edit([vm.draft, text].filter { !$0.isBlank }.joined(separator: "\n"))
         focused = true
     }
 
     /// The message goes first: it is sent now, or the running turn is stopped and it follows.
     private func sendNow(_ id: Int) {
+        Haptics.play(.send)
         store.promote(id, chat: chat)
         if busy {
             vm.execute(.stop)
@@ -325,7 +344,11 @@ struct Composer: View {
 
     private func pasteClipboard() {
         if pasteImage() { return }
-        guard let text = UIPasteboard.general.string, !text.isEmpty else { return }
+        guard let text = UIPasteboard.general.string, !text.isEmpty else {
+            Haptics.play(.warning)
+            return
+        }
+        Haptics.play(.copy)
         if !store.takePaste(text, chat: chat) {
             vm.edit(vm.draft + text)
         }
@@ -335,6 +358,7 @@ struct Composer: View {
     /// A picture on the pasteboard (and no text) becomes an attachment.
     private func pasteImage() -> Bool {
         guard PastedImage.available, !UIPasteboard.general.hasStrings, let image = PastedImage.take() else { return false }
+        Haptics.play(.copy)
         vm.attach(image.data, name: "Pasted." + (UTType(image.type)?.preferredFilenameExtension ?? "png"), type: image.type)
         return true
     }

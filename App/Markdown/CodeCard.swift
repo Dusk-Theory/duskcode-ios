@@ -42,6 +42,7 @@ struct CodeCard: View, Equatable {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
                 Button {
+                    Haptics.play(.tap)
                     open.toggle()
                 } label: {
                     HStack(spacing: 5) {
@@ -62,7 +63,8 @@ struct CodeCard: View, Equatable {
                     }
                     .disabled(console.busy)
                 }
-                ActionButton("wrap", label: uiString("wrap", table: .settings), tint: wrap ? Dusk.amber : Dusk.muted) { wrapped = !wrap }
+                ActionButton("wrap", label: uiString("wrap", table: .settings), tint: wrap ? Dusk.amber : Dusk.muted,
+                             haptic: .toggle(on: !wrap)) { wrapped = !wrap }
                 CopyButton(text: code, label: uiString("copy_code", table: .chat))
             }
             .padding(.leading, 8)
@@ -82,10 +84,13 @@ struct CodeCard: View, Equatable {
             }
             if running, console.busy {
                 ProgressView().progressViewStyle(.linear).tint(Dusk.amber)
-                Button(termux ? uiString("stop_waiting", table: .terminal) : uiString("stop", table: .common)) { console.cancel() }
-                    .font(Dusk.text(14, .medium))
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 44)
+                Button(termux ? uiString("stop_waiting", table: .terminal) : uiString("stop", table: .common)) {
+                    Haptics.play(.stop)
+                    console.cancel()
+                }
+                .font(Dusk.text(14, .medium))
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
             }
             if let result {
                 Dusk.line.frame(height: 1)
@@ -107,7 +112,10 @@ struct CodeCard: View, Equatable {
         .overlay(shape.strokeBorder(Dusk.line, lineWidth: 1))
         .alert(uiString("run_question", table: .terminal), isPresented: $confirm) {
             Button(uiString("cancel", table: .common), role: .cancel) {}
-            Button(uiString("run", table: .common)) { run(code) }
+            Button(uiString("run", table: .common)) {
+                Haptics.play(.success)
+                run(code)
+            }
         } message: {
             Text([termux ? "a-Shell" : "iOS · sh", project?.path, "", code, "", uiString("review_command", table: .terminal)]
                 .compactMap { $0 }.joined(separator: "\n"))

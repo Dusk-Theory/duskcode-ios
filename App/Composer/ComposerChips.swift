@@ -55,7 +55,10 @@ struct Chip: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.play(.tap)
+            action()
+        } label: {
             HStack(spacing: 4) {
                 Glyph(icon, size: 15, color: tint)
                 Text(label)

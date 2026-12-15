@@ -22,6 +22,7 @@ struct StepRow: View {
         SheetRule()
         VStack(alignment: .leading, spacing: 0) {
             Button {
+                Haptics.play(.tap)
                 open.toggle()
             } label: {
                 HStack(spacing: 8) {

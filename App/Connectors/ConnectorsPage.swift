@@ -31,6 +31,7 @@ struct ConnectorsPage: View {
                         Text(backend.title).tag(backend)
                     }
                 }
+                .haptic(.select, trigger: draft.settings.connectors.search)
                 backendFields
             } header: {
                 Text(SettingRow.searchBackend.title)

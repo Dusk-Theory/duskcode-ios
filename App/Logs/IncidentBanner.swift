@@ -18,9 +18,15 @@ struct IncidentBanner: View {
                         .font(Dusk.text(13))
                         .foregroundStyle(Dusk.secondary)
                     HStack(spacing: 16) {
-                        Button(uiString("open_logs", table: .logs)) { logs = true }
+                        Button(uiString("open_logs", table: .logs)) {
+                            Haptics.play(.tap)
+                            logs = true
+                        }
                             .foregroundStyle(Dusk.amber)
-                        Button(uiString("dismiss", table: .logs)) { watch.dismiss() }
+                        Button(uiString("dismiss", table: .logs)) {
+                            Haptics.play(.tap)
+                            watch.dismiss()
+                        }
                             .foregroundStyle(Dusk.muted)
                     }
                     .font(Dusk.text(14, .medium))
@@ -35,6 +41,7 @@ struct IncidentBanner: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .accessibilityElement(children: .contain)
+            .onAppear { Haptics.play(.error) }
             .sheet(isPresented: $logs) {
                 LogsSheet { logs = false }
             }

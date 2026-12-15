@@ -140,11 +140,14 @@ private struct SwipeToQuote: ViewModifier {
                         offset = max(-reach - 12, drag.translation.width * 0.6)
                     }
                     .onEnded { _ in
-                        if offset <= -reach { quote() }
+                        if offset <= -reach {
+                            Haptics.play(.tap)
+                            quote()
+                        }
                         withAnimation(.spring(duration: 0.25)) { offset = 0 }
                     }
             )
-            .sensoryFeedback(.impact(weight: .light), trigger: offset <= -reach)
+            .haptic(trigger: offset <= -reach) { _, past in past ? .threshold : nil }
             .accessibilityAction(named: uiString("quote", table: .chat), quote)
     }
 }

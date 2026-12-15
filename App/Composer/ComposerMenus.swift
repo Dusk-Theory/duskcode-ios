@@ -16,13 +16,16 @@ struct ComposerPlus: View {
 
     var body: some View {
         Menu {
-            Button { attach(.camera) } label: { Label(uiString("camera", table: .composer), systemImage: "camera") }
+            Button { pick(.camera) } label: { Label(uiString("camera", table: .composer), systemImage: "camera") }
                 .disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
-            Button { attach(.photos) } label: { Label(uiString("photos", table: .composer), systemImage: "photo.on.rectangle") }
-            Button { attach(.files) } label: { Label(uiString("files", table: .composer), systemImage: "doc") }
+            Button { pick(.photos) } label: { Label(uiString("photos", table: .composer), systemImage: "photo.on.rectangle") }
+            Button { pick(.files) } label: { Label(uiString("files", table: .composer), systemImage: "doc") }
             Button(action: paste) { Label(uiString("paste", table: .composer), systemImage: "doc.on.clipboard") }
             Divider()
-            Button(action: examples) { Label(uiString("examples", table: .composer), systemImage: "text.bubble") }
+            Button {
+                Haptics.play(.select)
+                examples()
+            } label: { Label(uiString("examples", table: .composer), systemImage: "text.bubble") }
         } label: {
             Glyph("paperclip", size: 21, color: Dusk.secondary)
                 .frame(width: 36, height: 36)
@@ -33,6 +36,11 @@ struct ComposerPlus: View {
         .menuOrder(.fixed)
         .accessibilityLabel(uiString("attach_menu", table: .composer))
         .accessibilityIdentifier("plusMenu")
+    }
+
+    private func pick(_ source: AttachmentSource) {
+        Haptics.play(.select)
+        attach(source)
     }
 }
 
@@ -117,7 +125,10 @@ struct PasteChips: View {
                             .font(Dusk.text(13))
                             .foregroundStyle(Dusk.ink)
                             .lineLimit(1)
-                        Button { remove(index) } label: {
+                        Button {
+                            Haptics.play(.destructive)
+                            remove(index)
+                        } label: {
                             Glyph("x", size: 12, color: Dusk.muted).frame(width: 28, height: 28).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -155,7 +166,10 @@ struct OutboxList: View {
                     Menu {
                         Button { edit(item.id) } label: { Label(uiString("edit_queued", table: .composer), systemImage: "pencil") }
                         Button { sendNow(item.id) } label: { Label(uiString("send_now", table: .composer), systemImage: "arrow.up") }
-                        Button(role: .destructive) { remove(item.id) } label: {
+                        Button(role: .destructive) {
+                            Haptics.play(.destructive)
+                            remove(item.id)
+                        } label: {
                             Label(uiString("remove", table: .composer), systemImage: "trash")
                         }
                     } label: {

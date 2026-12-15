@@ -60,10 +60,12 @@ struct Workspace: View {
             if let s = vm.state {
                 Sheet(page: page, s: s, vm: vm, jump: { jump = $0 }, show: show)
                     .id(page)
+                    .toggleStyle(.haptic)
                     .tint(Dusk.amber)
                     .foregroundStyle(Dusk.ink)
             }
         }
+        .haptic(trigger: vm.error) { _, error in error == nil ? nil : .error }
         .alert(uiString("error", table: .common), isPresented: Binding(get: { vm.error != nil }, set: { if !$0 { dismissError() } })) {
             if vm.error == DuskError.unsupportedPictures.code {
                 Button(uiString("send_without_images", table: .chat)) { vm.execute(.resend(images: false)) }
@@ -111,6 +113,7 @@ struct Workspace: View {
                 .environment(find)
                 if let command = s.command, command.isTerminal, !vm.commands.needsApproval(command) {
                     Button {
+                        Haptics.play(.tap)
                         show(.terminal)
                     } label: {
                         HStack(spacing: 8) {
@@ -146,6 +149,7 @@ struct Workspace: View {
     /// closure of their last redraw.
     private func perform(_ action: ChatAction) {
         guard let s = vm.state else { return }
+        Haptics.play(action.haptic)
         switch action {
         case .new: vm.execute(.new)
         case .temporary: vm.execute(.start(project: s.project?.id, temporary: true))
@@ -182,6 +186,7 @@ struct Workspace: View {
 
     /// Open the chat of a message found by the search and jump to the message.
     private func openHit(_ hit: SearchHit) {
+        Haptics.play(.select)
         hideKeyboard()
         drawer = false
         if hit.chat == vm.state?.active {
@@ -213,6 +218,7 @@ struct Workspace: View {
             Button(uiString("new_chat", table: .chat)) {
                 guard vm.state != nil else { return }
                 drawer = false
+                Haptics.play(.tap)
                 vm.execute(.new)
             }
             .keyboardShortcut("n", modifiers: .command)

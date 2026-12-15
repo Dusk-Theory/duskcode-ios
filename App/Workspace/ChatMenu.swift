@@ -14,6 +14,16 @@ enum ChatAction {
     case attach(Int64)
     case newProject
     case delete
+
+    /// The press: a new chat is a tap, a pick from the menu a selection, moving the chat
+    /// into a project a success. Delete only asks here; its confirmation feels destructive.
+    var haptic: Haptic {
+        switch self {
+        case .new, .temporary: .tap
+        case .rename, .search, .artifacts, .newProject, .delete: .select
+        case .attach: .success
+        }
+    }
 }
 
 /// Tap: a new chat. Long press: a menu with a new temporary chat.

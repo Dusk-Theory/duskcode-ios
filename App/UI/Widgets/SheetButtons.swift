@@ -6,7 +6,10 @@ struct SaveButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.play(.success)
+            action()
+        } label: {
             Text(uiString("save", table: .common))
                 .font(Dusk.text(15, .medium))
                 .frame(maxWidth: .infinity, minHeight: 36)
@@ -20,21 +23,26 @@ struct SaveButton: View {
     }
 }
 
-/// A text-only button.
+/// A text-only button; a press feels `haptic`.
 struct SheetLink: View {
     let title: String
     var color: Color = Dusk.amber
+    var haptic: Haptic = .tap
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
-    init(_ title: String, color: Color = Dusk.amber, action: @escaping () -> Void) {
+    init(_ title: String, color: Color = Dusk.amber, haptic: Haptic = .tap, action: @escaping () -> Void) {
         self.title = title
         self.color = color
+        self.haptic = haptic
         self.action = action
     }
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.play(haptic)
+            action()
+        } label: {
             Text(title)
                 .font(Dusk.text(14, .medium))
                 .foregroundStyle(isEnabled ? color : Dusk.muted.opacity(0.6))
@@ -47,19 +55,24 @@ struct SheetLink: View {
     }
 }
 
-/// A filled button for the main action of a dialog or panel.
+/// A filled button for the main action of a dialog or panel; a press feels `haptic`.
 struct SheetButton: View {
     let title: String
+    var haptic: Haptic = .tap
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
-    init(_ title: String, action: @escaping () -> Void) {
+    init(_ title: String, haptic: Haptic = .tap, action: @escaping () -> Void) {
         self.title = title
+        self.haptic = haptic
         self.action = action
     }
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.play(haptic)
+            action()
+        } label: {
             Text(title)
                 .font(Dusk.text(14, .medium))
                 .foregroundStyle(isEnabled ? Dusk.panel : Dusk.muted)

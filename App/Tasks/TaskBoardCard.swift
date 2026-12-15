@@ -12,7 +12,10 @@ struct TaskBoardCard: View {
     var body: some View {
         let steps = tasks.flatMap(\.items)
         if tasks.contains(where: { !$0.done }) {
-            Button(action: open) {
+            Button {
+                Haptics.play(.tap)
+                open()
+            } label: {
                 HStack(spacing: 8) {
                     Glyph("list", size: 16, color: Dusk.iris)
                     Text(current.map(\.text) ?? tasks.first { !$0.done }?.text ?? "")
