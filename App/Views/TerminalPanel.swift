@@ -24,6 +24,10 @@ struct Output: View {
 /// Short name of a shell environment as the user sees it.
 func environmentName(_ termux: Bool) -> String { termux ? "a-Shell" : "iOS" }
 
+/// The folder both environments start in: the built-in shell directly, a-Shell through
+/// its `duskcode` bookmark of the same folder (`AShellShortcut.bookmark`).
+let workspaceFolder = "Documents/workspace"
+
 /// The terminal sheet: command input (`console.draft`), run / stop, "Check files and
 /// output", and the history of the last runs.
 struct TerminalPanel: View {
@@ -36,7 +40,7 @@ struct TerminalPanel: View {
         @Bindable var console = console
         let prefs = s.settings
         VStack(alignment: .leading, spacing: 0) {
-            Text(s.shell ? "a-Shell · Shortcuts · ~" : "iOS · sh · Documents/workspace")
+            Text((s.shell ? "a-Shell · Shortcuts · " : "iOS · sh · ") + workspaceFolder)
                 .font(Dusk.text(16))
                 .foregroundStyle(Dusk.mint)
                 .padding(.horizontal, 6)

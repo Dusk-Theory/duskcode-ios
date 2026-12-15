@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Where a project folder lives, as the user reads it.
 private func location(_ termux: Bool) -> String {
-    termux ? "a-Shell · ~/" : "iOS · Documents/workspace/"
+    environmentName(termux) + " · " + workspaceFolder + "/"
 }
 
 struct Projects: View {
