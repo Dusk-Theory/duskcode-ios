@@ -135,9 +135,9 @@ public struct TerminalTool: AgentTool {
     public var description: String {
         "Run one noninteractive command in the built-in iOS shell in the selected working directory. "
             + "Multiple calls execute in order, each in a fresh shell. "
-            + "The app handles permissions. Programs that need a keyboard (vim, less, top, a REPL, ssh without a "
-            + "remote command) do not run: use ssh host 'cmd', scp or sftp -b. Never ask the user to paste a "
-            + "password into the chat; ssh prompts them securely."
+            + "The app handles permissions. Full-screen programs (vim, less, top) do not run: use cat, sed or grep. "
+            + "Nothing reads the keyboard: give ssh a remote command (ssh host 'cmd', scp, sftp -b), and when "
+            + "the user gives you a password or key in chat, use it (sshpass -p PASSWORD ssh ..., or SSHPASS=...)."
     }
 
     public func summary(_ arguments: ToolArguments) -> String { arguments.string("command") ?? "" }

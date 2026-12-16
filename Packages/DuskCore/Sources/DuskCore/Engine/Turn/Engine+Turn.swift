@@ -346,8 +346,7 @@ extension Engine {
     func answer(_ result: ToolResult, _ store: any ChatStore) throws -> Receipt {
         guard var turn else { throw DuskError.finished }
         guard let (command, reply) = turn.pending, command.id == result.id else { throw DuskError.stale }
-        // Stored and sent without private keys, whatever the mode.
-        let output = KeyRedaction.redact(result.output)
+        let output = result.output
         let action = ActivityStep(command, output: output, report: result.report ?? Report())
         try store.record(message: turn.message, activity: action)
         if command.agent == nil { turn.live += dependencies.tokens.count(command.text) + dependencies.tokens.count(output) }

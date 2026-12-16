@@ -34,9 +34,6 @@ public struct ReadFileTool: AgentTool {
     public func run(_ arguments: ToolArguments, context: ToolContext) async throws -> ToolOutput {
         let target = try context.folders().resolve(arguments.string("path") ?? "", for: .file)
         let text = try FileAccess.text(target)
-        // A key file is not handed out, not even a page of it, and not marked read, so it is
-        // not overwritten blind either.
-        if KeyRedaction.isKeyFile(text) { return ToolOutput(text: "\(target.display): \(KeyRedaction.placeholder)") }
         context.reads.note(chat: context.chat, target.url)
         guard !text.isEmpty else { return ToolOutput(text: "\(target.display) is empty.") }
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false)

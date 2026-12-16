@@ -107,17 +107,14 @@ struct CommandGateTests {
         #expect(await shell.requests.count == 1)
     }
 
-    @Test func fullAccessRefusesTheAppsDataAndForeignFolders() throws {
+    /// No path is refused for its name; a command for another folder than the turn's is.
+    @Test func fullAccessRunsTheAppsFoldersButNotAnotherTurnsFolder() async throws {
         let (gate, console) = makeGate()
         var s = turn(access: "bypass")
-        s.command?.text = "cat \(NSHomeDirectory())/Library/Preferences/x.plist"
-        #expect(gate.update(s)?.output == CommandGate.refusal)
-        s.command?.id += 1
-        s.command?.text = "sqlite3 dusk.db .dump"
-        #expect(gate.update(s)?.output == CommandGate.refusal)
-        s.command?.id += 1
-        s.command?.text = "rm -rf ~/../../Library/Caches"
-        #expect(gate.update(s)?.output == CommandGate.refusal)
+        s.command?.text = "ls ~/Library ~/.ssh"
+        #expect(gate.update(s) == nil)
+        try await waitIdle(console)
+        #expect(await shell.requests.count == 1)
         s.command?.id += 1
         s.command?.text = "pwd"
         s.command?.root = "chats/other"
@@ -129,8 +126,7 @@ struct CommandGateTests {
         #expect(!console.busy)
     }
 
-    /// Full access reaches `.ssh` and runs a schedule's commands; a folder that is only
-    /// called library is not the app's data.
+    /// Full access runs `.ssh` commands and a schedule's commands.
     @Test func fullAccessRunsSSHUnattendedAndLibraryCommands() async throws {
         for (id, text, unattended) in [(50, "cat ~/.ssh/config", false), (51, "ls src/library", false), (52, "make", true)] {
             let (gate, console) = makeGate()
@@ -152,11 +148,14 @@ struct CommandGateTests {
         #expect(await shell.requests.count == 3)
     }
 
-    @Test func outsideFullAccessSSHAndUnattendedCommandsAreRefused() throws {
+    /// Outside Full access `.ssh` is an ordinary path; a run nobody watches is refused.
+    @Test func outsideFullAccessSSHRunsAndUnattendedCommandsAreRefused() async throws {
         let (gate, console) = makeGate()
         var s = turn(access: "run")
         s.command?.text = "cat .ssh/config"
-        #expect(gate.update(s)?.output == CommandGate.sshRefusal)
+        #expect(gate.update(s) == nil)
+        try await waitIdle(console)
+        #expect(await shell.requests.count == 1)
         s.command?.id += 1
         s.command?.text = "pwd"
         s.command?.unattended = true
@@ -184,10 +183,10 @@ struct CommandGateTests {
     @Test func aFailedRefusalCanOnlyRetryTheRefusal() throws {
         let (gate, console) = makeGate()
         var s = turn()
-        s.command?.text = "cat .ssh/config"
+        s.command?.root = "chats/other"
         let command = try #require(s.command)
         let refusal = try #require(gate.update(s))
-        #expect(refusal.output == CommandGate.sshRefusal && refusal.report == nil)
+        #expect(refusal.output.hasPrefix("Refused") && refusal.report == nil)
         gate.submissionFailed(refusal)
         #expect(gate.needsApproval(command))
         #expect(gate.result(for: command) == refusal)

@@ -86,39 +86,21 @@ import Testing
 }
 
 @Suite struct TerminalCommandTests {
-    @Test func spotsInteractivePrograms() {
+    @Test func spotsFullScreenPrograms() {
         #expect(InteractiveCommand.program("vim notes.txt") == "vim")
-        #expect(InteractiveCommand.program("python3") == "python3")
-        #expect(InteractiveCommand.program("python3 run.py") == nil)
         // Across lists and pipes, after variable assignments, by the program's last path part.
         #expect(InteractiveCommand.program("A=1 ls -la | grep x && cat 'a|b'; /usr/bin/less notes") == "less")
         #expect(InteractiveCommand.program("echo 'vim' | wc -l") == nil)
+        #expect(InteractiveCommand.refusal("top") == .init(program: "top"))
     }
 
-    @Test func letsSSHRunARemoteCommand() {
+    /// Programs that read their end of input from /dev/null and end run as written.
+    @Test func letsEverythingElseRun() {
         let allowed = [
-            "ssh host uptime", "ssh user@host 'ls -la /srv'", "ssh -p 2222 host ls", "ssh -p2222 host ls",
-            "ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=accept-new host 'df -h'",
-            "ssh -l deploy -J bastion -F cfg host -- systemctl status nginx", "ssh -vT git@github.com uptime",
-            "ssh -N -L 8080:localhost:80 host", "ssh -T git@github.com", "ssh -T host", "ssh -W db:5432 bastion", "ssh -O check host", "ssh -V", "ssh -Q cipher",
-            "ssh -b 10.0.0.2 -c aes128-ctr -D 1080 -E log -e none -I lib -m hmac-sha2-256 -R 9000:x:22 -S sock -w 0 host w",
-            "scp -P 2222 a.txt host:/tmp/", "sftp -b batch.txt host", "sftp -P 2222 -b - host",
-            "A=1 ssh host 'cat log' | grep error",
+            "ssh host", "ssh host uptime", "ssh -t host", "sftp host", "sftp -b batch.txt host", "scp a host:/tmp/",
+            "python3", "python3 run.py", "node", "lua", "sqlite3 db.sqlite", "A=1 ssh host 'cat log' | grep error",
         ]
         for line in allowed { #expect(InteractiveCommand.refusal(line) == nil, "\(line)") }
-    }
-
-    @Test func refusesALoginShellAndAnSFTPPrompt() {
-        let shell = InteractiveCommand.Refusal(program: "ssh", kind: .remoteShell)
-        // A value-taking option's value is never mistaken for the destination or a command.
-        for line in ["ssh host", "ssh -p 22 host", "ssh -i key -o User=x -l me host", "ssh -vp 22 host",
-                     "/usr/bin/ssh -t host", "ls && ssh -J jump host", "ssh -p2222 -l me host"] {
-            #expect(InteractiveCommand.refusal(line) == shell, "\(line)")
-        }
-        #expect(InteractiveCommand.refusal("sftp host") == .init(program: "sftp", kind: .sftp))
-        #expect(InteractiveCommand.refusal("sftp -P 2222 -i key host") == .init(program: "sftp", kind: .sftp))
-        #expect(InteractiveCommand.refusal("less log") == .init(program: "less", kind: .screen))
-        #expect(InteractiveCommand.refusal("node") == .init(program: "node", kind: .repl))
     }
 
     @Test func keepsTheWorkingFolderInsideTheWorkspace() throws {

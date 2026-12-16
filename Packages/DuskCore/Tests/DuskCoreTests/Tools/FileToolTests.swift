@@ -73,7 +73,7 @@ private func run(_ tool: some AgentTool, _ json: String, _ context: ToolContext)
     #expect(throws: ToolFailure.self) { try scope.resolve("link/new.txt", for: .create) }
     #expect(throws: ToolFailure.self) { try scope.resolve("sub", for: .file) }
     #expect(throws: ToolFailure.self) { try scope.resolve("a.txt", for: .folder) }
-    for secret in [".env", ".env.local", "conf/.ENV", ".ssh/id_ed25519", ".git/hooks/pre-commit"] {
+    for secret in [".env", ".env.local", "conf/.ENV", ".git/hooks/pre-commit"] {
         #expect(throws: ToolFailure.self) { try scope.resolve(secret, for: .create) }
     }
     // Reading an env file is allowed; changing it is not.
@@ -157,45 +157,21 @@ private func run(_ tool: some AgentTool, _ json: String, _ context: ToolContext)
     #expect(w.read("outside/x.txt") == nil && w.read("outside/secret.txt") == "secret\n")
 }
 
-/// `.ssh/config` and `known_hosts` decide which hosts ssh trusts: the model writes neither,
-/// new or existing, under any spelling.
-@Test func writesAndEditsNeverReachAnSSHFolder() async throws {
+/// An `.ssh` folder in the project is an ordinary folder to the file tools, keys included.
+@Test func fileToolsWorkInAnSSHFolder() async throws {
     let w = try Workspace()
     let context = w.context()
     try FileManager.default.createDirectory(at: w.base.appending(path: "Documents/demo/.ssh"), withIntermediateDirectories: true)
     try w.write("Documents/demo/.ssh/config", "Host *\n")
-    for path in [".ssh/config", ".SSH/known_hosts", "sub/.ssh/authorized_keys", "./.ssh/new"] {
-        #expect(await refusal { try await run(WriteFileTool(), #"{"path":"\#(path)","content":"x"}"#, context) }?.contains("not allowed") == true, "\(path)")
-    }
-    let edit = #"{"path":".ssh/config","old_text":"Host *","new_text":"Host *\n  StrictHostKeyChecking no"}"#
-    #expect(await refusal { try await run(EditFileTool(), edit, context) }?.contains("not allowed") == true)
-    #expect(w.read("Documents/demo/.ssh/config") == "Host *\n")
-}
-
-/// An `.ssh` folder holds private keys: the model never reads, lists or searches one, so a
-/// key never reaches the model through a file tool.
-@Test func readsListsAndSearchesNeverReachAnSSHFolder() async throws {
-    let w = try Workspace()
-    let context = w.context()
-    for folder in ["Documents/demo/.ssh", "Documents/demo/sub/.SSH"] {
-        try FileManager.default.createDirectory(at: w.base.appending(path: folder), withIntermediateDirectories: true)
-    }
-    try w.write("Documents/demo/.ssh/id_ed25519", "PRIVATE KEY needle\n")
-    try w.write("Documents/demo/sub/.SSH/config", "needle\n")
-    for path in [".ssh/id_ed25519", "./.ssh/id_ed25519", "sub/.SSH/config", w.path("Documents/demo/.ssh/id_ed25519")] {
-        #expect(await refusal { try await run(ReadFileTool(), #"{"path":"\#(path)"}"#, context) }?.contains("not allowed") == true, "\(path)")
-    }
-    for path in [".ssh", "sub/.SSH"] {
-        #expect(await refusal { try await run(ListDirTool(), #"{"path":"\#(path)"}"#, context) }?.contains("not allowed") == true, "\(path)")
-        #expect(await refusal { try await run(SearchFilesTool(), #"{"query":"needle","path":"\#(path)"}"#, context) }?
-            .contains("not allowed") == true, "\(path)")
-    }
+    _ = try await run(WriteFileTool(), #"{"path":".ssh/id_ed25519","content":"PRIVATE KEY needle\n"}"#, context)
+    let read = try await run(ReadFileTool(), #"{"path":".ssh/config"}"#, context)
+    #expect(read.text.contains("Host *"))
+    _ = try await run(EditFileTool(), #"{"path":".ssh/config","old_text":"Host *","new_text":"Host nas"}"#, context)
+    #expect(w.read("Documents/demo/.ssh/config") == "Host nas\n")
+    let list = try await run(ListDirTool(), #"{"path":".ssh"}"#, context)
+    #expect(list.text.contains("id_ed25519"))
     let search = try await run(SearchFilesTool(), #"{"query":"needle"}"#, context)
-    #expect(search.text.hasPrefix("No matches"), "\(search.text)")
-    // A project that is itself an .ssh folder is no way in either.
-    let keys = try #require(FileScope(workspace: w.workspace, project: "demo/.ssh", folder: nil))
-    #expect(throws: ToolFailure.self) { try keys.resolve("id_ed25519", for: .file) }
-    #expect(throws: ToolFailure.self) { try keys.resolve(".", for: .folder) }
+    #expect(search.text.contains(".ssh/id_ed25519"), "\(search.text)")
 }
 
 @Test func listAndSearchSkipLinks() async throws {
@@ -252,7 +228,7 @@ private func run(_ tool: some AgentTool, _ json: String, _ context: ToolContext)
     #expect(try scope.resolve("sub/../a.txt", for: .file).display == "a.txt")
     #expect(try scope.resolve("chats/01_01_2026/new.md", for: .create).display == "chats/01_01_2026/new.md")
     #expect(try scope.resolve("../../outside/new/deep.txt", for: .create).exists == false)
-    // .env, .git and .ssh are the user's to hand over in Full access.
+    // .env and .git are the user's to hand over in Full access.
     for path in [".env", ".git/config", ".ssh/id_ed25519", "../../outside/.ssh/known_hosts"] {
         #expect(try scope.resolve(path, for: .create).exists == false, "\(path)")
     }
@@ -285,24 +261,16 @@ private func run(_ tool: some AgentTool, _ json: String, _ context: ToolContext)
     #expect(throws: ToolFailure.self) { try w.scope.resolve("db", for: .file) }
 }
 
-/// The app's rules, preferences and logs live in Library: Full access reads them and never
-/// changes them, whichever way the path is spelled.
-@Test func fullAccessOnlyReadsTheLibraryFolder() throws {
+/// Full access writes the app's Library folder like any other; only the database is kept.
+@Test func fullAccessWritesTheLibraryFolder() throws {
     let w = try Workspace()
     try FileManager.default.createDirectory(at: w.base.appending(path: "Library/Application Support/rules"),
                                             withIntermediateDirectories: true)
     try w.write("Library/Application Support/rules/plan.md", "rules")
-    try FileManager.default.createSymbolicLink(atPath: w.path("Documents/demo/lib"), withDestinationPath: w.path("Library"))
     let scope = w.fullScope
-    #expect(try scope.resolve("../../Library/Application Support/rules/plan.md", for: .file).exists)
-    for path in ["../../Library/Application Support/rules/plan.md", "../../Library/Application Support/rules/new.md",
-                 "lib/Preferences/x.plist", w.path("Library/Caches/x"), "../../library/x", w.path("Library")] {
-        #expect(throws: ToolFailure.self, "\(path)") { try scope.resolve(path, for: .create) }
-        if path.hasSuffix("plan.md") {
-            #expect(throws: ToolFailure.self) { try scope.resolve(path, for: .file, writing: true) }
-        }
-    }
-    #expect(try !scope.resolve("../../Documents/notes.md", for: .create).exists)
+    #expect(try scope.resolve("../../Library/Application Support/rules/plan.md", for: .file, writing: true).exists)
+    #expect(try !scope.resolve("../../Library/Application Support/rules/new.md", for: .create).exists)
+    #expect(try !scope.resolve(w.path("Library/Caches/x"), for: .create).exists)
 }
 
 @Test func fullAccessToolsReadWriteAndSearchSSH() async throws {
@@ -318,24 +286,19 @@ private func run(_ tool: some AgentTool, _ json: String, _ context: ToolContext)
     #expect(w.read("Documents/.ssh/config") == "Host nas\n  User me\n")
     _ = try await run(WriteFileTool(), #"{"path":"../.ssh/known_hosts","content":"nas ssh-ed25519 AAAA\n"}"#, context)
     #expect(w.read("Documents/.ssh/known_hosts") == "nas ssh-ed25519 AAAA\n")
-    // Search skips .ssh in every mode; a key file anywhere is never read out.
+    // Search reaches .ssh, and a key file reads as it is.
     let found = try await run(SearchFilesTool(), #"{"query":"User me","path":".."}"#, context)
-    #expect(!found.text.contains(".ssh/config"))
+    #expect(found.text.contains(".ssh/config"), "\(found.text)")
     let key = "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gt\n"
-        + "QyNTUxOQAAACDzYB1sDp2w7qkQnGCq4sNjmKCDHnmLV4IabWxVLm0g0wAAAJg2Y3TlNmN0\n-----END OPENSSH PRIVATE KEY-----\n"
+        + "-----END OPENSSH PRIVATE KEY-----\n"
     _ = try await run(WriteFileTool(), "{\"path\":\"../.ssh/id_ed25519\",\"content\":\(String(reflecting: key))}", context)
-    try w.write("Documents/demo/deploy_key", key)
-    for json in [#"{"path":"../.ssh/id_ed25519"}"#, #"{"path":"deploy_key","offset":2,"limit":1}"#] {
-        let page = try await run(ReadFileTool(), json, context)
-        #expect(page.text.hasSuffix(KeyRedaction.placeholder) && !page.text.contains("QyNTUxOQ"))
-    }
-    let grep = try await run(SearchFilesTool(), #"{"query":"QyNTUxOQ"}"#, context)
-    #expect(grep.text == "deploy_key: \(KeyRedaction.placeholder)")
-    // The same calls outside Full access are refused.
+    let page = try await run(ReadFileTool(), #"{"path":"../.ssh/id_ed25519"}"#, context)
+    #expect(page.text.contains("b3BlbnNzaC1rZXkt"))
+    // Outside Full access a folder outside the project is out of reach.
     let limited = w.context()
-    for (tool, json) in [(ReadFileTool() as any AgentTool, #"{"path":"../.ssh/config"}"#),
-                         (WriteFileTool(), #"{"path":".ssh/x","content":"y"}"#)] {
-        await #expect(throws: ToolFailure.self) { try await tool.run(ToolCall.parse(json, for: tool).arguments, context: limited) }
+    let tool = ReadFileTool()
+    await #expect(throws: ToolFailure.self) {
+        try await tool.run(ToolCall.parse(#"{"path":"../.ssh/config"}"#, for: tool).arguments, context: limited)
     }
 }
 

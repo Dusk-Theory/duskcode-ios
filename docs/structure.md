@@ -97,7 +97,7 @@ App/                                       1
     Containment/                           3
     Home/                                  2
     Python/                                1
-    SSH/                                   8
+    SSH/                                   1
   Tasks/                                   1
   Terminal/                                7
     Screen/                                6
@@ -238,16 +238,11 @@ App/                                       1
   known_hosts из `Documents/workspace/.ssh` в `~/.ssh` при первом запуске после обновления.
   `Shell/Python/` — окружение и остановка команды `python3`; сам интерпретатор — фреймворк
   `python3_ios` (`scripts/python/`, `Packages/IOSSystem/NATIVE.md`).
-  `Shell/SSH/` — точки входа `ssh`, `scp` и `sftp` (`SSHClients`): ставят параметры проверки
-  ключей хоста первыми, чтобы ни `~/.ssh/config`, ни `-o` команды не могли её выключить, а
-  в запуске без зрителя (`ShellRequester.unattended`) — `BatchMode`. Вопросы клиента (пароль,
-  парольная фраза ключа, keyboard-interactive) идут из `read_passphrase()` в
-  `dusk_ssh_prompt` (`SSHPromptBridge`) и показываются пользователю листом
-  (`SSHPromptBroker`, `SSHPrompt`, `SSHPromptSheet`); ответ уходит в ssh как `SecretBytes`,
-  минуя вывод команды, модель и журнал. Лист показывает хост целиком отдельной строкой
-  (`SSHDestination`: punycode для другого алфавита, это ли устройство) и предупреждает о
-  ключе хоста, принятом только что; ssh-keygen спрашивает только для строки самого
-  пользователя.
+  `Shell/SSH/` — точки входа `ssh`, `scp` и `sftp` (`SSHClients`): без терминала добавляют
+  `-T` и `ConnectTimeout`, если команда не задала своё; остальное решают командная строка и
+  `~/.ssh/config`. Пароль и парольную фразу клиенты берут из `SSHPASS` (команда `sshpass`,
+  `scripts/ashell/bin/`), иначе с клавиатуры терминала, иначе завершаются с подсказкой
+  (патч OpenSSH, `Packages/IOSSystem/NATIVE.md`).
 - `Tasks/` — доска задач агента: строка над полем ввода (`TaskBoardCard`) и лист «Задачи»
   со всеми шагами и их длительностью.
 - `Terminal/` — ручной терминал (`TerminalPanel`, `Console`; куда идут клавиши —
@@ -322,7 +317,7 @@ Packages/DuskCore/Sources/DuskCore/        1
   Request/                                 1
   Schedule/                                2
   Search/                                  2
-  Secrets/                                 2
+  Secrets/                                 1
   Setup/                                   2
   Store/                                  11
   Tasks/                                   2
@@ -511,7 +506,7 @@ Packages/DuskCore/Sources/DuskCore/        1
   `Tools/Files/` — файловые инструменты (`read_file`, `list_dir`, `search_files`,
   `edit_file`, `write_file`) в папке проекта и папке чата и единственный разрешатель путей
   `FileScope`: lstat по компонентам без перехода по ссылкам, realpath и проверка префикса,
-  запрет записи в `.env*`, `.ssh`, `.git`; `ReadLedger` — правка только после чтения в
+  запрет записи в `.env*` и `.git` вне полного доступа и в базу приложения всегда; `ReadLedger` — правка только после чтения в
   этом чате.
 
 ### DuskShell
@@ -534,8 +529,8 @@ Packages/DuskCore/Sources/DuskShell/       0
   того, что не читается никогда (`ProjectInventory`), команды проверки «файлы и вывод» и
   что каждая должна напечатать (`WorkspaceCheck`). Не здесь: diff описей (DuskCore,
   `Changes/`), запуск проверки и её текст на языке пользователя (приложение, `Shell/`).
-- `Script/` — чтение командной строки для проверок перед оболочкой (`AccessPolicy`,
-  `InteractiveCommand`): список (`;`, перевод строки, `&&`, `||`) и слова с кавычками и
+- `Script/` — чтение командной строки для проверки перед оболочкой
+  (`InteractiveCommand`): список (`;`, перевод строки, `&&`, `||`) и слова с кавычками и
   переменными (`ShellScript`). Ничего не запускает: строку выполняет dash (приложение,
   `Shell/IOSSystemShell.swift`).
 - `Terminal/` — текст для экрана терминала: строка приглашения и редактор строки
@@ -570,7 +565,7 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
   Request/                                 1
   Schedule/                                3
   Search/                                  1
-  Secrets/                                 2
+  Secrets/                                 1
   Setup/                                   1
   Store/                                   8
   Tasks/                                   1

@@ -86,7 +86,7 @@ private func words(_ text: String) -> [ScriptWord] {
 }
 
 /// Command lines built from shell tokens, mixed quotes, operators, control characters and
-/// joining scalars, through the reading AccessPolicy and InteractiveCommand take.
+/// joining scalars, through the reading InteractiveCommand takes.
 @Suite struct ShellScriptFuzz {
     private static let tokens = ["echo", "test", "[", "]", "printf", "cd", "exit", "true", "x", "-f", "%s", "\\n",
                                  "'", "\"", "\\", "$", "${", "}", "$?", "$HOME", "${PWD}", "~", "~/", "#",

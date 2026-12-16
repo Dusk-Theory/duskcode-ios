@@ -55,7 +55,7 @@ public struct SearchFilesTool: AgentTool {
                 let display = folder.display.isEmpty ? name : folder.display + "/" + name
                 switch FileScope.kind(url) {
                 case .directory:
-                    if folder.depth < Self.maxDepth, !Self.skipped.contains(name), !FileScope.isSSH(name) {
+                    if folder.depth < Self.maxDepth, !Self.skipped.contains(name) {
                         queue.append((url, display, folder.depth + 1))
                     }
                 case .file:
@@ -92,9 +92,6 @@ public struct SearchFilesTool: AgentTool {
               let data = try? handle.read(upToCount: maxFileBytes) else { return [] }
         bytes += data.count
         guard !data.prefix(8192).contains(0), let text = String(data: data, encoding: .utf8) else { return [] }
-        if KeyRedaction.isKeyFile(text) {
-            return text.range(of: query, options: .caseInsensitive) == nil ? [] : ["\(display): \(KeyRedaction.placeholder)"]
-        }
         var found: [String] = []
         for (index, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated()
         where line.range(of: query, options: [.caseInsensitive]) != nil {

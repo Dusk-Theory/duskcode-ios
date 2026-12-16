@@ -1,5 +1,5 @@
-// A lexical reading of a command line for the checks in front of the shell (AccessPolicy,
-// InteractiveCommand): the list sh would run (`;`, newlines, `&&`, `||`) and its words. It
+// A lexical reading of a command line for the check in front of the shell
+// (InteractiveCommand): the list sh would run (`;`, newlines, `&&`, `||`) and its words. It
 // runs nothing and decides nothing about execution: dash runs every line (IOSSystemShell).
 //
 // The parser reads Unicode scalars, not Characters, as sh reads bytes: a quote or an operator

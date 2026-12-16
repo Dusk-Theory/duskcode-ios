@@ -99,9 +99,9 @@ public struct FileScope: Sendable, Equatable {
 
     /// Resolve `raw` for `intent`; `writing` marks an edit of an existing file (`.create`
     /// always writes). Throws `ToolFailure` with words for the model: a path outside the
-    /// scope, with "..", through a link, of the wrong kind, anything in an `.ssh` folder, or a
-    /// write to a protected name (`.env*`, `.git`) or to the app's database. In Full access
-    /// only a path outside the container, of the wrong kind or a write to the database is.
+    /// scope, with "..", through a link, of the wrong kind, or a write to a protected name
+    /// (`.env*`, `.git`) or to the app's database. In Full access only a path outside the
+    /// container, of the wrong kind or a write to the database is.
     public func resolve(_ raw: String, for intent: Intent, writing: Bool = false) throws -> Target {
         try Self.checkText(raw)
         if let sandbox { return try resolveAnywhere(raw, in: sandbox, for: intent, writing: writing) }
@@ -113,9 +113,6 @@ public struct FileScope: Sendable, Equatable {
         }
         guard parts.count <= Self.maxComponents else { throw ToolFailure("the path is too deep") }
         if parts.contains(where: Self.isAppData) { throw ToolFailure("the app's own database is not available to tools") }
-        if (root.path.split(separator: "/").map(String.init) + parts).contains(where: Self.isSSH) {
-            throw ToolFailure("reading or changing an .ssh folder is not allowed: it holds SSH keys and the hosts ssh trusts")
-        }
         let relative = parts.joined(separator: "/")
         let display = root.prefix.isEmpty ? relative : (relative.isEmpty ? root.prefix : root.prefix + "/" + relative)
         let shown = display.isEmpty ? "." : display
@@ -158,8 +155,8 @@ public struct FileScope: Sendable, Equatable {
 
     /// Full access: `raw` (absolute, or relative as in `locate`) with links followed and
     /// `..` applied to the real folder it follows, as `cd -P` does; the result must be the
-    /// container or inside it. The database and anything in the container's Library folder
-    /// are never written.
+    /// container or inside it. The app's live database is never written: changing it under
+    /// the running app would corrupt it.
     private func resolveAnywhere(_ raw: String, in sandbox: Root, for intent: Intent, writing: Bool) throws -> Target {
         let start: String
         let rest: String
@@ -196,13 +193,6 @@ public struct FileScope: Sendable, Equatable {
         if intent == .create || writing {
             if full.split(separator: "/").map(String.init).contains(where: Self.isAppData) {
                 throw ToolFailure("the app's own database cannot be written: changing it while the app runs would break it")
-            }
-            // The app's settings, saved prompts and rules live in Library: a write there
-            // would change every chat, so the tools only read it.
-            let library = Self.join(sandbox.path, "Library").lowercased()
-            let lowered = full.lowercased()
-            if lowered == library || lowered.hasPrefix(library + "/") {
-                throw ToolFailure("\(shown) is in the app's Library folder, which the tools can read but not change")
             }
         }
         let exists = missing.isEmpty
@@ -287,17 +277,10 @@ public struct FileScope: Sendable, Equatable {
         guard !bad else { throw ToolFailure("the path contains control or invisible characters") }
     }
 
-    /// Names a write may not touch: env files, SSH keys, git internals (hooks run code).
+    /// Names a write may not touch outside Full access: env files, git internals.
     static func isProtected(_ part: String) -> Bool {
         let name = part.lowercased()
-        return name.hasPrefix(".env") || isSSH(name) || name == ".git"
-    }
-
-    /// An `.ssh` folder, in any case: its private keys must never reach the model, and its
-    /// config and known_hosts decide which hosts ssh trusts. No tool reads, lists, searches
-    /// or writes it; the user works with it at the terminal.
-    static func isSSH(_ part: String) -> Bool {
-        part.lowercased() == ".ssh"
+        return name.hasPrefix(".env") || name == ".git"
     }
 
     static func isAppData(_ part: String) -> Bool {

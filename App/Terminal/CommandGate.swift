@@ -153,22 +153,13 @@ final class CommandGate {
     }
 
     /// A tap authorizes one pending command and its output. `update` still checks the
-    /// turn and the protected paths before starting the shell.
+    /// turn before starting the shell.
     func approve(_ command: Command, in s: Snapshot) {
         guard s.generating != nil, s.command == command, command.isTerminal, needsApproval(command),
               !console.busy, submitted != command.id, result(for: command) == nil, pause == nil else { return }
         approved = command
         manual = nil
     }
-
-    /// What the model reads for a refused command.
-    static let refusal = "Refused by Duskcode: the command names the app's own data (its Library folder or "
-        + "dusk.db), which a command could corrupt while the app runs. Work in the workspace."
-
-    /// What the model reads for a command that names an `.ssh` folder outside Full access.
-    static let sshRefusal = "Refused by Duskcode: the command names .ssh, whose config, keys and known_hosts "
-        + "decide which hosts ssh trusts. Only Full access reaches it; ask the user to switch this chat to Full "
-        + "access or to change it at the terminal."
 
     /// What the model reads for a native tool call the user declined.
     static let declined = "The user declined this tool call. Do not repeat it; ask the user or take another way."
@@ -258,18 +249,6 @@ final class CommandGate {
         }
         // A native tool call is never a shell command: the engine runs it (`allowed`).
         guard command.isTerminal else { return nil }
-        // Whatever the mode: a command that names the app's own data never runs; one that
-        // names `.ssh` runs only in Full access.
-        let home = IOSSystemShell.workspace.path(percentEncoded: false)
-        let pwd = command.root.hasPrefix("/") ? command.root : home + "/" + command.root
-        if AccessPolicy.touchesAppData(command.text, home: home, pwd: pwd) {
-            submitted = command.id
-            return ToolResult(id: command.id, output: Self.refusal)
-        }
-        if policy.mode != .bypass, AccessPolicy.touchesSSH(command.text) {
-            submitted = command.id
-            return ToolResult(id: command.id, output: Self.sshRefusal)
-        }
         let consent = approved == command
         let server = command.server == s.settings.endpoint || s.settings.profiles.contains { $0.endpoint == command.server }
         let matchesTurn = s.remote && s.settings.terminalTool && server && command.root == s.generating.flatMap(s.root(for:))

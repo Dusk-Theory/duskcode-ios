@@ -298,13 +298,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This chat only. Commands that name the app's database (dusk.db) or its Library folder are refused in every mode; outside Full access, so is anything that touches .ssh. Private keys never reach the model."
+            "value" : "This chat only. No command is refused for a path it names, .ssh and the app's Library included."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Только для этого чата. Команды, затрагивающие базу приложения (dusk.db) или его папку Library, отклоняются в любом режиме; вне полного доступа отклоняется и всё, что касается .ssh. Приватные ключи никогда не передаются модели."
+            "value" : "Только для этого чата. Ни одна команда не отклоняется из-за пути, который в ней назван, включая .ssh и папку Library приложения."
           }
         }
       }

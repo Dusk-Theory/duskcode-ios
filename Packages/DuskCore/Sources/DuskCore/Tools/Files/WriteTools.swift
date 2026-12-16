@@ -71,7 +71,7 @@ public struct WriteFileTool: AgentTool {
     public var access: ToolAccess { .write }
     public var description: String {
         "Create a text file in the project folder (or the chat's folder), making missing folders, or overwrite a file "
-            + "you have read with read_file. Writes to .env files, .ssh and .git are refused."
+            + "you have read with read_file. Writes to .env files and .git are refused outside Full access."
     }
 
     public var schema: ToolSchema {

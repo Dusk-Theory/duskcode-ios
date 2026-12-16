@@ -124,11 +124,10 @@ extension Engine {
     }
 
     /// Store the step of a native call with the turn's message and show it; the turn goes
-    /// on with `output`, private keys redacted in every mode.
+    /// on with `output`.
     private func record(_ command: Command, output: String, report: Report, image: String? = nil,
                         turn serial: UInt64) throws -> String {
         guard var turn, turn.serial == serial, let store else { throw DuskError.stopped }
-        let output = KeyRedaction.redact(output)
         var command = command
         command.root = turn.root
         command.message = turn.message
