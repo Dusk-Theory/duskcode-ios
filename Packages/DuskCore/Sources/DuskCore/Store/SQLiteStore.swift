@@ -126,7 +126,14 @@ public final class SQLiteStore: ChatStore, @unchecked Sendable {
             let (json, mac) = try db.row("""
                 SELECT settings,(SELECT mac FROM seals WHERE record=?) FROM preferences
                 """, [.text(Self.settingsRecord)]) { (try $0.string(0), $0.optionalString(1)) }
-            if sealer.verify(mac, Self.settingsRecord, [json]) { return try Self.decode(Settings.self, json) }
+            if sealer.verify(mac, Self.settingsRecord, [json]) {
+                let stored = try Self.decode(Settings.self, json)
+                guard stored.revision < Settings.currentRevision else { return stored }
+                // A one-time step, stored and sealed like any other change.
+                let migrated = stored.migrated()
+                try configureLocked(migrated)
+                return migrated
+            }
             try configureLocked(.default)
             tampering.insert(.settings)
             return .default

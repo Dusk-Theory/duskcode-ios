@@ -26,6 +26,8 @@ private let snapshot = Snapshot(
     #expect(Set(try json(snapshot.settings).keys) == [
         "effort", "prompt", "sendEffort", "rememberProvider", "endpoint", "remoteModel", "autoLimit", "limitSource",
         "zoom", "stream", "outputLimit", "timeout", "terminalTool", "commandTimeout", "steps", "wrapCode",
+        // iOS-only, always written: its absence marks a record from before the migrations.
+        "revision",
     ])
     #expect(Set(try json(snapshot.usage).keys) == ["system", "tools", "history", "mcp", "project", "note", "reserve",
                                                    "omitted", "pinned", "draft", "live"])
@@ -49,7 +51,8 @@ private let snapshot = Snapshot(
      "elapsed":0,"command":null,"error":null}
     """
     let decoded = try JSONDecoder().decode(Snapshot.self, from: Data(text.utf8))
-    #expect(decoded.settings == .default)
+    // Decoding never migrates: a record without the marker reads as revision 0.
+    #expect(decoded.settings == Settings(revision: 0))
     #expect(decoded.generating == nil && decoded.command == nil && decoded.error == nil)
     #expect(decoded.messages[0].elapsed == nil)
 }

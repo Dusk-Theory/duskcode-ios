@@ -66,6 +66,9 @@ public struct Settings: Codable, Sendable, Equatable {
     /// The user's own text for a mode, in place of its template (`ModePrompts`), each at
     /// most `ModePrompts.maxCharacters` (iOS-only key). A mode not here uses the template.
     public var modePrompts: [ChatMode: String]
+    /// Which one-time migrations the stored record has had (iOS-only key): a record without
+    /// it is 0 and is brought to `Settings.currentRevision` by `migrated()` when the store reads it.
+    public var revision: Int
 
     public init(effort: String = "medium", prompt: String = Settings.defaultPrompt, sendEffort: Bool = false,
                 rememberProvider: Bool = false, endpoint: String = "", remoteModel: String = "",
@@ -75,7 +78,8 @@ public struct Settings: Codable, Sendable, Equatable {
                 provider: String = "", consented: [String] = [], instructionsOff: [Int64] = [],
                 theme: String = ThemeCatalog.defaultID, themeMode: String = "system", labels: Bool = true,
                 connectors: ConnectorSettings = .default, toolsOff: [String] = [], mcp: [MCPServer] = [],
-                catalog: CatalogSettings = .default, mode: ChatMode = .main, modePrompts: [ChatMode: String] = [:]) {
+                catalog: CatalogSettings = .default, mode: ChatMode = .main, modePrompts: [ChatMode: String] = [:],
+                revision: Int = Settings.currentRevision) {
         self.effort = effort
         self.prompt = prompt
         self.sendEffort = sendEffort
@@ -105,6 +109,7 @@ public struct Settings: Codable, Sendable, Equatable {
         self.catalog = catalog
         self.mode = mode
         self.modePrompts = modePrompts
+        self.revision = revision
     }
 
     /// Every field is optional in stored JSON (`#[serde(default)]`): a missing key takes its default.
@@ -140,6 +145,8 @@ public struct Settings: Codable, Sendable, Equatable {
         catalog = (try? c.decodeIfPresent(CatalogSettings.self, forKey: .catalog)) ?? d.catalog
         mode = (try? c.decodeIfPresent(ChatMode.self, forKey: .mode)) ?? d.mode
         modePrompts = (try? c.decodeIfPresent([ChatMode: String].self, forKey: .modePrompts)) ?? d.modePrompts
+        // Missing means the record predates the marker, not today's default.
+        revision = try c.decodeIfPresent(Int.self, forKey: .revision) ?? 0
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -147,7 +154,7 @@ public struct Settings: Codable, Sendable, Equatable {
         case outputLimit, timeout, terminalTool, commandTimeout, steps, wrapCode
         case profiles, provider, consented, instructionsOff
         case theme, themeMode, labels, toolsOff
-        case connectors, mcp, catalog, mode, modePrompts
+        case connectors, mcp, catalog, mode, modePrompts, revision
     }
 
     /// The keys Android knows always; the iOS-only keys only when they hold something, so
@@ -183,6 +190,7 @@ public struct Settings: Codable, Sendable, Equatable {
         if catalog != .default { try c.encode(catalog, forKey: .catalog) }
         if mode != .main { try c.encode(mode, forKey: .mode) }
         if !modePrompts.isEmpty { try c.encode(modePrompts, forKey: .modePrompts) }
+        if revision > 0 { try c.encode(revision, forKey: .revision) }
     }
 }
 
@@ -195,6 +203,20 @@ extension Settings {
     public static let defaultPrompt = "Ты Duskcode, помощник разработчика. Отвечай на языке пользователя. Предлагай проверяемые изменения и кратко объясняй код. Не утверждай, что выполнил команды, если у тебя нет доступа к проекту."
 
     public static let `default` = Settings()
+
+    /// The revision a record written by this version has.
+    /// 1: tools are offered by default; a record from before had `terminalTool` false
+    /// written by the old default, so it is turned on once.
+    public static let currentRevision = 1
+
+    /// The record brought to `Settings.currentRevision`. A choice made after a step stays as it is,
+    /// because the step runs only for a record below its revision.
+    public func migrated() -> Settings {
+        var settings = self
+        if settings.revision < 1 { settings.terminalTool = true }
+        settings.revision = max(settings.revision, Self.currentRevision)
+        return settings
+    }
 
     /// The policy threshold used while no chat policy applies (not stored).
     public static let defaultTrimAt = 85

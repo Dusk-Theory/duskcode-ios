@@ -534,7 +534,7 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
   Search/                                  1
   Secrets/                                 1
   Setup/                                   1
-  Store/                                   7
+  Store/                                   8
   Tasks/                                   1
   Text/                                    4
   Theme/                                   1
