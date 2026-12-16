@@ -1,0 +1,32 @@
+Duskcode: command lookup without CWE-427. ios_system ran a file of the working directory
+for a bare command name (`ls` ran ./ls) and searched PATH for a name of its own command
+list, so a file in ~/Documents/bin stood in for a bundled command. Only a name with a "/"
+is a file now, and a listed command is never looked up in PATH.
+
+--- a/ios_system.m
++++ b/ios_system.m
+@@ -5259,7 +5259,13 @@
+                 NSString* test_string = @"~";
+                 commandName = [commandName stringByReplacingOccurrencesOfString:test_string withString:replacement_string options:NULL range:NSMakeRange(0, 1)];
+             }
+-            if ([NSFileManager.defaultManager fileExistsAtPath:commandName isDirectory:&isDir]  && (!isDir)) {
++            // Duskcode: only a name with a "/" is a file. A bare name never runs a file of
++            // the working directory (CWE-427), and a command of the app's list wins over a
++            // file of the same name in PATH, as a shell builtin does.
++            cmdIsAPath = ([commandName rangeOfString:@"/"].location != NSNotFound);
++            if (commandList == nil) initializeCommandList();
++            bool cmdIsListed = !cmdIsAPath && ([commandList objectForKey:commandName] != nil);
++            if (cmdIsAPath && [NSFileManager.defaultManager fileExistsAtPath:commandName isDirectory:&isDir]  && (!isDir)) {
+                 // File exists, is a file.
+                 struct stat sb;
+                 if (stat(commandName.UTF8String, &sb) == 0) {
+@@ -5271,8 +5277,7 @@
+                 }
+             }
+             // if commandName contains "/", then it's a path, and we don't search for it in PATH.
+-            cmdIsAPath = ([commandName rangeOfString:@"/"].location != NSNotFound);
+-            if (!cmdIsAPath || cmdIsAFile) {
++            if (!cmdIsListed && (!cmdIsAPath || cmdIsAFile)) {
+                 // We go through the path, because that command may be a file in the path
+                 // Honor the command environment, including npm's local bin directories.
+                 NSString* checkingPath = [NSString stringWithCString:libc_getenv("PATH") ?: "" encoding:NSUTF8StringEncoding];

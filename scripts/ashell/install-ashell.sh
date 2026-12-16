@@ -8,6 +8,7 @@
 #                     like an empty file it is given
 #   <App>.app/Perl/   perl's library (PERL5LIB), from scripts/build-ashell.sh
 #   <App>.app/man/    the manual pages (MANPATH), from scripts/build-ashell.sh
+#   <App>.app/share/mk/  bmake's system makefiles (MAKESYSPATH), from scripts/build-ashell.sh
 set -euo pipefail
 
 ashell=$SRCROOT/Packages/IOSSystem/AShell
@@ -32,3 +33,4 @@ for script in "$ashell"/bin/*; do
 done
 rsync -a --delete "$ashell/build/Perl/" "$app/Perl/"
 rsync -a --delete "$ashell/build/man/" "$app/man/"
+rsync -a --delete "$ashell/build/mk/" "$app/share/mk/"

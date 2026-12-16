@@ -1,19 +1,22 @@
 // The built-in environment: ios_system in-process (`import IOSSystem`) with dash, a-Shell's
 // shell. Every line, typed at the terminal or asked for by the model, runs as `dash -c LINE`
 // through ios_system on one serial queue: lists, pipes, `$()`, functions, `if`/`for`, scripts
-// with positional parameters; dash starts each command through ios_system again. `sh -c` is
-// dash too (`dusk_sh_main`); ios_system gives `sh FILE` and `#!/bin/sh` scripts to dash. Output
-// goes through pipes drained on other threads (`OutputDrain`), stop and time limit through
-// ios_kill(). stdin and the tty are /dev/null, except for a line typed at the terminal prompt,
-// which reads the keyboard (`ShellInput`). The UI keeps the directory the line ended in.
+// with positional parameters; dash starts each command through ios_system again. Every `sh`
+// is dash too, `sh -c` included (scripts/native/patches/ios_system-*-sh-is-dash.patch). Output
+// goes through pipes drained on other threads (`OutputDrain`); stop and time limit cancel the
+// line's threads (`stopLine`). stdin and the tty are /dev/null, except for a line typed at the
+// terminal prompt, which reads the keyboard (`ShellInput`). The UI keeps the directory the line
+// ended in.
 //
 // One request must not change what later ones do: before and after each, the environment,
 // umask and C locale return to the state captured after setup (`ProcessBaseline`). PATH is
-// a-Shell's: ~/Documents/bin, ~/Library/bin, then the app's bin (`pkg`, an empty file per
-// listed command so that dash finds it). `alias` is not listed: ios_system keeps aliases for
-// the whole process. What stays shared (session, signal handlers, descriptors, files) is in
-// Packages/IOSSystem/NATIVE.md. A command that cannot be stopped (its thread still runs 5 s
-// after a stop, `ShellRun`'s watchdog) taints the shell until the app restarts (`ShellTaint`).
+// the app's bin (`pkg`, an empty file per listed command), then ~/Library/bin and
+// ~/Documents/bin for pkg's commands; a command of the app always wins over a file of the same
+// name, and the working folder is never searched. `alias` is not listed: ios_system keeps
+// aliases for the whole process. What stays shared (session, signal handlers, descriptors,
+// files) is in Packages/IOSSystem/NATIVE.md. A command that cannot be stopped (its thread still
+// runs 5 s after a stop, `ShellRun`'s watchdog) taints the shell until the app restarts
+// (`ShellTaint`).
 import DuskShell
 import Foundation
 import IOSSystem
@@ -288,9 +291,7 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         ios_setDirectoryURL(cwd)
         // dash's `pwd` prints PWD as it is: no trailing slash, as a shell has it.
         setenv("PWD", path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path, 1)
-        let leaks = DashRuntime.Leaks()
         let status = Self.runInDash(command) { pid in lock.withLock { linePid = pid } }
-        leaks.close()
         let ended = try? String(contentsOf: record, encoding: .utf8)
         return (status, ended.map { URL(filePath: $0, directoryHint: .isDirectory) })
     }
@@ -322,17 +323,15 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
     }
 
     /// Stop, Ctrl-C or the time limit. ios_kill() reaches only a command ios_system started
-    /// as the session's root, never one dash started. So every dash loaded unwinds as `return`
-    /// would (`evalskip`, read on dash's own thread), and the commands the line started are
-    /// cancelled, as ios_kill() cancels a root command. dash itself is never cancelled: it
-    /// returns once its command has.
+    /// as the session's root, never one dash started. So the line's dash and every command
+    /// started since are cancelled, as ios_kill() cancels a root command: dash_iOS is made
+    /// for it (a cancellation point at each command, so a loop of builtins ends too, and a
+    /// cleanup that waits for the command it started).
     private func stopLine() {
         let first = lock.withLock { linePid }
         guard first > 0 else { return }
-        DashRuntime.skipRunningLines()
-        let last = ios_currentPid()
-        guard last > first else { return }
-        for pid in (first + 1)...last {
+        let last = max(first, ios_currentPid())
+        for pid in first...last {
             guard let thread = ios_getThreadId(pid), Int(bitPattern: thread) > 0 else { continue }
             pthread_cancel(thread)
         }
@@ -374,16 +373,4 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         ShellOutput(stdout: "", stderr: message, text: uiString("execution_error", table: .terminal, message), code: nil,
                     elapsed: Self.milliseconds(since: start))
     }
-}
-
-/// `sh -c …`. ios_system gives `sh FILE` to dash but runs `sh -c` with its own small sh
-/// (`sh_main`); commandDictionary.plist points `sh` here instead, so every sh is dash.
-@_cdecl("dusk_sh_main")
-public func duskShMain(_ argc: Int32, _ argv: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?) -> Int32 {
-    let arguments = (1..<max(1, Int(argc))).compactMap { argv?[$0].map { String(cString: $0) } }
-    guard let command = IOSSystemShell.dashCommand(arguments) else {
-        fputs("sh: an argument holds a character the shell cannot be given (NUL or 0x1E)\n", thread_stderr)
-        return 2
-    }
-    return IOSSystemShell.runInDash(command)
 }

@@ -1,0 +1,21 @@
+Duskcode: a universal Mach-O binary is not a script either. ios_system ran a path to a
+file it cannot run (`/bin/sh`, `/usr/bin/env` in a shebang) as the command of its base
+name only for a thin binary; the simulator's /bin/sh is universal, so make's
+`/bin/sh -c` failed with "command not found".
+
+--- a/ios_system.m
++++ b/ios_system.m
+@@ -4351,8 +4351,11 @@
+             char res[4];
+             ssize_t retval = read(fd, &res, 4);
+             if (retval == 4) {
+-                // MH_MAGIC_64 = 0xfeedfacf
+-                if ((res[0] != '\xcf') || (res[1] != '\xfa') || (res[2] != '\xed') || (res[3] != '\xfe')) {
++                // MH_MAGIC_64 = 0xfeedfacf. Duskcode: also FAT_MAGIC (0xcafebabe, big-endian), a
++                // universal binary, such as /bin/sh as the simulator sees it.
++                bool thin = (res[0] == '\xcf') && (res[1] == '\xfa') && (res[2] == '\xed') && (res[3] == '\xfe');
++                bool universal = (res[0] == '\xca') && (res[1] == '\xfe') && (res[2] == '\xba') && (res[3] == '\xbe');
++                if (!thin && !universal) {
+                     // it's not a Mach-O binary:
+                     returnValue = true;
+                 }

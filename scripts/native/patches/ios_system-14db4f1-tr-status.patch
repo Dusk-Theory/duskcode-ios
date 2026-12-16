@@ -1,0 +1,16 @@
+Duskcode: tr records its exit status. It ended with pthread_exit(), which records none,
+and ios_system reports 130 (cancelled) for a command that ended without one: every
+`... | tr ...` failed, and make stopped at the first recipe that used tr.
+
+--- a/text_cmds/tr/tr.c
++++ b/text_cmds/tr/tr.c
+@@ -413,8 +413,7 @@
+     }
+     cset_free(squeeze);
+     cmap_free(map);
+-    pthread_exit(NULL);
+-	// exit (0);
++    exit(0); // Duskcode: through ios_exit(), which records the status
+ }
+ 
+ static struct cset *

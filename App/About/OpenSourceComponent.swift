@@ -28,15 +28,17 @@ extension OpenSourceComponent {
     static let all: [OpenSourceComponent] = shell + app
 
     static let shell: [OpenSourceComponent] = [
-        .init(name: "ios_system", version: "3.0.6", license: "BSD-3-Clause",
+        .init(name: "ios_system", version: "14db4f1 (2026-12-15)", license: "BSD-3-Clause",
               home: "https://github.com/holzschu/ios_system", file: "ios-system"),
-        .init(name: "ios_system commands (file, shell and text commands, awk)", version: "3.0.6",
+        .init(name: "ios_system commands (file, shell and text commands, awk)", version: "14db4f1 (2026-12-15)",
               license: "BSD-4-Clause-UC, BSD-3-Clause, BSD-2-Clause, Lucent awk",
               home: "https://github.com/holzschu/ios_system", file: "ios-system-commands"),
         .init(name: "a-Shell (pkg, ssh-copy-id, shell layout)", version: "deb8ab8 (2026-12-15)",
               license: "BSD-3-Clause", home: "https://github.com/holzschu/a-shell", file: "a-shell"),
-        .init(name: "dash (a-Shell build)", version: "Auxiliary, 2023-01-09", license: "BSD-3-Clause",
+        .init(name: "dash (dash_iOS)", version: "9da628f (2026-12-14)", license: "BSD-3-Clause",
               home: "https://github.com/holzschu/dash_iOS", file: "dash"),
+        .init(name: "wasm3 (WebAssembly interpreter)", version: "0e791b3", license: "MIT",
+              home: "https://github.com/holzschu/wasm3", file: "wasm3"),
         .init(name: "network_ios (ping, nc, telnet, whois, dig, host, nslookup)", version: "0.2",
               license: "BSD-3-Clause, ISC (BIND 9)", home: "https://github.com/holzschu/network_ios", file: "network-ios"),
         .init(name: "bc, dc", version: "1.0", license: "BSD-2-Clause",

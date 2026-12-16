@@ -4,8 +4,8 @@
 #   scripts/build-native.sh           build, or do nothing when the output is up to date
 #   scripts/build-native.sh --force   build again even when it is up to date
 #   scripts/build-native.sh --only openssh,curl
-#                                     rebuild only these components (prebuilt, ashell, openssl,
-#                                     libssh2, curl, tar, openssh, lua, vim) and replace their
+#                                     rebuild only these components (iossystem, dash, ashell,
+#                                     openssl, libssh2, curl, tar, openssh, lua, vim) and replace their
 #                                     frameworks; needs a full build in the same work
 #                                     directory first, and the next plain run builds all
 #
@@ -22,11 +22,12 @@
 #   - OpenSSL, libssh2, libcurl and libarchive are built as static libraries; OpenSSL and
 #     libssh2 become the openssl and libssh2 frameworks, the curl tool and bsdtar become the
 #     curl_ios and tar frameworks that ios_system loads by name (commandDictionary.plist);
-#   - the ios_system, files, shell, text and awk frameworks are the verified prebuilt
-#     release of ios_system v3.0.6 with a privacy manifest added;
-#   - dash and a-Shell's other command frameworks (network_ios, lg2, jq, make, mandoc, bc,
-#     unrar, perl) are the release binaries a-Shell pins, with a privacy manifest added and,
-#     where upstream has none, an arm64 simulator slice made from the device slice;
+#   - ios_system and its files, shell (with the wasm3 interpreter), text and awk frameworks
+#     are built from a pinned ios_system commit, and dash (dash..dashE) from a pinned dash_iOS
+#     commit against it, each with the patches in scripts/native/patches;
+#   - a-Shell's other command frameworks (network_ios, lg2, jq, make, mandoc, bc, unrar,
+#     perl) are the release binaries a-Shell pins, with a privacy manifest added and, where
+#     upstream has none, an arm64 simulator slice made from the device slice;
 #   - the OpenSSH clients (ssh, scp, sftp, ssh-keygen), luac, vim and xxd become one
 #     framework each, entered through scripts/native/ios_program.c: every run starts from
 #     fresh data, and nothing can start a local program (scripts/native/ios_program.h);
@@ -104,33 +105,37 @@ NCURSES_KEY=ncurses-thomas-dickey.asc
 NCURSES_FPR=19882D92DDA4C400C22C0D56CC2AF4472167BE03
 TERMINALS="xterm-256color xterm xterm-color screen-256color screen tmux-256color tmux vt100 vt220 ansi linux dumb"
 
-# Prebuilt ios_system v3.0.6 frameworks, repackaged with a privacy manifest. The hashes are
-# the SwiftPM checksums of the release assets.
-IOS_SYSTEM_RELEASE=https://github.com/holzschu/ios_system/releases/download/v3.0.6
-PREBUILT="ios_system files shell text awk"
-prebuilt_sha256() {
-    case $1 in
-        ios_system) echo c9c6dc4cde45cc271ccc8bd0553ce4d3149eced1f0ee3d9e0ce01885d93526e6 ;;
-        files) echo 5db63958f686cc79f107bafd0d50feff32fb2b64d0dd976478c5dd405f7600b0 ;;
-        shell) echo 89da3b8bd7f83e42a2311aeac54c38acc7a2f9c2fc0d0d27f75897b393cdfec2 ;;
-        text) echo 9eef16c23ddaa03d5f28ce2183737b1dbdcfb06e6dc46035a404d9e0f3828604 ;;
-        awk) echo 675d3b2e3b5ba60ae1a727528b2cf5e11eda262d404c1e9708dc7e061898df86 ;;
-        *) die "no pinned hash for $1" ;;
-    esac
-}
+# ios_system and its command frameworks from source: the current main branch, which a-Shell
+# ships (its xcfs/frameworks.json pins a preview build of it) and which dash_iOS builds
+# against. The 3.0.6 release is three years older and lacks the API dash needs to pass its
+# environment on. wasm3 is ios_system's submodule (the wasm3 command of the shell
+# framework); dash_iOS's helper scripts come from automake. GitHub's archives of a commit are
+# pinned by hash; none of these is signed upstream.
+IOS_SYSTEM_COMMIT=14db4f1ad30a6ef80ef0131aaaea5b58b1e67bd4 # main, 2026-12-15
+IOS_SYSTEM_URL=https://codeload.github.com/holzschu/ios_system/tar.gz/$IOS_SYSTEM_COMMIT
+IOS_SYSTEM_SHA256=508d10f6c064d0ef9d801590a95f836dd31939c4f9292b2b69ddd3d918c123bc
+WASM3_COMMIT=0e791b31dd4335cc8928bec6a74a9c39edcdefad # ios_system's submodule
+WASM3_URL=https://codeload.github.com/holzschu/wasm3/tar.gz/$WASM3_COMMIT
+WASM3_SHA256=d10f8ab177f4968d05fe180f8968e83e231e7e3cb476308b26c53c3e27ec5eca
+IOS_SYSTEM="ios_system files shell text awk"
+DASH_COMMIT=9da628f21ab26c32dd2f9cb795f467bcbe0cd048 # master, 2026-12-14
+DASH_URL=https://codeload.github.com/holzschu/dash_iOS/tar.gz/$DASH_COMMIT
+DASH_SHA256=757cd617518198861591717c055f5a8bcf672fb84854a4ac266d756c15ad9a5f
+AUTOMAKE_URL=https://ftp.gnu.org/gnu/automake/automake-1.19.tar.xz
+AUTOMAKE_SHA256=e3e2c2e3abf37898138db5b6c1d1dc35c9160c5978be7947d2c741705251d445
+# ios_system runs a second dash running at the same time from dashA, and so on.
+DASH="dash dashA dashB dashC dashD dashE"
 
-# a-Shell's command frameworks (github.com/holzschu/a-shell, xcfs/frameworks.json): dash as
-# the shell and the commands a-Shell ships next to it. Each is the release binary that
-# a-Shell's manifest pins, with the same SHA-256; every one imports only symbols that
-# ios_system 3.0.6 (and, for lg2, our libssh2) exports, which check_component verifies.
-# Several releases have no arm64 simulator slice: the simulator slice is then the device
-# slice relabelled for the simulator (prepare_ashell). dashA..E and perlA..: ios_system runs
-# the second dash (perl) running at the same time from dashA (perlA), and so on.
-ASHELL="dash dashA dashB dashC dashD dashE network_ios bc_ios lg2 jq make mandoc unrar perl"
+# a-Shell's command frameworks (github.com/holzschu/a-shell, xcfs/frameworks.json): the
+# commands a-Shell ships next to its shell. Each is the release binary that a-Shell's
+# manifest pins, with the same SHA-256; every one imports only symbols that our ios_system
+# (and, for lg2, our libssh2) exports, which check_component verifies. Several releases have
+# no arm64 simulator slice: the simulator slice is then the device slice relabelled for the
+# simulator (prepare_ashell).
+ASHELL="network_ios bc_ios lg2 jq make mandoc unrar perl"
 ashell_url() {
     local aux=https://github.com/holzschu/ios_system/releases/download/Auxiliary
     case $1 in
-        dash*) echo "$aux/$1.xcframework.zip" ;;
         make | mandoc | unrar) echo "$aux/$1.xcframework.zip" ;;
         network_ios) echo https://github.com/holzschu/network_ios/releases/download/v0.2/network_ios.xcframework.zip ;;
         bc_ios) echo https://github.com/holzschu/bc/releases/download/v1.0/bc_ios.xcframework.zip ;;
@@ -142,12 +147,6 @@ ashell_url() {
 }
 ashell_sha256() {
     case $1 in
-        dash) echo 9a30ac6b3780dd68d2268d10467902214e32333e980c59090faa6099f0d250fc ;;
-        dashA) echo a45eb647bf81caf0fd80dba704326842ce03668c60499488d387dce26cf30ee6 ;;
-        dashB) echo c0de9fdc7c9cc2386012a1dccdbb112cf4b15243699ffcf49c9dbc6d17163bce ;;
-        dashC) echo 553d98fa8c5705754a9cdd2f4d2f5d3cd5d1dc5f765921f5fb0f3422848e09bf ;;
-        dashD) echo 7aa457e359b3bb215fdd56df5b689b826863f2e96d72a87a3046a3116f2dd30c ;;
-        dashE) echo 9f79675fa3c797257931853ca746337a66f8218157d44736d1c14425030aff3e ;;
         network_ios) echo 18e96112ae86ec39390487d850e7732d88e446f9f233b2792d633933d4606d46 ;;
         bc_ios) echo e3d72c562f726614e273efb06f6e63ccd23f9e38b14c468cf9febd4302df5fdd ;;
         lg2) echo 7d205a771be8d120a80d2f7281135dfffd21a3713c86eb4f1957638f6b4b365e ;;
@@ -162,7 +161,7 @@ ashell_sha256() {
 # The entry point commandDictionary.plist names in each, checked after the download.
 ashell_entry() {
     case $1 in
-        dash* | lg2 | jq | make | mandoc | unrar | perl) echo main ;;
+        lg2 | jq | make | mandoc | unrar | perl) echo main ;;
         network_ios) echo ping_main ;;
         bc_ios) echo bcdc_main ;;
     esac
@@ -190,7 +189,7 @@ privacy_reasons() {
     esac
 }
 
-FRAMEWORKS="ios_system files shell text awk openssl libssh2 curl_ios tar ssh scp sftp ssh_keygen lua luac vim xxd $ASHELL"
+FRAMEWORKS="$IOS_SYSTEM $DASH openssl libssh2 curl_ios tar ssh scp sftp ssh_keygen lua luac vim xxd $ASHELL"
 PLATFORMS="iphoneos iphonesimulator"
 
 # --- Setup -----------------------------------------------------------------------------------
@@ -214,12 +213,13 @@ case $WORK/ in
     "$ROOT"/*) die "DUSK_NATIVE_WORK must be outside the repository" ;;
 esac
 
-COMPONENTS="prebuilt ashell openssl libssh2 curl tar openssh lua vim"
+COMPONENTS="iossystem dash ashell openssl libssh2 curl tar openssh lua vim"
 
 # The frameworks a component builds.
 component_frameworks() {
     case $1 in
-        prebuilt) echo "$PREBUILT" ;;
+        iossystem) echo "$IOS_SYSTEM" ;;
+        dash) echo "$DASH" ;;
         ashell) echo "$ASHELL" ;;
         openssl) echo openssl ;;
         libssh2) echo libssh2 ;;
@@ -250,7 +250,7 @@ for component in $ONLY; do
     component_frameworks "$component" >/dev/null
 done
 
-for tool in xcrun xcodebuild cmake perl gpg shasum curl make lipo plutil tic; do
+for tool in xcrun xcodebuild cmake perl gpg shasum curl make lipo plutil tic patch; do
     command -v "$tool" >/dev/null || die "$tool not found"
 done
 
@@ -509,26 +509,95 @@ link_dylib() {
 
 # --- Components ------------------------------------------------------------------------------
 
-prepare_prebuilt() {
-    local name zip x sdk slice
-    for name in $PREBUILT; do
-        zip=$(fetch "$IOS_SYSTEM_RELEASE/$name.xcframework.zip" "$(prebuilt_sha256 "$name")")
-        x=$BUILD/prebuilt/$name
-        rm -rf "$x"
-        mkdir -p "$x"
-        unzip -q "$zip" -d "$x"
-        for sdk in $PLATFORMS; do
-            case $sdk in
-                iphoneos) slice=ios-arm64 ;;
-                iphonesimulator) slice=ios-arm64_x86_64-simulator ;;
-            esac
-            local src=$x/$name.xcframework/$slice/$name.framework dir
-            [ -f "$src/$name" ] || die "missing $slice slice in $name.xcframework"
+# apply_patches SRC PREFIX: the patches scripts/native/patches/PREFIX-*.patch, in name order.
+apply_patches() {
+    local src=$1 patch
+    for patch in "$NATIVE"/patches/"$2"-*.patch; do
+        [ -f "$patch" ] || die "no patches named $2-*.patch"
+        (cd "$src" && patch -p1 --forward --quiet <"$patch") || die "patch failed: $(basename "$patch")"
+    done
+}
+
+# ios_system and its command frameworks, built with Xcode, one slice per SDK and arch.
+build_ios_system() {
+    local src sdk arch out name dir first slices
+    src=$BUILD/src/ios_system
+    unpack "$(fetch "$IOS_SYSTEM_URL" "$IOS_SYSTEM_SHA256")" "$src"
+    unpack "$(fetch "$WASM3_URL" "$WASM3_SHA256")" "$BUILD/src/wasm3"
+    rmdir "$src/wasm3" || die "ios_system's wasm3 submodule folder is not empty"
+    mv "$BUILD/src/wasm3" "$src/wasm3"
+    apply_patches "$src" "ios_system-${IOS_SYSTEM_COMMIT:0:7}"
+    for sdk in $PLATFORMS; do
+        for arch in $(archs_of "$sdk"); do
+            log "ios_system ${IOS_SYSTEM_COMMIT:0:7} ($sdk $arch)"
+            out=$BUILD/ios_system-$sdk-$arch
+            rm -rf "${out:?}"
+            # shellcheck disable=SC2046 # one -target per framework
+            xcodebuild -project "$src/ios_system.xcodeproj" $(printf -- '-target %s ' $IOS_SYSTEM) \
+                -configuration Release -sdk "$sdk" -arch "$arch" -jobs "$JOBS" \
+                CODE_SIGNING_ALLOWED=NO IPHONEOS_DEPLOYMENT_TARGET="$MIN_IOS" \
+                DEBUG_INFORMATION_FORMAT=dwarf \
+                CONFIGURATION_BUILD_DIR="$out/products" OBJROOT="$out/objects" SYMROOT="$out/symbols" \
+                >"$out.log" 2>&1 || die "ios_system build failed, see $out.log"
+        done
+        first=$(archs_of "$sdk" | cut -d' ' -f1)
+        for name in $IOS_SYSTEM; do
             dir=$(framework_dir "$sdk" "$name")
-            rm -rf "$dir"
+            rm -rf "${dir:?}"
             mkdir -p "$(dirname "$dir")"
-            cp -R "$src" "$dir"
+            cp -R "$BUILD/ios_system-$sdk-$first/products/$name.framework" "$dir"
+            rm -rf "${dir:?}/_CodeSignature"
+            slices=()
+            for arch in $(archs_of "$sdk"); do
+                slices+=("$BUILD/ios_system-$sdk-$arch/products/$name.framework/$name")
+            done
+            lipo -create "${slices[@]}" -output "$dir/$name"
+            strip -x "$dir/$name"
             privacy_manifest "$dir/PrivacyInfo.xcprivacy" "$(privacy_reasons "$name")"
+        done
+    done
+}
+
+# dash from dash_iOS as one framework per instance, built against the ios_system of this
+# build and without libedit: the app's terminal edits the line, and dash runs `-c LINE`.
+build_dash() {
+    local src sdk arch bld flags settings name slices helper
+    src=$BUILD/src/dash
+    unpack "$(fetch "$DASH_URL" "$DASH_SHA256")" "$src"
+    unpack "$(fetch "$AUTOMAKE_URL" "$AUTOMAKE_SHA256")" "$BUILD/src/automake"
+    # The archive's helper scripts are links into its author's automake.
+    for helper in compile depcomp install-sh missing; do
+        rm -f "${src:?}/$helper"
+        cp "$BUILD/src/automake/lib/$helper" "$src/$helper"
+    done
+    apply_patches "$src" "dash-${DASH_COMMIT:0:7}"
+    # Use the generated Autotools files as they are, without regenerating them.
+    find "$src" -type f -exec touch -t 202001010000 {} +
+    for sdk in $PLATFORMS; do
+        slices=()
+        for arch in $(archs_of "$sdk"); do
+            log "dash ${DASH_COMMIT:0:7} ($sdk $arch)"
+            bld=$BUILD/dash-$sdk-$arch
+            rm -rf "${bld:?}"
+            mkdir -p "$bld"
+            flags="-target $(triple "$sdk" "$arch") -isysroot $(sdk_path "$sdk")"
+            settings="$flags -DJOBS=0 -Dstat64=stat -Dlstat64=lstat -Dfstat64=fstat"
+            settings+=" -DUSE_GLIBC_STDIO=1 -DFLUSHERR=1 -I$src -ffile-prefix-map=$WORK=."
+            (cd "$bld" && ac_cv_func_strchrnul=no "$src/configure" \
+                --build="$(uname -m)-apple-darwin" --host="$arch-apple-darwin" cross_compiling=yes \
+                CC=clang CC_FOR_BUILD="clang -isysroot $(sdk_path macosx) -DJOBS=0" \
+                CFLAGS="-std=gnu17 -O2 $settings" CPPFLAGS="$settings" \
+                LDFLAGS="$flags -dynamiclib -F$BUILD/frameworks/$sdk -framework ios_system -Wl,-headerpad_max_install_names") \
+                >"$bld.configure.log" 2>&1 || die "dash configure failed, see $bld.configure.log"
+            make -C "$bld" -j "$JOBS" >"$bld.build.log" 2>&1 || die "dash build failed, see $bld.build.log"
+            slices+=("$bld/src/dash")
+        done
+        lipo -create "${slices[@]}" -output "$BUILD/dash-$sdk.dylib"
+        strip -x "$BUILD/dash-$sdk.dylib"
+        for name in $DASH; do
+            make_framework "$sdk" "$name" "0.5.12" "$BUILD/dash-$sdk.dylib"
+            install_name_tool -id "@rpath/$name.framework/$name" "$(framework_dir "$sdk" "$name")/$name" ||
+                die "install_name_tool failed: $name"
         done
     done
 }
@@ -1170,11 +1239,26 @@ check_component() {
     for sdk in $PLATFORMS; do
         dir=$BUILD/frameworks/$sdk
         case $1 in
+            iossystem)
+                expect "ios_system exports ios_executable ($sdk)" sh -c "nm -gUj '$dir/ios_system.framework/ios_system' | grep -qx _ios_executable"
+                for name in files shell text awk; do
+                    expect "$name links ios_system ($sdk)" links "$dir/$name.framework/$name" ios_system
+                done
+                expect "shell has wasm3 ($sdk)" sh -c "nm -gUj '$dir/shell.framework/shell' | grep -qx _wasm3"
+                ;;
+            dash)
+                for name in $DASH; do
+                    expect "$name links ios_system ($sdk)" links "$dir/$name.framework/$name" ios_system
+                    expect "$name exports main ($sdk)" sh -c "nm -gUj '$dir/$name.framework/$name' | grep -qx _main"
+                    expect "$name needs only symbols ios_system exports ($sdk)" imports_resolve "$dir/$name.framework/$name" ios_system "$dir/ios_system.framework/ios_system"
+                    expect "$name does not need strchrnul, new in iOS 18.4 ($sdk)" sh -c "! nm -u '$dir/$name.framework/$name' | grep -qx _strchrnul"
+                done
+                ;;
             ashell)
                 for name in $ASHELL; do
                     expect "$name links ios_system ($sdk)" links "$dir/$name.framework/$name" ios_system
                     expect "$name exports $(ashell_entry "$name") ($sdk)" sh -c "nm -gUj '$dir/$name.framework/$name' | grep -qx '_$(ashell_entry "$name")'"
-                    expect "$name needs only symbols ios_system 3.0.6 exports ($sdk)" imports_resolve "$dir/$name.framework/$name" ios_system "$dir/ios_system.framework/ios_system"
+                    expect "$name needs only symbols our ios_system exports ($sdk)" imports_resolve "$dir/$name.framework/$name" ios_system "$dir/ios_system.framework/ios_system"
                 done
                 expect "lg2 needs only symbols our libssh2 exports ($sdk)" imports_resolve "$dir/lg2.framework/lg2" libssh2 "$dir/libssh2.framework/libssh2"
                 ;;
@@ -1286,7 +1370,8 @@ check_no_progname() {
 
 log "Work directory: $WORK"
 selected() { [ -z "$ONLY" ] || case " $ONLY " in *" $1 "*) true ;; *) false ;; esac; }
-selected prebuilt && prepare_prebuilt
+selected iossystem && build_ios_system
+selected dash && build_dash
 selected ashell && prepare_ashell
 selected openssl && build_openssl
 selected libssh2 && build_libssh2

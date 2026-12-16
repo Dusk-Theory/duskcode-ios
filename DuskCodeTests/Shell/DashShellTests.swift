@@ -19,6 +19,24 @@ struct DashShellTests {
             #expect(inner.stdout == "[INNER]\n", "\(inner.text)")
             let sorted = try await run("printf 'b\\na\\n' | sort | head -n 1", in: folder)
             #expect(sorted.stdout == "a\n", "\(sorted.text)")
+            // tr ended without an exit status, which ios_system reports as 130 (cancelled).
+            let translated = try await run("echo two | tr a-z A-Z; echo $?", in: folder)
+            #expect(translated.stdout == "TWO\n0\n", "\(translated.text)")
+        }
+    }
+
+    /// A command that never starts (not found) still releases what its redirections opened:
+    /// the streams left open kept the line's output open, and the line never ended.
+    @Test func aCommandThatDoesNotStartReleasesItsRedirections() async throws {
+        try await withFolder { folder in
+            let missing = try await run("dusk-missing-1 2>&1; dusk-missing-2 2>&1; echo end", in: folder)
+            #expect(missing.code == 0, "\(missing.text)")
+            #expect(missing.stdout.hasSuffix("end\n"), "\(missing.text)")
+            let piped = try await run("dusk-missing | cat; echo \"status $?\"", in: folder)
+            #expect(piped.code == 0, "\(piped.text)")
+            #expect(piped.stdout == "status 0\n", "\(piped.text)")
+            let failed = try await run("echo a 2>&1 > /nonexistent/x; echo end", in: folder)
+            #expect(failed.stdout == "end\n", "\(failed.text)")
         }
     }
 
@@ -85,6 +103,45 @@ struct DashShellTests {
         }
     }
 
+    /// The JS-free WebAssembly path a-Shell has: wasm3, built into the shell framework. A
+    /// module with its .wasm suffix runs by path, through `wasm` and through `wasm3`.
+    @Test func webAssemblyRuns() async throws {
+        try await withFolder { folder in
+            try #require(Data(base64Encoded: Self.wasiModule)).write(to: folder.appending(path: "hello.wasm"))
+            for line in ["wasm3 hello.wasm", "wasm hello.wasm", "./hello.wasm", "./hello.wasm | tr a-z A-Z"] {
+                let ran = try await run(line, in: folder)
+                #expect(ran.stdout == (line.contains("tr") ? "WASM OK\n" : "wasm ok\n"), "\(line): \(ran.text)")
+                if !line.contains("|") { #expect(ran.code == 3, "\(line): proc_exit(3)") }
+            }
+        }
+    }
+
+    /// a-Shell's packages are mostly WebAssembly: `cut` is one.
+    @Test func pkgInstallsAWebAssemblyPackage() async throws {
+        try await withFolder { folder in
+            let installed = try await run("pkg install cut", in: folder)
+            // Offline, pkg finds no package: the rest is not checked then.
+            guard installed.stdout.contains("Done") else { return }
+            let cut = try await run("echo a:b | cut -d: -f2", in: folder)
+            _ = try await run("pkg remove cut", in: folder)
+            #expect(cut.stdout == "b\n", "\(cut.text)")
+            #expect(cut.code == 0)
+        }
+    }
+
+    /// make and xargs start `sh -c` themselves; their output reaches the line.
+    @Test func makeAndXargsKeepTheirOutput() async throws {
+        try await withFolder { folder in
+            try "all: two\n\techo one\ntwo:\n\techo two | tr a-z A-Z\n".write(
+                to: folder.appending(path: "Makefile"), atomically: true, encoding: .utf8)
+            let made = try await run("make", in: folder)
+            #expect(made.stdout == "echo two | tr a-z A-Z\nTWO\necho one\none\n", "\(made.text)")
+            #expect(made.code == 0)
+            let xargs = try await run("printf 'a\\nb\\n' | xargs -n 1 sh -c 'echo got $0' | sort", in: folder)
+            #expect(xargs.stdout == "got a\ngot b\n", "\(xargs.text)")
+        }
+    }
+
     // MARK: Stop
 
     @Test func aLongCommandTimesOut() async throws {
@@ -98,8 +155,8 @@ struct DashShellTests {
         }
     }
 
-    /// This dash leaks a copy of a standard descriptor per redirection; the shell closes
-    /// them after the line (DashRuntime.Leaks), or the app runs out of descriptors.
+    /// a-Shell's release dash leaked a copy of a standard descriptor per redirection, until the
+    /// app ran out of them; dash_iOS closes the descriptors it saves.
     @Test func redirectionsLeakNoDescriptors() async throws {
         try await withFolder { folder in
             _ = try await run("echo warm > out", in: folder)
@@ -142,6 +199,14 @@ struct DashShellTests {
     }
 
     // MARK: Helpers
+
+    /// A WASI module (hand-assembled) that writes "wasm ok\n" with fd_write, then calls
+    /// proc_exit(3).
+    private static let wasiModule = """
+        AGFzbQEAAAABEANgBH9/f38Bf2AAAGABfwACRgIWd2FzaV9zbmFwc2hvdF9wcmV2aWV3MQhmZF93cml0ZQAAFndhc2lf\
+        c25hcHNob3RfcHJldmlldzEJcHJvY19leGl0AAIDAgEBBQMBAAEHEwIGbWVtb3J5AgAGX3N0YXJ0AAIKIQEfAEEAQRA2\
+        AgBBBEEINgIAQQFBAEEBQSAQABpBAxABCwsOAQBBEAsId2FzbSBvawo=
+        """
 
     private func run(_ command: String, in folder: URL) async throws -> ShellOutput {
         try await shell.run(ShellRequest(command: command, cwd: folder, timeout: 30))

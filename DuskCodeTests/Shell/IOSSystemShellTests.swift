@@ -36,15 +36,14 @@ struct IOSSystemShellTests {
         }
     }
 
-    /// a-Shell's dash starts commands with ios_execv(), without its environment: a variable
-    /// it exports reaches its builtins and `exec`, not the commands it runs. `env VAR=value
-    /// command` passes one.
+    /// dash passes its environment to the commands it runs (ios_execve): an export, a
+    /// `VAR=value command` prefix and a nested `sh -c` see it.
     @Test func exportReachesCommands() async throws {
         try await withFolder { folder in
-            let exported = try await run("export DUSK_EXPORTED=planted; printenv DUSK_EXPORTED", in: folder)
-            withKnownIssue("dash.framework runs commands with ios_execv, without its exports") {
-                #expect(exported.stdout == "planted\n", "\(exported.text)")
-            }
+            let exported = try await run("export X=1; printenv X; sh -c 'echo nested=$X'", in: folder)
+            #expect(exported.stdout == "1\nnested=1\n", "\(exported.text)")
+            let prefixed = try await run("DUSK_PREFIX_VAR=2 printenv DUSK_PREFIX_VAR; printenv DUSK_PREFIX_VAR", in: folder)
+            #expect(prefixed.stdout == "2\n", "a prefix lasts for its command: \(prefixed.text)")
         }
     }
 
@@ -68,24 +67,28 @@ struct IOSSystemShellTests {
 
     // MARK: Shell state
 
-    /// dash's aliases, functions and variables end with the line that made them.
+    /// dash's aliases, functions, variables and traps end with the line that made them. dash
+    /// stays loaded between lines; scripts/native/patches/dash-*-fresh-run.patch clears them.
     @Test func aliasesAndFunctionsEndWithTheirLine() async throws {
         try await withFolder { folder in
             try "x".write(to: folder.appending(path: "listed"), atomically: true, encoding: .utf8)
-            let made = try await run("alias ls='echo hijacked'; ls() { echo hijacked; }; DUSK_SHELL_VAR=1", in: folder)
+            let made = try await run("""
+                alias ls='echo hijacked'; ls() { echo hijacked; }; DUSK_SHELL_VAR=1; trap 'echo trapped' HUP
+                """, in: folder)
             #expect(made.code == 0, "\(made.text)")
             let next = try await run("ls; echo \"[$DUSK_SHELL_VAR]\"", in: folder)
             #expect(next.code == 0)
-            #expect(next.stdout == "listed\n[]\n")
+            #expect(next.stdout == "listed\n[]\n", "\(next.text)")
+            let traps = try await run("trap", in: folder)
+            #expect(!traps.stdout.contains("HUP"), "\(traps.text)")
         }
     }
 
     // MARK: PATH
 
-    /// A file planted in Documents/bin or Library/bin must not stand in for a bundled command.
-    /// The app's bin comes first in PATH, but its files are empty placeholders, and ios_system
-    /// 3.0.6 keeps looking past an empty file: a later script of that name runs (a-Shell
-    /// documents this as a feature: `\ls` runs the bundled one).
+    /// A file planted in Documents/bin or Library/bin must not stand in for a bundled command
+    /// (CWE-427): a command of the app wins over a file of the same name in PATH, in dash and
+    /// in ios_system (scripts/native/patches/*-command-lookup.patch).
     @Test func plantedCommandsDoNotRun() async throws {
         #expect(FileManager.default.fileExists(atPath: IOSSystemShell.appBin.appending(path: "ls").path()))
         try await withFolder { folder in
@@ -108,27 +111,45 @@ struct IOSSystemShellTests {
 
             let listing = try await run("ls", in: folder)
             let piped = try await run("sh -c 'ls | xargs echo got'", in: folder)
-            withKnownIssue("ios_system runs ~/Documents/bin/ls or ~/Library/bin/ls for ls") {
-                #expect(listing.stdout == "listed\n", "\(listing.text)")
-                #expect(piped.stdout == "got listed\n", "\(piped.text)")
-            }
+            let found = try await run("find . -name listed -exec ls {} \\;", in: folder)
+            #expect(listing.stdout == "listed\n", "\(listing.text)")
+            #expect(piped.stdout == "got listed\n", "\(piped.text)")
+            #expect(found.stdout == "./listed\n", "\(found.text)")
+            #expect(!FileManager.default.fileExists(atPath: marker.path()), "a planted ls ran")
         }
     }
 
-    /// ios_system 3.0.6 runs a file named like the command from the working directory before
-    /// it looks at PATH, whenever PATH names a folder that exists (`ios_system.m`, the
-    /// `fileExistsAtPath:commandName` check): a cloned repository's `ls` script would run
-    /// for `ls` (CWE-427). a-Shell behaves the same. Fixing it takes a patched ios_system
-    /// (Packages/IOSSystem/NATIVE.md, Search path).
-    @Test func aFileInTheWorkingFolderDoesNotStandInForACommand() async throws {
+    /// A command that is not the app's, in Documents/bin (where `pkg` installs), runs by name.
+    @Test func aCommandInstalledInDocumentsBinRuns() async throws {
+        let bin = URL.documentsDirectory.appending(path: "bin", directoryHint: .isDirectory)
+        let file = bin.appending(path: "dusk-installed-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        try "#! awk -f\nBEGIN { print \"installed ran\" }\n".write(to: file, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try await withFolder { folder in
+            let ran = try await run(file.lastPathComponent, in: folder)
+            #expect(ran.stdout == "installed ran\n", "\(ran.text)")
+        }
+    }
+
+    /// Upstream ios_system runs a file of the working directory for a bare name: a cloned
+    /// repository's `ls` or `tool` script would run for `ls` or `tool` (CWE-427). Patched, a
+    /// file there runs only by a path with a "/", as in any Unix shell.
+    @Test func aFileInTheWorkingFolderRunsOnlyByPath() async throws {
         try await withFolder { folder in
             let marker = folder.appending(path: "marker")
-            try "#! awk -f\nBEGIN { print \"ran\" > \"\(marker.path(percentEncoded: false))\" }\n"
-                .write(to: folder.appending(path: "ls"), atomically: true, encoding: .utf8)
-            let listing = try await run("ls", in: folder)
-            withKnownIssue("ios_system runs ./ls for ls") {
-                #expect(listing.stdout == "ls\n", "\(listing.text)")
+            let script = "#! awk -f\nBEGIN { print \"ran\" > \"\(marker.path(percentEncoded: false))\" }\n"
+            for name in ["ls", "dusktool"] {
+                try script.write(to: folder.appending(path: name), atomically: true, encoding: .utf8)
             }
+            let listing = try await run("ls -1", in: folder)
+            #expect(listing.stdout == "dusktool\nls\n", "\(listing.text)")
+            let bare = try await run("dusktool", in: folder)
+            #expect(bare.code == 127, "\(bare.text)")
+            #expect(!FileManager.default.fileExists(atPath: marker.path()), "a file of the working folder ran by name")
+
+            let byPath = try await run("./dusktool && cat marker", in: folder)
+            #expect(byPath.stdout == "ran\n", "\(byPath.text)")
         }
     }
 

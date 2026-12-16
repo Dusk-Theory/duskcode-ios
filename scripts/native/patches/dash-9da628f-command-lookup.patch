@@ -1,0 +1,21 @@
+Duskcode: a command of the app (ios_system's list, ios_executable) wins over a file of
+the same name in PATH, as a builtin does. dash searched PATH first and asked ios_system
+only when nothing matched, so a file planted in ~/Documents/bin stood in for ls.
+
+--- a/src/exec.c
++++ b/src/exec.c
+@@ -428,6 +428,14 @@
+ 
+ 	if (act & DO_REGBLTIN)
+ 		goto fail;
++
++#if TARGET_OS_IPHONE
++	/* Duskcode: a command of the app (ios_system's list) wins over a file of the
++	 * same name in PATH, as a builtin does: a file planted in ~/Documents/bin
++	 * never stands in for it. */
++	if (ios_executable(name))
++		goto ios_command;
++#endif
+ 
+ 	/* We have to search path. */
+ 	prev = -1;		/* where to start */

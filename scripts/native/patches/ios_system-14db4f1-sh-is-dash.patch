@@ -1,0 +1,39 @@
+Duskcode: every sh is dash. ios_system ran `sh -c` with its own sh_main, a second and
+smaller shell; the app pointed sh at a function that started dash through a nested
+ios_system() call, whose cleanup closed the caller's stdout, so the second `sh -c` of
+`xargs -n 1` or make wrote nowhere.
+
+--- a/ios_system.m
++++ b/ios_system.m
+@@ -5489,26 +5489,11 @@
+         if (commandList == nil) initializeCommandList();
+         NSString* commandName = [NSString stringWithCString:argv[0] encoding:NSUTF8StringEncoding];
+         if ([commandName isEqualToString:@"sh"]) {
+-            // if it's sh -c commands (or sh -c command1 || command2), we continue using our own sh_main
+-            // (for continuity: keep our known bugs, rather than break things).
+-            // otherwise we use dash_main:
+-            bool cflag = false;
+-            // Technically, "-c" should be the first argument of sh, so no need to scan through all arguments
+-            // But we're being extra careful.
+-            for (int i = 1; i < argc; i++) {
+-                if (argv[i][0] == '-') {
+-                    if (strlen(argv[i]) == 1) continue;
+-                    if (strchr(argv[i], 'c') != NULL) {
+-                        cflag = true;
+-                        break;
+-                    }
+-                } else break;
+-            }
+-            if (!cflag) { // We need to know it's dash, not sh.
+-                commandName = @"dash";
+-                argv[0] = realloc(argv[0], 5);
+-                strcpy(argv[0], "dash");
+-            }
++            // Duskcode: every sh is dash, `sh -c` too. sh_main is a second, smaller shell, and a
++            // `sh -c` of xargs, make or find must parse its line as the user's shell does.
++            commandName = @"dash";
++            argv[0] = realloc(argv[0], 5);
++            strcpy(argv[0], "dash");
+         }
+         //
+         NSArray* commandStructure = [commandList objectForKey: commandName];

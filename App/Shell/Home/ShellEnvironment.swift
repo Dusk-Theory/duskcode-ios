@@ -47,6 +47,7 @@ extension IOSSystemShell {
         setenv("PERL5LIB", app.appending(path: "Perl").path(percentEncoded: false) + ":" + documents + "perl5/lib/perl5", 1)
         setenv("MANPATH", app.appending(path: "man").path(percentEncoded: false) + ":" + library + "man", 1)
         setenv("PAGER", "less", 1)
+        setenv("MAKESYSPATH", app.appending(path: "share/mk").path(percentEncoded: false), 1)
         // dash is a login shell unless this is set, and a login shell runs /etc/profile and
         // ~/Documents/.profile first. Every line starts a new dash: a profile would run before
         // each of the model's commands and carry whatever was written to it into all later
@@ -54,17 +55,15 @@ extension IOSSystemShell {
         setenv("_DASH_LOGIN_SHELL", "1", 1)
     }
 
-    /// What dash runs for a line: two commands of its own come first, on the line's first
-    /// line, so that dash's line numbers stay the user's. An EXIT trap writes the
-    /// folder dash ends in to `record`: dash puts the working directory back when it exits,
-    /// and the terminal keeps the one the line moved to (a line that sets its own EXIT trap
-    /// keeps its starting folder). And `sh` is dash: ios_system would run `sh -c` as a
-    /// command named sh, and closes the streams of one when it ends, the line's own included.
+    /// What dash runs for a line: an EXIT trap first, on the line's first line so that dash's
+    /// line numbers stay the user's, writes the folder dash ends in to `record`. dash puts the
+    /// working directory back when it exits, and the terminal keeps the one the line moved
+    /// to (a line that sets its own EXIT trap keeps its starting folder).
     static func dashScript(_ line: String, recordingTo record: URL) -> String {
         let path = record.path(percentEncoded: false)
         let trap = path.contains(where: { "\"'$`\\\n".contains($0) }) ? ""
             : "trap 'printf %s \"$PWD\" > \"\(path)\"' EXIT; "
-        return trap + "sh() { dash \"$@\"; }; " + line
+        return trap + line
     }
 
     /// PATH: the app's bin, then ~/Library/bin and ~/Documents/bin for `pkg`'s commands.

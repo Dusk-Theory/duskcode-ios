@@ -480,10 +480,10 @@
 	</array>
 	<key>sh</key>
 	<array>
-		<string>MAIN</string>
-		<string>dusk_sh_main</string>
-		<string>c:h:</string>
-		<string>file</string>
+		<string>dash.framework/dash</string>
+		<string>main</string>
+		<string>efIimnsxvVECabu</string>
+		<string>no</string>
 	</array>
 	<key>sleep</key>
 	<array>
@@ -643,6 +643,20 @@
 	<array>
 		<string>vim.framework/vim</string>
 		<string>vim_main</string>
+		<string></string>
+		<string>file</string>
+	</array>
+	<key>wasm</key>
+	<array>
+		<string>shell.framework/shell</string>
+		<string>wasm3</string>
+		<string></string>
+		<string>file</string>
+	</array>
+	<key>wasm3</key>
+	<array>
+		<string>shell.framework/shell</string>
+		<string>wasm3</string>
 		<string></string>
 		<string>file</string>
 	</array>

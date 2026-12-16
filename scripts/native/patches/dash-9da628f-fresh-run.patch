@@ -1,0 +1,116 @@
+Duskcode: each run of dash starts clean. dash_iOS keeps its variables per thread, which pins
+the framework in dyld: ios_system no longer unloads it between runs, so the aliases,
+functions, hashed commands and traps of one line (all process globals) outlived it, and
+`alias ls=...` in one request changed what `ls` ran in the next.
+
+--- a/src/main.c
++++ b/src/main.c
+@@ -59,6 +59,7 @@
+ #include "mystring.h"
+ #include "exec.h"
+ #include "cd.h"
++#include "alias.h"
+ #if TARGET_OS_IPHONE
+ #include "ios_error.h"
+ extern int suppressint;
+@@ -148,6 +149,14 @@
+ #endif
+ 	rootpid = getpid();
+ 	init();
++#if TARGET_OS_IPHONE
++	/* Duskcode: this copy of dash stays loaded between runs (its __thread variables pin
++	 * it in dyld), and its aliases, functions, hashed commands and traps are not
++	 * per thread: each run starts without the previous run's. */
++	rmaliases();
++	clearcmdtable();
++	cleartraps();
++#endif
+ 	setstackmark(&smark);
+ 	login = procargs(argc, argv);
+ 	if (login) {
+--- a/src/exec.h
++++ b/src/exec.h
+@@ -72,6 +72,9 @@
+ void find_command(char *, struct cmdentry *, int, const char *);
+ struct builtincmd *find_builtin(const char *);
+ void hashcd(void);
++#if TARGET_OS_IPHONE
++void clearcmdtable(void);
++#endif
+ void changepath(const char *);
+ #ifdef notdef
+ void getcmdentry(char *, struct cmdentry *);
+--- a/src/exec.c
++++ b/src/exec.c
+@@ -650,8 +650,29 @@
+ 	builtinloc = bltin;
+ 	clearcmdentry();
+ }
++
+ 
++#if TARGET_OS_IPHONE
++/* Duskcode: empties the command table, functions included. */
++void
++clearcmdtable(void)
++{
++	struct tblentry **tblp;
++	struct tblentry *cmdp;
+ 
++	INTOFF;
++	for (tblp = cmdtable ; tblp < &cmdtable[CMDTABLESIZE] ; tblp++) {
++		while ((cmdp = *tblp) != NULL) {
++			*tblp = cmdp->next;
++			if (cmdp->cmdtype == CMDFUNCTION)
++				freefunc(cmdp->param.func);
++			ckfree(cmdp);
++		}
++	}
++	INTON;
++}
++#endif
++
+ /*
+  * Clear out command entries.  The argument specifies the first entry in
+  * PATH which has changed.
+--- a/src/trap.h
++++ b/src/trap.h
+@@ -43,6 +43,9 @@
+ 
+ int trapcmd(int, char **);
+ void setsignal(int);
++#if TARGET_OS_IPHONE
++void cleartraps(void);
++#endif
+ void ignoresig(int);
+ void onsig(int);
+ void dotrap(void);
+--- a/src/trap.c
++++ b/src/trap.c
+@@ -112,6 +112,27 @@
+ }
+ #endif
+ 
++#if TARGET_OS_IPHONE
++/* Duskcode: what FORKRESET does for a child: every trap back to its default. */
++void
++cleartraps(void)
++{
++	char **tp;
++
++	INTOFF;
++	for (tp = trap ; tp < &trap[NSIG] ; tp++) {
++		if (*tp) {
++			ckfree(*tp);
++			*tp = NULL;
++			if (tp != &trap[0])
++				setsignal(tp - trap);
++		}
++	}
++	trapcnt = 0;
++	INTON;
++}
++#endif
++
+ /*
+  * The trap builtin.
+  */

@@ -1,0 +1,49 @@
+Duskcode: a command that never started closes the streams its redirections opened.
+`missing 2>&1` left the stream that ios_dup2 opened on a copy of the output pending, and
+the next one replaced it without closing it: the line's output never reached its end, and
+the line could not end. A command that runs, or a builtin, takes those streams over.
+
+--- a/src/eval.c
++++ b/src/eval.c
+@@ -80,6 +80,8 @@
+ 	int pid;
+ 	int previous;
+ } *pipeline_job;
++
++static void discard_child_streams(void);
+ 
+ static void
+ wait_cancelled_command(void *argument)
+@@ -1245,6 +1247,9 @@
+ 	if (unlikely(status)) {
+ bail:
+ 		exitstatus = status;
++#if TARGET_OS_IPHONE
++		discard_child_streams();
++#endif
+ 
+ 		/* We have a redirection error. */
+ 		if (spclbltin > 0)
+@@ -1432,6 +1437,22 @@
+ 		thread_stdout = old_stdout;
+ 	}
+ }
++
++/* Duskcode: a command that never started (not found, or a redirection failed) leaves
++ * the streams its redirections opened pending in ios_system; nothing else closes them,
++ * and their descriptors kept the line's output open, so the line never ended. */
++static void
++discard_child_streams(void)
++{
++	FILE *input = NULL, *output = NULL, *error = NULL;
++	FILE *borrowed_stdin = thread_stdin;
++	FILE *borrowed_stdout = thread_stdout;
++	FILE *borrowed_stderr = thread_stderr;
++
++	ios_activateChildStreams(&input, &output, &error);
++	restore_builtin_streams(input, output, error,
++			borrowed_stdin, borrowed_stdout, borrowed_stderr);
++}
+ #endif
+ 
+ STATIC int

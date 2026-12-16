@@ -14,29 +14,32 @@ rebuilds some components after a full build in the same work directory.
 | `libssh2` | libssh2 (OpenSSL backend, zlib) | main snapshot, commit `62acd79` (reports `1.11.2_DEV`) | source |
 | `curl_ios` | curl tool as `curl_main` + static libcurl | curl 8.24.0 | source |
 | `tar` | bsdtar as `tar_main` + static libarchive | libarchive 3.8.11 | source |
-| `ios_system` | command runner, built-in commands | ios_system 3.0.6 | release binary |
-| `files`, `shell`, `text`, `awk` | BSD file, shell, text and awk commands | ios_system 3.0.6 | release binary |
+| `ios_system` | command runner, built-in commands | ios_system main, commit `14db4f1` (2026-12-15) | source, with patches |
+| `files`, `shell`, `text`, `awk` | BSD file, shell, text and awk commands; `shell` also has the wasm3 WebAssembly interpreter | the same commit; wasm3 `0e791b3` | source, with patches |
 | `ssh`, `scp`, `sftp`, `ssh_keygen` | one OpenSSH client each (libssh and openbsd-compat linked in; scp and sftp link `ssh`) | OpenSSH 10.6p2 | source |
 | `lua`, `luac` | Lua interpreter (with the Lua library) and compiler | Lua 5.4.9 | source |
 | `vim`, `xxd` | Vim (`huge` features without interpreters, GUI or channels) and xxd | Vim 9.2.1523 | source |
-| `dash`, `dashA` to `dashE` | the shell: every line runs in it (see The shell) | a-Shell's build of dash | release binary |
+| `dash`, `dashA` to `dashE` | the shell: every line runs in it (see The shell) | dash_iOS master, commit `9da628f` (2026-12-14), dash 0.5.12 | source, with patches |
 | `network_ios` | `ping`, `ping6`, `nc`, `telnet`, `whois`, `dig`, `host`, `nslookup`, `ifconfig` | network_ios 0.2 | release binary |
 | `bc_ios`, `jq`, `make`, `mandoc`, `unrar` | `bc`/`dc`, `jq`, bmake, `man` and its tools, `unrar` | as a-Shell ships them | release binary |
 | `lg2` | libgit2's example client (`lg2 clone`, `lg2 status`, ...) | libgit2 1.1.0 | release binary |
 | `perl` | Perl 5.34.0; its library is `DuskCode.app/Perl` | Perl 5.34.0 | release binary |
 
-The `dash` to `perl` frameworks are a-Shell's: the release binaries its
+ios_system and dash are built from source because the 3.0.6 release (2023) lacks what the
+current dash needs to pass its environment on, and because both needed fixes (see How the
+source builds match ios_system). a-Shell itself ships ios_system's main branch. The
+`network_ios` to `perl` frameworks are a-Shell's: the release binaries its
 `xcfs/frameworks.json` names (commit `deb8ab8`), so they match what a-Shell runs. Their
-imports resolve against ios_system 3.0.6 (the script checks every undefined symbol against
-the exports of the frameworks it builds) and lg2's libssh2 calls resolve against our
-libssh2, so the app keeps ios_system 3.0.6 and has one copy of each library. They are
+imports resolve against our ios_system (the script checks every undefined symbol against the
+exports of the frameworks it builds) and lg2's libssh2 calls resolve against
+our libssh2, so the app has one copy of each library. a-Shell's frameworks and dash are
 embedded but not linked (`project.yml`: `link: false`): ios_system `dlopen()`s a command's
-framework and `dlclose()`s it after the command, and only a framework nobody links is really
-unloaded. dash keeps its variables and parser state in globals; linked, its second run
-started from the first run's leftovers and hung (`setvareq`, `findvar` in a loop). The
-release has no simulator slice: the script copies the device slice and relabels it for the
-simulator with `vtool` (arm64 only), which needs no rebuild because the instructions are the
-same.
+framework and `dlclose()`s it after the command, and only a framework nobody links can be
+unloaded. dash keeps its variables per thread (`__thread`), which pins its image in dyld: it
+stays loaded, and the rest of its state is reset at the start of each run (see The shell).
+Some releases have no simulator slice: the script copies the device slice and relabels it
+for the simulator with `vtool` (arm64 only), which needs no rebuild because the instructions
+are the same.
 
 Besides the frameworks the build writes `Frameworks/share`, which the app bundles as
 `DuskCode.app/share` (a folder resource in `project.yml`):
@@ -64,14 +67,16 @@ dropped: the app does not build for Catalyst.
 | libssh2 `62acd79952013163f79871eaa83271a135468b08` | `https://github.com/libssh2/libssh2/archive/62acd79952013163f79871eaa83271a135468b08.tar.gz` | `7c2848735a1ef479d1489c887c419595ae200f3a027fbc343d59a45fd3baab04` | none for a commit archive; the commit is SSH-signed on GitHub, the hash pins the content (see below) |
 | curl 8.24.0 | `https://curl.se/download/curl-8.24.0.tar.xz` | `fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174` | PGP, Daniel Stenberg `27EDEAF22F3ABCEB50DB9A125CC908FDB71E12C2` |
 | libarchive 3.8.11 | `https://github.com/libarchive/libarchive/releases/download/v3.8.11/libarchive-3.8.11.tar.xz` | `a3dc0872b1b39da34dc18ef1b944f0f11ffd37425d70ae04be679279f1cf43d2` | PGP, Martin Matuška `659C84C0E23EA1FA97E0B58CC040B508D63D2B36` |
-| ios_system 3.0.6 binaries | `https://github.com/holzschu/ios_system/releases/download/v3.0.6/<name>.xcframework.zip` | as pinned in `scripts/build-native.sh` (same as the former `Package.swift` checksums) | none upstream |
+| ios_system `14db4f1ad30a6ef80ef0131aaaea5b58b1e67bd4` | `https://codeload.github.com/holzschu/ios_system/tar.gz/<commit>` | `508d10f6c064d0ef9d801590a95f836dd31939c4f9292b2b69ddd3d918c123bc` | none upstream; the hash pins the content |
+| wasm3 `0e791b31dd4335cc8928bec6a74a9c39edcdefad` (ios_system's submodule) | `https://codeload.github.com/holzschu/wasm3/tar.gz/<commit>` | `d10f8ab177f4968d05fe180f8968e83e231e7e3cb476308b26c53c3e27ec5eca` | none upstream |
+| dash_iOS `9da628f21ab26c32dd2f9cb795f467bcbe0cd048` | `https://codeload.github.com/holzschu/dash_iOS/tar.gz/<commit>` | `757cd617518198861591717c055f5a8bcf672fb84854a4ac266d756c15ad9a5f` | none upstream |
+| automake 1.19 (dash's `compile`, `depcomp`, `install-sh`, `missing` only) | `https://ftp.gnu.org/gnu/automake/automake-1.19.tar.xz` | `e3e2c2e3abf37898138db5b6c1d1dc35c9160c5978be7947d2c741705251d445` | not checked; GNU signs it, but only four helper scripts of the build are used |
 | OpenSSH 10.6p2 | `https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.6p2.tar.gz` | `9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b` | PGP, Damien Miller `7168B983815A5EEF59A4ADFD2A3F414E736060BA` |
 | Lua 5.4.9 | `https://www.lua.org/ftp/lua-5.4.9.tar.gz` | `2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6` (as listed on lua.org) | none upstream; the sources are identical to the `v5.4.9` tag of `github.com/lua/lua` |
 | Vim 9.2.1523 (and xxd) | `https://github.com/vim/vim/archive/refs/tags/v9.2.1523.tar.gz` | `2a207975b99147ef7f0d40bf149cea582d10359b8caf9551dde3889760e048cf` | the tag object `08e0c193d1c9` is signed (GitHub reports it verified); the archive hash pins the content. Commit `70af076f9522`, 2026-12-14 |
 | ncurses 6.6 (terminfo only) | `https://ftp.gnu.org/gnu/ncurses/ncurses-6.6.tar.gz` | `355b4cbbed880b0381a04c46617b7656e362585d52e9cf84a67e2009b749ff11` | PGP, Thomas E. Dickey `19882D92DDA4C400C22C0D56CC2AF4472167BE03` (also in the GNU keyring) |
-| a-Shell frameworks (`dash` to `perl`) | the `url` of each entry of a-Shell's `xcfs/frameworks.json` at commit `deb8ab8` (`github.com/holzschu/ios_system/releases/download/Auxiliary/`, `.../network_ios/releases/download/v0.2/`, `.../bc/releases/download/v1.0/`, `.../libgit2/releases/download/ios_1.0/`, `github.com/fprimex/jq/releases/download/ios/`, `.../perl5/releases/download/iOS_1.0/`) | the `checksum` of that entry, pinned in `scripts/build-native.sh` | none upstream |
+| a-Shell frameworks (`network_ios` to `perl`) | the `url` of each entry of a-Shell's `xcfs/frameworks.json` at commit `deb8ab8` (`github.com/holzschu/ios_system/releases/download/Auxiliary/`, `.../network_ios/releases/download/v0.2/`, `.../bc/releases/download/v1.0/`, `.../libgit2/releases/download/ios_1.0/`, `github.com/fprimex/jq/releases/download/ios/`, `.../perl5/releases/download/iOS_1.0/`) | the `checksum` of that entry, pinned in `scripts/build-native.sh` | none upstream |
 | a-Shell `deb8ab856bed3a4d26fc7461de40718b631582cb` (Perl library, manual pages) | `https://github.com/holzschu/a-shell.git`, by `scripts/build-ashell.sh` | the commit id: git checks every object it fetches against its id (`fetch.fsckObjects`) | none; `Packages/IOSSystem/AShell/bin` (pkg, ssh-copy-id, perl's tools) is copied from the same commit and committed |
-| ios_system 3.0.6 source, for reference | `https://github.com/holzschu/ios_system/archive/refs/tags/v3.0.6.tar.gz` | `f1274857b3edd5748dc15b2647e3951353fe7a5b35ac038e30d525f7c1f8be3e` | none |
 
 The public keys are in `scripts/native/keys/`. The script verifies each signature in a
 throw-away GnuPG home and accepts it only when the primary key fingerprint matches the pinned
@@ -81,7 +86,7 @@ Lua 5.4.9 is the current release; 5.4.8, the version first planned, was supersed
 Vim's build date is the tag's commit time (`SOURCE_DATE_EPOCH`) and the compiler line it
 prints names no build-machine path, so two builds of the same pins give the same `:version`.
 
-GitHub generates the libssh2 and Vim archives on request and does not promise that its bytes
+GitHub generates the libssh2, Vim, ios_system, wasm3 and dash_iOS archives on request and does not promise that its bytes
 stay the same. If they ever change, the hash no longer matches and the build stops; it never
 builds unverified content. To recover, check the new archive's contents against the commit
 (for example against a `git archive` of a verified clone) and update the pinned hash.
@@ -97,7 +102,8 @@ Counts are as of 2026-12-15, from OSV (`api.osv.dev/v1/query`) and NVD (CVE API 
 | libssh2 | 1.11.0. NVD: 10 (CVE-2023-48795 Terrapin, CVE-2025-15661, CVE-2026-7598, CVE-2026-55199, CVE-2026-58050, CVE-2026-58051, CVE-2026-66032..66035). OSV: 13. Also affected by CVE-2026-55200 (out-of-bounds write in `ssh2_transport_read()`): NVD lists only 1.11.1, but OSV's range starts at the 1.11.0 release commit `1c3f1b7`. | Commit `62acd79` (2026-12-14) of the main branch, 678 commits after the CVE-2026-55200 fix `97acf3d`. OSV commit query: 0. The latest release, 1.11.1, still has these CVEs, fixed only on the main branch, so a pinned commit is used until 1.11.2 is released. |
 | curl | 8.1.2. NVD: 41, OSV: 61, including CVE-2023-38545 (SOCKS5 heap overflow) and CVE-2023-38546. | 8.24.0. OSV: 0, NVD: 0. |
 | libarchive (inside `tar`) | 2.8.3 (2010). NVD: 47, 19 high (for example CVE-2016-1541, CVE-2019-18408, CVE-2021-31566, CVE-2024-48615, CVE-2025-5914). | 3.8.11. OSV: 0, NVD: 0. |
-| ios_system, files, shell, text, awk | 3.0.6, ports of Apple's BSD commands. OSV: 0; no NVD product. | Unchanged. |
+| ios_system, files, shell, text, awk | 3.0.6, ports of Apple's BSD commands. OSV: 0; no NVD product. | Commit `14db4f1` of the main branch, built from source with four patches (see How the source builds match ios_system). Not yet queried by commit; no NVD product. wasm3 `0e791b3`: not yet queried. |
+| dash | a-Shell's Auxiliary build (2023). | dash_iOS `9da628f` (dash 0.5.12), built from source with three patches. Not yet queried. |
 | OpenSSH | Not shipped. ios_system's `ssh_cmd` is OpenSSH 8.5 against the OpenSSL 1.1 API and does not load with OpenSSL 3. | 10.6p2, the current portable release. OSV (commit `d449e662`, tag `V_10_6_P2`): 0. NVD (`virtualMatchString` 10.6:p2): 2 matches, CVE-2016-0777 and CVE-2016-0778, whose configurations list only 5.x to 7.1; neither applies. |
 | Lua | Not shipped (a-Shell's lua is not in ios_system 3.0.6). | 5.4.9, the current release. OSV (commit `312b9ef`, tag `v5.4.9`): 0. NVD: 10 matches, all for named older versions (5.1 to 5.4.3, for example CVE-2020-15888 in 5.4.0, CVE-2021-44647 in 5.4.3); none applies. |
 | Vim, xxd | Not shipped. The ios_system/a-Shell fork is Vim 8.2.5172 (June 2022). OSV (commit `c19f1a34`, tag `v8.2.5172`): 137. | 9.2.1523, the latest tag. OSV (commit `70af076f`): 0. NVD: 14 matches, all for named older versions (5.0 to 9.1.0000, for example CVE-2023-3896 in 9.0.1367, CVE-2025-9389 in 9.1.0000); none applies. Vim takes many patches a week; security fixes land as new patch numbers, so update the pin regularly. |
@@ -149,6 +155,30 @@ effect comes from small, reviewable pieces in `scripts/native/`:
 - `patches/libarchive-3.8.11-ios-stdio.patch` makes libarchive use `fileno(stdout)` instead of
   the literal descriptors 0 and 1.
 
+ios_system and dash are built from their pinned commits with these patches, each
+explained at its top:
+
+- `patches/ios_system-14db4f1-command-lookup.patch`: a bare command name never runs a file
+  of the working directory (CWE-427), and a command listed in `commandDictionary.plist` is
+  never looked up in `PATH`; only a name with a `/` is a file.
+- `patches/dash-9da628f-command-lookup.patch`: the same in dash, which searched `PATH`
+  before asking ios_system (`ios_executable()`), so `~/Documents/bin/ls` ran for `ls`.
+- `patches/ios_system-14db4f1-sh-is-dash.patch`: every `sh` is dash, `sh -c` too
+  (ios_system ran `sh -c` with its own smaller `sh_main`).
+- `patches/ios_system-14db4f1-universal-binary.patch`: a path to a universal Mach-O binary
+  (the simulator's `/bin/sh`) runs the command of its base name, as one to a thin binary did.
+- `patches/ios_system-14db4f1-tr-status.patch`: `tr` exits through `exit()`; it ended with
+  `pthread_exit()`, which ios_system reports as status 130 (cancelled).
+- `patches/dash-9da628f-fresh-run.patch`: each run of dash starts without the aliases,
+  functions, hashed commands and traps of the previous one (they are process globals, and
+  dash stays loaded).
+- `patches/dash-9da628f-unstarted-command-streams.patch`: a command that never starts (not
+  found) closes the streams its redirections opened; `missing 2>&1` twice in a line kept the
+  output open and the line never ended.
+
+dash is configured without libedit (the app's terminal edits the line) and with
+`ac_cv_func_strchrnul=no`: `strchrnul` is new in iOS 18.4, and the app runs on iOS 17.
+
 Build choices that differ from the ios_system 3.0.6 binaries:
 
 - curl verifies TLS against the iOS trust store (`USE_APPLE_SECTRUST`) instead of a CA bundle
@@ -162,7 +192,7 @@ Build choices that differ from the ios_system 3.0.6 binaries:
   `Documents`). They are not in the environment every request starts from (see Isolation
   between requests), so an `export` cannot carry one over either. curl then verifies against
   the iOS trust store, reads no config file it is not given, and reads `.ssh/known_hosts`
-  from `HOME`, which the app sets to `Documents/workspace`. libssh2 does not read `SSH_HOME`
+  from `HOME`, the app container. libssh2 does not read `SSH_HOME`
   at all. `--cacert` and `--capath` still work for a single command.
 - libarchive is built without process spawning (`HAVE_FORK`, `HAVE_VFORK`,
   `HAVE_POSIX_SPAWNP` off; external filter programs cannot run in the sandbox), without
@@ -182,9 +212,9 @@ that is not listed there does not exist for the app, even when its code is in a 
 | Framework | Commands |
 |---|---|
 | ios_system (built in) | `cd`, `true`, `type` |
-| `dash`, the app | `dash`, `sh` (`dusk_sh_main`, see The shell) |
+| `dash` | `dash`, `sh` (every `sh` is dash, see The shell) |
 | `files` | `base64`, `chflags`, `chmod`, `cksum`, `compress`, `cp`, `du`, `gunzip`, `gzip`, `link`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `rmdir`, `stat`, `sum`, `touch`, `uncompress`, `unlink` |
-| `shell` | `basename`, `date`, `dirname`, `echo`, `env`, `export`, `find`, `printenv`, `pwd`, `realpath`, `setenv`, `sleep`, `tee`, `uname`, `unsetenv`, `whoami`, `xargs` |
+| `shell` | `basename`, `date`, `dirname`, `echo`, `env`, `export`, `find`, `printenv`, `pwd`, `realpath`, `setenv`, `sleep`, `tee`, `uname`, `unsetenv`, `whoami`, `xargs`, `wasm`, `wasm3` (both the wasm3 interpreter) |
 | `text` | `cat`, `diff`, `ed`, `egrep`, `fgrep`, `grep`, `head`, `md5`, `say`, `sed`, `sort`, `tail`, `tr`, `uniq`, `wc` |
 | `files` (as in a-Shell) | `less`, `more` |
 | `network_ios` | `dig`, `host`, `ifconfig`, `nc`, `nslookup`, `ping`, `ping6`, `telnet`, `whois` |
@@ -197,10 +227,17 @@ that is not listed there does not exist for the app, even when its code is in a 
 | `lua`, `luac` | `lua`, `luac` |
 | `vim`, `xxd` | `vim`, `vi`, `view`, `xxd` |
 
-`sh` runs dash: `sh FILE args`, `sh -c TEXT` and `sh` in a pipeline all get a real POSIX
-shell with positional parameters. `dusk_sh_main` exists because ios_system closes the
-command's streams after any command named `sh`; within a line `sh` is a dash function
-(`sh() { dash "$@"; }`), so a script's output reaches the next stage of its pipe.
+`sh` runs dash: `sh FILE args`, `sh -c TEXT`, `sh` in a pipeline and the `sh -c` that
+`make`, `xargs` or `find -exec` start all get a real POSIX shell with positional parameters
+(`patches/ios_system-14db4f1-sh-is-dash.patch`). The app used to point `sh` at a function
+of its own that started dash through a nested `ios_system()` call; its cleanup closed the
+caller's output, so the second `sh -c` of `xargs -n 1` wrote nowhere.
+
+`wasm` and `wasm3` run WebAssembly with wasm3, an interpreter inside the `shell` framework:
+no WebView and no JIT. ios_system runs a file whose name ends in `.wasm` or that starts with
+the WebAssembly signature through it, so most of a-Shell's packages work: `pkg install cut`,
+then `cut`. a-Shell's own `wasm` runs modules in a WKWebView instead (JavaScript, with WASI
+in JS); a module wasm3 cannot run fails with wasm3's error.
 
 `ssh`, `scp` and `sftp` are listed with the library `MAIN`: their entry points are
 `dusk_ssh_main`, `dusk_scp_main` and `dusk_sftp_main` in the app
@@ -304,41 +341,38 @@ which it is unless `_DASH_LOGIN_SHELL` is set. The app sets it, unlike a-Shell: 
 starts a new dash, and a profile would run before each of the model's commands and carry
 whatever was written to it into all later ones. `. ~/Documents/.profile` runs it on request.
 
-Known issues, all upstream in ios_system 3.0.6 and present in a-Shell too:
+Command lookup (CWE-427): a command of the app (a dash builtin, or a name in
+`commandDictionary.plist`) always wins over a file of the same name in `PATH`, so a file
+planted in `~/Documents/bin` or `~/Library/bin` never stands in for `ls`; a command that is
+not the app's, such as one `pkg` installed there, runs by name. A file in the working
+directory runs only by a path with a `/` (`./tool`), never by its bare name. Both lookups,
+dash's and ios_system's, are patched (see How the source builds match ios_system);
+`IOSSystemShellTests` checks them.
 
-- A file in the working directory stands in for a command (CWE-427). While `PATH` names an
-  existing folder, ios_system checks `fileExistsAtPath:` for the command name relative to
-  the working directory before it searches `PATH`; a `#! awk -f` file named `./ls` runs for
-  `ls`. A file of a listed command's name in `~/Documents/bin` or `~/Library/bin` runs too:
-  ios_system skips the empty placeholder in `DuskCode.app/bin` and keeps searching. Both are
-  pinned as known issues in `IOSSystemShellTests`. The fix is a patch to ios_system (look up
-  `PATH` only, starting with the bundle); a separate `PATH` for ios_system and dash was
-  tried and broke the environment of nested commands.
-- The pinned dash binary runs a command with `ios_execv()`, without the variables it
-  exports: `export X=1; printenv X` prints nothing. `setenv`, `env X=1 cmd` and dash's own
-  builtins see them. dash_iOS's current source passes them (`ios_execve()` with
-  `listvars()`, `src/eval.c`); a dash built from it would fix this.
-- Programs that start `sh -c` themselves (`make`, `xargs sh -c`) call ios_system's `sh`
-  and their output can end early (ios_system closes the streams of a command named `sh`).
-- `pkg` records a package in `~/Documents/.pkg`, and the package's own script puts its
-  commands in `~/Documents/bin` or `~/Library/bin`. Most of a-Shell's packages are
-  WebAssembly, and the app has no wasm runtime: they install but fail with
-  "wasm: command not found" (`pkg install cut`). Shell and Perl packages run
-  (`pkg install checkbashisms` works).
+dash passes its variables to the commands it runs (`ios_execve()` with `listvars()`):
+`export X=1; printenv X` prints 1, and `X=1 cmd` sets `X` for `cmd` alone.
 
-Descriptors: the pinned dash saves a standard descriptor before each redirection and never
-closes the copy, so every `>` leaked one descriptor of the app (the test run hung after about
-250 lines). After each line, once no dash image is loaded, the shell closes the descriptors
-the line opened at 10 or above that are copies of descriptor 0, 1 or 2
-(`App/Shell/Containment/DashRuntime.swift`, `redirectionsLeakNoDescriptors`). dash_iOS
-fixed this in its source in 2026.
+dash stays loaded between lines (see Frameworks). Its variables are per thread, and every
+run starts without the previous run's aliases, functions, hashed commands and traps
+(`patches/dash-9da628f-fresh-run.patch`; `aliasesAndFunctionsEndWithTheirLine`).
+
+`make` is bmake with a-Shell's system makefiles in `DuskCode.app/share/mk` (`MAKESYSPATH`);
+without them it stops with "no system rules (sys.mk)".
+
+`pkg` records a package in `~/Documents/.pkg`, and the package's own script puts its
+commands in `~/Documents/bin` or `~/Library/bin`. Most of a-Shell's packages are WebAssembly
+and run with wasm3 (see Commands); shell and Perl packages run too.
+
+Descriptors: a-Shell's release dash saved a standard descriptor before each redirection and
+never closed the copy, so every `>` leaked one descriptor of the app. dash_iOS closes them,
+and the app no longer closes anything after a line (`redirectionsLeakNoDescriptors`).
 
 Stop and the time limit: `ios_kill()` reaches only a command ios_system started for the
-app, not those dash starts. `IOSSystemShell.stopLine()` sets dash's exported `evalskip` to
-`SKIPFUNC` in every loaded dash image, so dash unwinds as from `return` at its next
-command, then cancels the threads of the line's child "processes" (pid above the line's
-dash). Setting dash's `intpending` instead runs its `onint()`, which raises SIGINT and ends
-the app. What cannot be stopped taints the shell (Isolation, below).
+app, not those dash starts. `IOSSystemShell.stopLine()` cancels the thread of the line's
+dash and of every "process" started after it, as `ios_kill()` cancels a root command. dash
+is made for it: it checks for cancellation before each command, so a loop of builtins ends
+too, and its cleanup waits for the command it started. What cannot be stopped taints the
+shell (Isolation, below).
 
 Output: a command's output is never cut short. The shell keeps the first and last 512 KiB
 of each stream (`OutputWindow`), the terminal shows it, and the model gets the head and
@@ -498,14 +532,14 @@ C617.1 covers timestamps, sizes and other metadata of files in the app container
 where the workspace is. A command can also list readable system paths such as `/usr/lib`,
 which C617.1 does not cover.
 
-DiskSpace stays declared because the prebuilt `files`, `shell` and `text` binaries import
+DiskSpace stays declared because the `files`, `shell` and `text` binaries import
 `statfs`, `fstatfs` and `getattrlist`, which Apple lists under DiskSpace. With `df` gone, no
 listed command reads disk space: `cp`, `mv`, `rm`, `du`, `find`, `wc` and `tail` read the
 file system type, mount point, flags or I/O block size, and `du` and `gzip` read a link
 count and Finder info through `getattrlist`. None of Apple's DiskSpace reasons describes
 that use; 85F4.1 is kept from the original release, and nothing the app sends off-device
-contains disk space. Building these frameworks from source without those calls, as for
-libarchive, or asking Apple for a reason would remove the mismatch.
+contains disk space. Building these frameworks without those calls, as for libarchive,
+or asking Apple for a reason would remove the mismatch.
 
 None of them tracks the user or collects data, so `NSPrivacyTracking` is false and the
 tracking-domain and collected-data lists are empty.

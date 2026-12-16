@@ -6,6 +6,7 @@
 #                                          without documentation, TeX Live, CPAN and the
 #                                          Unicode test and source tables
 #   Packages/IOSSystem/AShell/build/man    the manual pages of the commands the app lists
+#   Packages/IOSSystem/AShell/build/mk     bmake's system makefiles (sys.mk; MAKESYSPATH)
 #
 # The scripts a-Shell keeps in Resources/bin (pkg, ssh-copy-id, perl's tools) are committed
 # in Packages/IOSSystem/AShell/bin, so a change to them shows in review. The app's build
@@ -60,12 +61,14 @@ git -C "$repo" remote add origin "$ASHELL_REPO"
 git -C "$repo" config fetch.fsckObjects true
 git -C "$repo" -c protocol.version=2 fetch -q --depth 1 --filter=blob:none origin "$ASHELL_COMMIT"
 [ "$(git -C "$repo" rev-parse 'FETCH_HEAD^{commit}')" = "$ASHELL_COMMIT" ] || die "fetched another commit"
-git -C "$repo" sparse-checkout set --no-cone '/Resources/Perl/' $(printf '/man/%s\n' $MAN_PAGES)
+git -C "$repo" sparse-checkout set --no-cone '/Resources/Perl/' '/Resources/usr/share/mk/' \
+    $(printf '/man/%s\n' $MAN_PAGES)
 git -C "$repo" -c advice.detachedHead=false checkout -q "$ASHELL_COMMIT"
 
 rm -rf "$OUT.tmp"
 mkdir -p "$OUT.tmp/man"
 cp -R "$repo/Resources/Perl" "$OUT.tmp/Perl"
+cp -R "$repo/Resources/usr/share/mk" "$OUT.tmp/mk"
 (
     cd "$OUT.tmp/Perl"
     find . -name '*.pod' -delete
@@ -78,6 +81,7 @@ for page in $MAN_PAGES; do
     cp "$repo/man/$page" "$OUT.tmp/man/$page"
 done
 [ -f "$OUT.tmp/Perl/strict.pm" ] && [ -f "$OUT.tmp/Perl/Config.pm" ] || die "perl's library is incomplete"
+[ -f "$OUT.tmp/mk/sys.mk" ] || die "bmake's sys.mk is missing"
 rm -rf "$OUT"
 mv "$OUT.tmp" "$OUT"
 echo "$STAMP" >"$OUT/.stamp"
