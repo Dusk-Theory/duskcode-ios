@@ -30,7 +30,7 @@ struct MessageRow: View {
                 if item.lastAnswer {
                     MessageActions(message: message, s: s, vm: vm)
                 } else {
-                    Spacer().frame(height: 18)
+                    Spacer().frame(height: 26)
                 }
             }
         }
@@ -38,30 +38,30 @@ struct MessageRow: View {
     }
 }
 
-/// The user's message on the right, Telegram-like: the time and a check inside, a tail on
-/// the last of a group.
+/// Short questions hug their text. The time and status stay together at the trailing edge.
 private struct Bubble: View {
     let item: TranscriptItem
     let url: (Attachment) -> URL?
 
     @Environment(\.zoom) private var zoom
+    @ScaledMetric(relativeTo: .body) private var textSize: CGFloat = 17
 
     var body: some View {
         let round = Corner.bubble.rawValue
         let shape = UnevenRoundedRectangle(topLeadingRadius: round, bottomLeadingRadius: round,
-                                           bottomTrailingRadius: item.joined ? round : 5, topTrailingRadius: round,
+                                           bottomTrailingRadius: item.joined ? round : Corner.small.rawValue, topTrailingRadius: round,
                                            style: .continuous)
-        VStack(alignment: .trailing, spacing: 2) {
+        VStack(alignment: .trailing, spacing: 4) {
             if !item.message.attachments.isEmpty {
                 AttachmentGallery(attachments: item.message.attachments, url: url)
                     .padding(.bottom, item.message.content.isEmpty ? 0 : 4)
             }
             if !item.message.content.isEmpty {
                 Text(item.message.content)
-                    .font(Dusk.text(16 * zoom))
-                    .lineSpacing(Dusk.lineGap(16, 23) * zoom)
+                    .font(Dusk.text(textSize * zoom))
+                    .lineSpacing(Dusk.lineGap(textSize, textSize * 1.45) * zoom)
                     .foregroundStyle(Dusk.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 4) {
@@ -69,22 +69,22 @@ private struct Bubble: View {
                     Text(date.formatted(.dateTime.hour().minute().locale(AppLanguage.shared.locale)))
                 }
                 Text(item.answered ? "✓✓" : "✓")
+                    .foregroundStyle(item.answered ? Dusk.accent : Dusk.secondary)
                     .accessibilityLabel(uiString(item.answered ? "answered" : "sent", table: .chat))
             }
-            .font(Dusk.text(11 * zoom))
+            .font(Dusk.text(12 * zoom, .medium))
             .monospacedDigit()
-            .foregroundStyle(item.answered ? Dusk.amber : Dusk.muted)
+            .foregroundStyle(Dusk.secondary)
         }
-        .padding(.horizontal, 13)
-        .padding(.top, 9)
-        .padding(.bottom, 6)
-        .background(Dusk.amber.opacity(0.13), in: shape)
-        .overlay(shape.strokeBorder(Dusk.amber.opacity(0.18), lineWidth: 1))
+        .padding(.horizontal, 15)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        .background(Dusk.accent.opacity(0.12), in: shape)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: 560 * zoom, alignment: .trailing)
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.leading, 40)
-        .padding(.bottom, item.joined ? 3 : 14)
+        .padding(.bottom, item.joined ? 4 : 12)
     }
 }
 

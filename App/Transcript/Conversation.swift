@@ -1,5 +1,5 @@
 // The transcript as a messenger: the user's bubbles on the right, answers full width (D11),
-// sticky day separators, the answer being written, and the greeting of an empty chat.
+// day separators, the answer being written, and the greeting of an empty chat.
 // Follows the end unless the reader scrolls up; jumps land by message id (`ChatNavigation`).
 import DuskCore
 import SwiftUI
@@ -40,7 +40,7 @@ struct Conversation: View {
     private func transcript(_ height: CGFloat, _ proxy: ScrollViewProxy) -> some View {
         let navigation = ChatNavigation.shared
         return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(TranscriptLayout.days(s.messages, live: generating)) { day in
                     Section {
                         ForEach(day.items) { item in
@@ -183,7 +183,7 @@ private struct FlashTint: View {
     }
 }
 
-/// The day of the messages under it, pinned to the top while they scroll.
+/// The day scrolls with the messages so its label never covers the first visible line.
 private struct DaySeparator: View {
     let date: Date
 
@@ -193,9 +193,11 @@ private struct DaySeparator: View {
         Text(label)
             .font(Dusk.text(12 * zoom, .medium))
             .foregroundStyle(Dusk.secondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(Dusk.raised.opacity(0.92), in: Capsule())
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .background(Dusk.surface, in: Capsule())
+            .overlay(Capsule().strokeBorder(Dusk.line, lineWidth: 1))
+            .padding(.vertical, 6)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
             .accessibilityAddTraits(.isHeader)

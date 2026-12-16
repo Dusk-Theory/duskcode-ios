@@ -45,7 +45,7 @@ struct CodeCard: View, Equatable {
                     HStack(spacing: 5) {
                         Glyph(open ? "caret_down" : "caret_right", size: 15, color: Dusk.muted)
                         Text(language)
-                            .font(Dusk.mono(13 * zoom))
+                            .font(Dusk.mono(13 * zoom, .medium))
                             .foregroundStyle(Dusk.secondary)
                             .lineLimit(1)
                     }
@@ -64,9 +64,10 @@ struct CodeCard: View, Equatable {
                              haptic: .toggle(on: !wrap)) { wrapped = !wrap }
                 CopyButton(text: code, label: uiString("copy_code", table: .chat))
             }
-            .padding(.leading, 8)
+            .padding(.leading, 12)
             .background(Dusk.surface)
             if open {
+                Dusk.line.frame(height: 1)
                 let text = Text(MarkdownCache.shared.highlighted(code, language: block.language))
                     .font(Dusk.mono(14 * zoom))
                     .lineSpacing(Dusk.lineGap(14, 21) * zoom)

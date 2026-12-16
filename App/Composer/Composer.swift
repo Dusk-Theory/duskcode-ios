@@ -1,4 +1,4 @@
-// The message box as the original lays it out: one card (radius 16) with the chat's mode
+// The message box as the original lays it out: one card with the chat's mode
 // when it is not Main, the pastes, the field and a row [+] [access] … [history] [context
 // ring] [send/stop]; under it [project] … [model]. On iPad the history and the ring stand in side columns. Typed during a turn, a
 // message waits in a queue and goes when the turn ends. `/commands` open the app's own
@@ -16,6 +16,7 @@ struct Composer: View {
     /// With the software keyboard up the row under the card makes way on iPhone.
     @Environment(\.keyboardShown) private var keyboard
     @Environment(\.horizontalSizeClass) private var width
+    @ScaledMetric(relativeTo: .body) private var placeholderSize: CGFloat = 16
     @State private var focused = false
     @State private var cursor = 0
     @State private var height: CGFloat = 44
@@ -74,7 +75,7 @@ struct Composer: View {
     // MARK: Card
 
     private var card: some View {
-        let shape = RoundedRectangle.rounded(.large)
+        let shape = RoundedRectangle.rounded(.bubble)
         let pastes = store.pastes(chat)
         let suggestions = suggestions
         return VStack(spacing: 0) {
@@ -100,13 +101,15 @@ struct Composer: View {
                 }
                 sendButtons
             }
-            .padding(.horizontal, 4)
-            .padding(.bottom, 4)
+            .padding(.horizontal, 6)
+            .padding(.bottom, 6)
             .motion(Motion.snappy, value: busy)
         }
-        .background(Dusk.surface, in: shape)
-        .overlay(shape.strokeBorder(focused ? Dusk.amber.opacity(0.5) : Dusk.ink.opacity(0.14), lineWidth: 1))
-        .shadow(color: focused ? Dusk.amber.opacity(0.14) : .clear, radius: 9)
+        .background {
+            shape.fill(Dusk.surface)
+                .shadow(color: focused ? Dusk.accent.opacity(0.13) : .black.opacity(0.07), radius: 10, y: 3)
+        }
+        .overlay(shape.strokeBorder(focused ? Dusk.accent.opacity(0.68) : Dusk.line, lineWidth: focused ? 1.5 : 1))
         .overlay(alignment: .topLeading) {
             if !suggestions.isEmpty {
                 SuggestionMenu(items: suggestions, choose: choose)
@@ -125,15 +128,16 @@ struct Composer: View {
         ComposerField(text: Binding(get: { vm.draft }, set: { vm.edit($0) }), cursor: $cursor, height: $height,
                       focused: $focused, maxLines: keyboard && !side ? 5 : 10, keys: keys)
             .frame(height: height)
-            .padding(.horizontal, 10)
-            .padding(.top, 2)
+            .padding(.horizontal, 12)
+            .padding(.top, 5)
             .overlay(alignment: .topLeading) {
                 if vm.draft.isEmpty {
                     Text(uiString("ask_code", table: .composer))
-                        .font(Dusk.text(16))
+                        .font(Dusk.text(placeholderSize))
                         .foregroundStyle(Dusk.muted)
-                        .padding(.leading, 14)
-                        .padding(.top, 12)
+                        .lineLimit(1)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 15)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }

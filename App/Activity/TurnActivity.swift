@@ -1,4 +1,4 @@
-// The "Worked for …" row above an answer: one folded line for the whole turn (time, steps,
+// The "Worked for …" row above an answer: a summary for the whole turn (time, steps,
 // tokens, the files it changed), opening to every step. While the turn runs it ticks and
 // shows the step in flight.
 import DuskCore
@@ -48,27 +48,29 @@ struct TurnActivity: View {
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             if running {
                 ProgressView().controlSize(.small).tint(Dusk.iris)
+                    .frame(width: 26, height: 26)
             } else {
-                Image("mark").resizable().frame(width: 18 * zoom, height: 18 * zoom).accessibilityHidden(true)
+                DuskCube(size: 26)
             }
             TimelineView(.periodic(from: .now, by: running ? 1 : 3600)) { context in
                 let title = title(at: context.date)
                 Text(title)
-                    .font(Dusk.text(14 * zoom, .medium))
+                    .font(Dusk.text(13 * zoom, .medium))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .motion(Motion.snappy, value: title)
                     .foregroundStyle(running ? Dusk.iris : Dusk.secondary)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            Spacer(minLength: 0)
             Glyph("caret_right", size: 13 * zoom, color: Dusk.muted)
                 .rotationEffect(.degrees(open ? 90 : 0))
-            Spacer(minLength: 0)
         }
-        .frame(minHeight: 36)
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
     }
 
@@ -138,29 +140,33 @@ private struct FileChips: View {
     @Environment(\.zoom) private var zoom
 
     var body: some View {
-        let shown = files.prefix(3)
-        HStack(spacing: 6) {
-            ForEach(Array(shown.enumerated()), id: \.offset) { _, file in
-                HStack(spacing: 4) {
-                    Text((file.path as NSString).lastPathComponent)
-                        .font(Dusk.mono(12 * zoom))
-                        .foregroundStyle(Dusk.ink)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Text("+\(file.added)").font(Dusk.text(11 * zoom)).foregroundStyle(Dusk.mint)
-                    Text("−\(file.removed)").font(Dusk.text(11 * zoom)).foregroundStyle(Dusk.red)
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Dusk.surface, in: Capsule())
-                .overlay(Capsule().strokeBorder(Dusk.line, lineWidth: 1))
-            }
-            if files.count > shown.count {
-                Text("+\(files.count - shown.count)").font(Dusk.text(12 * zoom)).foregroundStyle(Dusk.muted)
-            }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) { chips }
+            VStack(alignment: .leading, spacing: 6) { chips }
         }
-        .padding(.leading, 26)
-        .padding(.bottom, 4)
+        .padding(.bottom, 6)
+    }
+
+    @ViewBuilder private var chips: some View {
+        let shown = files.prefix(3)
+        ForEach(Array(shown.enumerated()), id: \.offset) { _, file in
+            HStack(spacing: 4) {
+                Text((file.path as NSString).lastPathComponent)
+                    .font(Dusk.mono(12 * zoom))
+                    .foregroundStyle(Dusk.ink)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text("+\(file.added)").font(Dusk.text(11 * zoom)).foregroundStyle(Dusk.mint)
+                Text("−\(file.removed)").font(Dusk.text(11 * zoom)).foregroundStyle(Dusk.red)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Dusk.surface, in: Capsule())
+            .overlay(Capsule().strokeBorder(Dusk.line, lineWidth: 1))
+        }
+        if files.count > shown.count {
+            Text("+\(files.count - shown.count)").font(Dusk.text(12 * zoom)).foregroundStyle(Dusk.muted)
+        }
     }
 }
 
@@ -171,23 +177,23 @@ private struct LiveCommand: View {
     @Environment(\.zoom) private var zoom
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text((step.command.agent.map { uiString("agent_label", table: .catalog, $0) + " · " } ?? "")
-                 + uiString("step_position", table: .terminal, step.command.step, step.command.position, step.command.batch))
-                .font(Dusk.text(12 * zoom))
-                .foregroundStyle(Dusk.muted)
+        VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(step.status).font(Dusk.text(13 * zoom)).foregroundStyle(Dusk.iris)
-                Text(step.command.text)
-                    .font(Dusk.mono(13 * zoom))
-                    .foregroundStyle(Dusk.ink)
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(step.status).font(Dusk.text(13 * zoom, .medium)).foregroundStyle(Dusk.iris)
+                Text((step.command.agent.map { uiString("agent_label", table: .catalog, $0) + " · " } ?? "")
+                     + uiString("step_position", table: .terminal, step.command.step, step.command.position, step.command.batch))
+                    .font(Dusk.text(12 * zoom))
+                    .foregroundStyle(Dusk.secondary)
             }
+            Text(step.command.text)
+                .font(Dusk.mono(13 * zoom))
+                .foregroundStyle(Dusk.ink)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(10)
+        .padding(12)
         .background(Dusk.panel, in: .rounded(.medium))
-        .padding(.leading, 26)
+        .overlay(RoundedRectangle.rounded(.medium).strokeBorder(Dusk.line, lineWidth: 1))
         .padding(.bottom, 4)
     }
 }

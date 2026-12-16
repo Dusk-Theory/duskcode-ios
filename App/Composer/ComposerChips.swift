@@ -18,8 +18,10 @@ struct AccessChip: View {
         case .run: Dusk.warning
         case .bypass: Dusk.red
         }
-        Chip(icon: "terminal_window", label: uiString(mode.title, table: .terminal), tint: tone) { show(.permissions) }
-            .accessibilityIdentifier("accessChip")
+        Chip(icon: "terminal_window", label: uiString(mode.title, table: .terminal), tint: tone, compact: true) {
+            show(.permissions)
+        }
+        .accessibilityIdentifier("accessChip")
     }
 }
 
@@ -29,8 +31,10 @@ struct ModelChip: View {
     let show: (Page) -> Void
 
     var body: some View {
-        Chip(icon: "cpu", label: s.model, tint: Dusk.secondary) { show(s.remote ? .model : .provider) }
-            .accessibilityIdentifier("modelChip")
+        Chip(icon: "cpu", label: s.model, tint: s.remote ? Dusk.secondary : Dusk.accent) {
+            show(s.remote ? .model : .provider)
+        }
+        .accessibilityIdentifier("modelChip")
     }
 }
 
@@ -52,6 +56,7 @@ struct Chip: View {
     let icon: String
     let label: String
     var tint: Color = Dusk.secondary
+    var compact = false
     let action: () -> Void
 
     var body: some View {
@@ -59,22 +64,49 @@ struct Chip: View {
             Haptics.play(.tap)
             action()
         } label: {
-            HStack(spacing: 4) {
-                Glyph(icon, size: 15, color: tint)
-                Text(label)
-                    .font(Dusk.text(13))
-                    .foregroundStyle(tint == Dusk.secondary ? Dusk.ink : tint)
-                    .lineLimit(1)
-                Glyph("caret_down", size: 11, color: Dusk.muted)
+            Group {
+                if compact {
+                    // History, Stop and Send can all be present on a narrow phone.
+                    ViewThatFits(in: .horizontal) {
+                        row
+                        HStack(spacing: 3) {
+                            title.lineLimit(2).frame(width: 96)
+                            Glyph("caret_down", size: 11, color: Dusk.muted)
+                        }
+                        HStack(spacing: 3) {
+                            Glyph(icon, size: 18, color: tint)
+                            Glyph("caret_down", size: 11, color: Dusk.muted)
+                        }
+                        .frame(width: 44)
+                    }
+                } else {
+                    row
+                }
             }
-            .padding(.horizontal, 8)
-            .frame(minHeight: 32)
-            .contentShape(Capsule())
             .frame(minHeight: 44)
+            .contentShape(Capsule())
             .motion(Motion.snappy, value: label)
         }
         .buttonStyle(.pressable())
         .duskHover()
+        .accessibilityLabel(label)
+    }
+
+    private var title: some View {
+        Text(label)
+            .font(Dusk.text(13, .medium))
+            .foregroundStyle(tint)
+            .multilineTextAlignment(.leading)
+            .minimumScaleFactor(0.9)
+    }
+
+    private var row: some View {
+        HStack(spacing: 4) {
+            Glyph(icon, size: 15, color: tint)
+            title.lineLimit(1)
+            Glyph("caret_down", size: 11, color: Dusk.muted)
+        }
+        .padding(.horizontal, 8)
     }
 }
 
