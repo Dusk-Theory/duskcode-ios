@@ -226,6 +226,31 @@ struct NativeCommandsTests {
         }
     }
 
+    /// At the terminal vim has a tty: no "not a terminal" warnings (and no 2 s wait after
+    /// them), and no E1286 from a regexp timeout that iOS cannot arm. `:q` ends it.
+    @Test func vimStartsAtTheTerminalWithoutWarnings() async throws {
+        try await withFolder { folder in
+            try "hello\n".write(to: folder.appending(path: "notes.txt"), atomically: true, encoding: .utf8)
+            let input = ShellInput()
+            let printed = Printed()
+            input.send(Array("/hel\r:q\r".utf8))
+            let output = try await shell.run(ShellRequest(command: "vim notes.txt", cwd: folder, timeout: 20, input: input)) {
+                printed.add($0)
+            }
+            #expect(output.code == 0, "\(printed.text)")
+            for warning in ["not to a terminal", "not from a terminal", "E1286"] {
+                #expect(!printed.text.contains(warning), "\(warning)")
+            }
+        }
+    }
+
+    private final class Printed: @unchecked Sendable {
+        private let lock = NSLock()
+        private var data = Data()
+        func add(_ event: ShellEvent) { if case let .output(chunk) = event { lock.withLock { data.append(chunk) } } }
+        var text: String { lock.withLock { String(decoding: data, as: UTF8.self) } }
+    }
+
     @Test func xxdRoundTripsThroughAPipe() async throws {
         try await withFolder { folder in
             try "hello\n".write(to: folder.appending(path: "a"), atomically: true, encoding: .utf8)
