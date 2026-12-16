@@ -29,7 +29,7 @@ public struct Settings: Codable, Sendable, Equatable {
     /// Offer tools to the model at all ("Allow tools"; Android's name, when the terminal was
     /// the only tool). Which ones: every tool of the catalog not in `toolsOff`.
     public var terminalTool: Bool
-    /// Command timeout in seconds, 1...300.
+    /// Command timeout in seconds, 1...`maxCommandTimeout`; a new record has 120.
     public var commandTimeout: Int
     /// Commands per turn before a checkpoint pause, 0 = no checkpoint.
     public var steps: Int
@@ -74,7 +74,7 @@ public struct Settings: Codable, Sendable, Equatable {
                 rememberProvider: Bool = false, endpoint: String = "", remoteModel: String = "",
                 autoLimit: Int = 0, limitSource: String = "", zoom: Int = 100, stream: Bool = true,
                 outputLimit: Int = 0, timeout: Int = 90, terminalTool: Bool = true,
-                commandTimeout: Int = 30, steps: Int = 0, wrapCode: Bool = false, profiles: [ProviderProfile] = [],
+                commandTimeout: Int = 120, steps: Int = 0, wrapCode: Bool = false, profiles: [ProviderProfile] = [],
                 provider: String = "", consented: [String] = [], instructionsOff: [Int64] = [],
                 theme: String = ThemeCatalog.defaultID, themeMode: String = "system", labels: Bool = true,
                 connectors: ConnectorSettings = .default, toolsOff: [String] = [], mcp: [MCPServer] = [],
@@ -204,6 +204,9 @@ extension Settings {
 
     public static let `default` = Settings()
 
+    /// The longest a command may run, in seconds: builds and transfers take a while.
+    public static let maxCommandTimeout = 3600
+
     /// The revision a record written by this version has.
     /// 1: tools are offered by default; a record from before had `terminalTool` false
     /// written by the old default, so it is turned on once.
@@ -226,7 +229,7 @@ extension Settings {
         guard Settings.efforts.contains(effort) else { throw DuskError.invalidEffort }
         try SystemPrompt.validate(prompt)
         guard (65...200).contains(zoom) else { throw DuskError.invalidZoom }
-        guard (5...600).contains(timeout), (1...300).contains(commandTimeout) else { throw DuskError.invalidTimeout }
+        guard (5...600).contains(timeout), (1...Self.maxCommandTimeout).contains(commandTimeout) else { throw DuskError.invalidTimeout }
         guard autoLimit == 0 || outputLimit <= autoLimit, outputLimit >= 0, (0...999_999).contains(steps) else {
             throw DuskError.invalidLimits
         }

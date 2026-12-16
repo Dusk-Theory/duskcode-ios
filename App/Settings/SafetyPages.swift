@@ -58,7 +58,7 @@ struct LimitsPage: View {
             seconds($draft.settings.timeout, 5...600, "server_wait")
         }
         Section(SettingRow.commandTimeout.title) {
-            seconds($draft.settings.commandTimeout, 1...300, "command_wait")
+            seconds($draft.settings.commandTimeout, 1...Settings.maxCommandTimeout, "command_wait")
         }
     }
 

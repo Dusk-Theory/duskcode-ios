@@ -4,7 +4,7 @@ import Testing
 
 @Test func settingsDefaultsAndValidation() throws {
     let s = Settings.default
-    #expect(s.effort == "medium" && s.zoom == 100 && s.stream && s.timeout == 90 && s.commandTimeout == 30)
+    #expect(s.effort == "medium" && s.zoom == 100 && s.stream && s.timeout == 90 && s.commandTimeout == 120)
     #expect(!s.sendEffort && !s.rememberProvider && s.terminalTool && !s.wrapCode)
     #expect(s.autoLimit == 0 && s.outputLimit == 0 && s.steps == 0 && s.limitSource.isEmpty)
     #expect(s.prompt.hasPrefix("Ты Duskcode"))
@@ -27,9 +27,21 @@ import Testing
     #expect(throws: DuskError.invalidEffort) { try Settings(effort: "extreme").validate(remote: false) }
     #expect(throws: DuskError.invalidZoom) { try Settings(zoom: 64).validate(remote: false) }
     #expect(throws: DuskError.invalidTimeout) { try Settings(timeout: 4).validate(remote: false) }
-    #expect(throws: DuskError.invalidTimeout) { try Settings(commandTimeout: 301).validate(remote: false) }
+    #expect(throws: DuskError.invalidTimeout) { try Settings(commandTimeout: 3601).validate(remote: false) }
+    #expect(throws: DuskError.invalidTimeout) { try Settings(commandTimeout: 0).validate(remote: false) }
+    try Settings(commandTimeout: 3600).validate(remote: false)
+    try Settings(commandTimeout: 1).validate(remote: false)
     #expect(throws: DuskError.invalidLimits) { try Settings(autoLimit: 100, outputLimit: 101).validate(remote: false) }
     #expect(throws: DuskError.invalidLimits) { try Settings(steps: 1_000_000).validate(remote: false) }
+}
+
+/// A new record waits 120 s for a command; a stored timeout stays as the user left it.
+@Test func commandTimeoutDefaultsOnlyForNewRecords() throws {
+    let decode = { (json: String) in try JSONDecoder().decode(Settings.self, from: Data(json.utf8)) }
+    #expect(try decode("{}").commandTimeout == 120)
+    #expect(try decode(#"{"commandTimeout":30}"#).commandTimeout == 30)
+    let stored = try JSONEncoder().encode(Settings(commandTimeout: 45))
+    #expect(try JSONDecoder().decode(Settings.self, from: stored).commandTimeout == 45)
 }
 
 /// Tools are on for a record that never stored the switch; a stored "off" stays off.
