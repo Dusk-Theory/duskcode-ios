@@ -19,11 +19,11 @@ private struct AgentChat {
     let catalog = CatalogFixture()
     let f: Fixture
 
-    init() async throws {
+    init(access: String = "ask") async throws {
         try catalog.ship(.agent, "helper", skillText("helper", "Helps.", front: "tools: [echo, poke, terminal, ask_agent]\n",
                                                      body: "You help."))
         let tools = ToolCatalog([TerminalTool(), EchoTool(), EchoTool(name: "poke", access: .write)])
-        f = try await Fixture(tools: tools, catalog: catalog.library)
+        f = try await Fixture(tools: tools, catalog: catalog.library, access: access)
         try await f.connect()
     }
 }
@@ -149,9 +149,29 @@ private func isAgent(_ request: CompletionRequest) -> Bool {
     _ = try await f.engine.execute(.send(text: "go"))
     let done = try await f.idle()
     let answer = try #require(done.messages.last?.content)
-    #expect(answer.hasPrefix("Agent helper stopped before its report: it used its \(AgentBudget.calls) tool calls."))
+    #expect(answer.hasPrefix("Agent helper stopped before its report: it used its \(AgentBudget.standard.calls) tool calls."))
     let echoes = done.messages[0].actions.filter { $0.agent == "helper" }
-    #expect(echoes.count == AgentBudget.calls)
+    #expect(echoes.count == AgentBudget.standard.calls)
+}
+
+@Test func anAgentInFullAccessHasTheLargerBudget() async throws {
+    #expect(AgentBudget.of(fullAccess: true) == AgentBudget(calls: 200, grace: 3, time: .seconds(3600), tokens: 4_000_000,
+                                                            report: 64_000))
+    #expect(AgentBudget.of(fullAccess: false) == .standard)
+    let chat = try await AgentChat(access: "bypass")
+    let f = chat.f
+    defer { withExtendedLifetime(chat) {} }
+    let calls = AgentBudget.standard.calls + 10
+    f.provider.run { request, handlers in
+        guard isAgent(request) else { return try await handlers.ask(ask("helper")) }
+        for id in 200..<(200 + calls) { _ = try await handlers.ask(tool(Int64(id), "echo", #"{"text":"x"}"#)) }
+        return "all done"
+    }
+    _ = try await f.engine.execute(.send(text: "go"))
+    let done = try await f.idle()
+    let answer = try #require(done.messages.last?.content)
+    #expect(answer.hasPrefix("Report of agent helper (\(calls) tool calls)"))
+    #expect(answer.hasSuffix("all done"))
 }
 
 extension CatalogNode {
