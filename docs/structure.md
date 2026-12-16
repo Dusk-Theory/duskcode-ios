@@ -94,10 +94,9 @@ App/                                       1
   Settings/                               10
   Setup/                                   5
   Shell/                                  12
-    Containment/                           3
+    Containment/                           4
     Python/                                1
     SSH/                                   8
-    Script/                                1
   Tasks/                                   1
   Terminal/                                7
     Screen/                                6
@@ -217,22 +216,25 @@ App/                                       1
   Страница Settings › Setup, строка состояния (`StatusRow`), когда показывать настройку
   (`SetupGuide`). Не здесь: порядок страниц (ядро, `Setup/`).
 - `Shell/` — где выполняются команды: протокол `Shell`, встроенная оболочка ios_system
-  (`IOSSystemShell`, `ProcessBaseline` — состояние процесса, с которого начинается каждый
-  запрос), адаптер `Terminal`, опись файлов проекта до и после команды, запуск проверки
+  (`IOSSystemShell`: каждая строка идёт в dash из a-Shell; `ShellEnvironment` — HOME, PATH и
+  остальное окружение по образцу a-Shell; `ProcessBaseline` — состояние процесса, с которого
+  начинается каждый запрос), адаптер `Terminal`, опись файлов проекта до и после команды, запуск проверки
   рабочей папки, имя оболочки для пользователя (`ShellName`). Ход одной команды (`ShellRun`:
   вывод, остановка, Ctrl-C), клавиатура строки, набранной в терминале (`ShellInput`: каналы
   stdin и tty; у всех остальных команд /dev/null), флаг полноэкранной программы
   (`InteractiveMode`, функции `startInteractive`/`stopInteractive`/`storeInteractive`,
   которые зовёт ios_system) и поток, вошедший в сессию ios_system (`SessionThread`:
   `ios_kill` и `ios_activePager` видят команду только там). Другой оболочки нет: команды
-  не уходят в другие приложения и не принимают результаты по URL. Не здесь: разбор командной
-  строки и встроенные команды (DuskShell, `Script/`), пути проекта и опись папки
+  не уходят в другие приложения и не принимают результаты по URL. Не здесь: чтение командной
+  строки для проверок (DuskShell, `Script/`), пути проекта и опись папки
   (DuskShell, `Project/`), решение, выполнять ли команду (`Terminal/`), экраны.
   `Shell/Containment/` — команда, которую не удалось остановить: чтение вывода с пределом
   ожидания после остановки (`OutputDrain`), метка процесса (`ShellTaint`), после которой
   оболочка до перезапуска приложения отказывает всем командам, а чат показывает уведомление,
   и ответ на запрос (`ShellReply`): если остановленная команда не вернула поток за 5 с,
   запрос и ждущие очереди отвечают сразу, а не висят за ней.
+  Там же то, что сборка dash из a-Shell не делает сама (`DashRuntime`): остановка строки и
+  закрытие копий дескрипторов, которые dash теряет при перенаправлении.
   `Shell/Python/` — окружение и остановка команды `python3`; сам интерпретатор — фреймворк
   `python3_ios` (`scripts/python/`, `Packages/IOSSystem/NATIVE.md`).
   `Shell/SSH/` — точки входа `ssh`, `scp` и `sftp` (`SSHClients`): ставят параметры проверки
@@ -245,8 +247,6 @@ App/                                       1
   (`SSHDestination`: punycode для другого алфавита, это ли устройство) и предупреждает о
   ключе хоста, принятом только что; ssh-keygen спрашивает только для строки самого
   пользователя.
-  `Shell/Script/` — списки команд (`CommandList`): `;`, `&&`, `||`, встроенные команды
-  `ShellScript`, `sh FILE` и `sh -c` как отдельный список; остальное уходит в ios_system.
 - `Tasks/` — доска задач агента: строка над полем ввода (`TaskBoardCard`) и лист «Задачи»
   со всеми шагами и их длительностью.
 - `Terminal/` — ручной терминал (`TerminalPanel`, `Console`; куда идут клавиши —
@@ -519,8 +519,8 @@ Packages/DuskCore/Sources/DuskCore/        1
 Packages/DuskCore/Sources/DuskShell/       0
   Permission/                              3
   Project/                                 3
-  Script/                                  2
-  Terminal/                                8
+  Script/                                  1
+  Terminal/                                9
 ```
 
 - `Permission/` — решение по каждой команде модели (`CommandPolicy`): выполнить самому,
@@ -533,14 +533,15 @@ Packages/DuskCore/Sources/DuskShell/       0
   того, что не читается никогда (`ProjectInventory`), команды проверки «файлы и вывод» и
   что каждая должна напечатать (`WorkspaceCheck`). Не здесь: diff описей (DuskCore,
   `Changes/`), запуск проверки и её текст на языке пользователя (приложение, `Shell/`).
-- `Script/` — командная строка встроенной оболочки: список (`;`, перевод строки, `&&`,
-  `||`) и слова с кавычками и переменными (`ShellScript`), встроенные команды, которых нет
-  в ios_system (`Builtins`: `cd`, `exit`, `test`, `printf`, `umask`…). Не здесь: запуск
-  через ios_system (приложение, `Shell/IOSSystemShell.swift`).
+- `Script/` — чтение командной строки для проверок перед оболочкой (`AccessPolicy`,
+  `InteractiveCommand`): список (`;`, перевод строки, `&&`, `||`) и слова с кавычками и
+  переменными (`ShellScript`). Ничего не запускает: строку выполняет dash (приложение,
+  `Shell/IOSSystemShell.swift`).
 - `Terminal/` — текст для экрана терминала: строка приглашения и редактор строки
   (`LineEditor`: правка, история, Ctrl-сочетания), байты клавиш (`TerminalKeys`: курсор в
   обычном и прикладном режиме, Ctrl), приглашение, строка команды и вывод чужих команд,
-  где из ANSI остаётся только SGR (`TerminalText`, `SafeOutput`, `AnsiText`), история команд,
+  где из ANSI остаётся только SGR (`TerminalText`, `SafeOutput`, `AnsiText`), начало и конец
+  длинного вывода (`OutputWindow`), история команд,
   рабочая папка между командами, дополнение по Tab, программы, которым нужна клавиатура
   (`InteractiveCommand`). Не здесь: эмулятор и отрисовка (приложение, `Terminal/Screen/`).
 
@@ -623,8 +624,8 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
 Packages/DuskCore/Tests/DuskShellTests/    2
   Permission/                              2
   Project/                                 3
-  Script/                                  3
-  Terminal/                                4
+  Script/                                  2
+  Terminal/                                5
 ```
 
 - `Terminal/` — разбор ANSI, текст экрана и безопасный вывод, редактор строки, байты клавиш.
@@ -685,8 +686,5 @@ DuskCode (`xcodebuild test`, схема DuskCode), поэтому ios_system и 
 
 ## Дальше
 
-- `App/Shell/ShellBridge.swift` даёт `IOSSystemShell.swift` имена `ShellScript`, `Builtins` и
-  `BuiltinRedirect` без `import DuskShell`. Когда `IOSSystemShell.swift` импортирует
-  DuskShell сам, файл удаляется.
 - `CommandGate` проверяется только через `CommandPolicy`; тест самого шлюза ждёт цели
   приложения с тестами (`DuskCodeTests`).

@@ -19,6 +19,24 @@ rebuilds some components after a full build in the same work directory.
 | `ssh`, `scp`, `sftp`, `ssh_keygen` | one OpenSSH client each (libssh and openbsd-compat linked in; scp and sftp link `ssh`) | OpenSSH 10.6p2 | source |
 | `lua`, `luac` | Lua interpreter (with the Lua library) and compiler | Lua 5.4.9 | source |
 | `vim`, `xxd` | Vim (`huge` features without interpreters, GUI or channels) and xxd | Vim 9.2.1523 | source |
+| `dash`, `dashA` to `dashE` | the shell: every line runs in it (see The shell) | a-Shell's build of dash | release binary |
+| `network_ios` | `ping`, `ping6`, `nc`, `telnet`, `whois`, `dig`, `host`, `nslookup`, `ifconfig` | network_ios 0.2 | release binary |
+| `bc_ios`, `jq`, `make`, `mandoc`, `unrar` | `bc`/`dc`, `jq`, bmake, `man` and its tools, `unrar` | as a-Shell ships them | release binary |
+| `lg2` | libgit2's example client (`lg2 clone`, `lg2 status`, ...) | libgit2 1.1.0 | release binary |
+| `perl` | Perl 5.34.0; its library is `DuskCode.app/Perl` | Perl 5.34.0 | release binary |
+
+The `dash` to `perl` frameworks are a-Shell's: the release binaries its
+`xcfs/frameworks.json` names (commit `deb8ab8`), so they match what a-Shell runs. Their
+imports resolve against ios_system 3.0.6 (the script checks every undefined symbol against
+the exports of the frameworks it builds) and lg2's libssh2 calls resolve against our
+libssh2, so the app keeps ios_system 3.0.6 and has one copy of each library. They are
+embedded but not linked (`project.yml`: `link: false`): ios_system `dlopen()`s a command's
+framework and `dlclose()`s it after the command, and only a framework nobody links is really
+unloaded. dash keeps its variables and parser state in globals; linked, its second run
+started from the first run's leftovers and hung (`setvareq`, `findvar` in a loop). The
+release has no simulator slice: the script copies the device slice and relabels it for the
+simulator with `vtool` (arm64 only), which needs no rebuild because the instructions are the
+same.
 
 Besides the frameworks the build writes `Frameworks/share`, which the app bundles as
 `DuskCode.app/share` (a folder resource in `project.yml`):
@@ -51,6 +69,8 @@ dropped: the app does not build for Catalyst.
 | Lua 5.4.9 | `https://www.lua.org/ftp/lua-5.4.9.tar.gz` | `2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6` (as listed on lua.org) | none upstream; the sources are identical to the `v5.4.9` tag of `github.com/lua/lua` |
 | Vim 9.2.1523 (and xxd) | `https://github.com/vim/vim/archive/refs/tags/v9.2.1523.tar.gz` | `2a207975b99147ef7f0d40bf149cea582d10359b8caf9551dde3889760e048cf` | the tag object `08e0c193d1c9` is signed (GitHub reports it verified); the archive hash pins the content. Commit `70af076f9522`, 2026-12-14 |
 | ncurses 6.6 (terminfo only) | `https://ftp.gnu.org/gnu/ncurses/ncurses-6.6.tar.gz` | `355b4cbbed880b0381a04c46617b7656e362585d52e9cf84a67e2009b749ff11` | PGP, Thomas E. Dickey `19882D92DDA4C400C22C0D56CC2AF4472167BE03` (also in the GNU keyring) |
+| a-Shell frameworks (`dash` to `perl`) | the `url` of each entry of a-Shell's `xcfs/frameworks.json` at commit `deb8ab8` (`github.com/holzschu/ios_system/releases/download/Auxiliary/`, `.../network_ios/releases/download/v0.2/`, `.../bc/releases/download/v1.0/`, `.../libgit2/releases/download/ios_1.0/`, `github.com/fprimex/jq/releases/download/ios/`, `.../perl5/releases/download/iOS_1.0/`) | the `checksum` of that entry, pinned in `scripts/build-native.sh` | none upstream |
+| a-Shell `deb8ab856bed3a4d26fc7461de40718b631582cb` (Perl library, manual pages) | `https://github.com/holzschu/a-shell.git`, by `scripts/build-ashell.sh` | the commit id: git checks every object it fetches against its id (`fetch.fsckObjects`) | none; `Packages/IOSSystem/AShell/bin` (pkg, ssh-copy-id, perl's tools) is copied from the same commit and committed |
 | ios_system 3.0.6 source, for reference | `https://github.com/holzschu/ios_system/archive/refs/tags/v3.0.6.tar.gz` | `f1274857b3edd5748dc15b2647e3951353fe7a5b35ac038e30d525f7c1f8be3e` | none |
 
 The public keys are in `scripts/native/keys/`. The script verifies each signature in a
@@ -87,6 +107,15 @@ The libssh2 snapshot reports itself as `1.11.2_DEV` (`libssh2_version()`, the SS
 a version that has no release. Scanners that match by version (NVD CPE, SBOM tools reading
 the version string) cannot tell which fixes it contains: check it by commit, with an OSV
 query for `62acd79952013163f79871eaa83271a135468b08` in `https://github.com/libssh2/libssh2`.
+
+a-Shell's frameworks are old releases, taken as a-Shell ships them and not rebuilt:
+libgit2 1.1.0 (`lg2`) predates the fixes for CVE-2023-22742 (no SSH host-key check with
+libssh2), CVE-2024-24575 and CVE-2024-24577 (heap corruption in `git_index_add`); Perl
+5.34.0 has CVE-2023-47038 (regex heap overflow) and CVE-2024-56406 (`tr` heap overflow);
+jq is a 1.6 development snapshot, bmake 20200606, mandoc 1.14.5. They run only what the
+user or the model gives them, inside the app sandbox. Rebuilding them from current sources
+like the rest is the fix; until then, treat repositories `lg2` clones and Perl scripts as
+untrusted input.
 
 Residual: the ios_system command ports have no vulnerability feed of their own. They are
 Apple open-source BSD utilities (file_cmds, shell_cmds, text_cmds, awk) built in 2024; an
@@ -152,22 +181,26 @@ that is not listed there does not exist for the app, even when its code is in a 
 
 | Framework | Commands |
 |---|---|
-| ios_system (built in) | `cd`, `sh`, `true`, `type` |
+| ios_system (built in) | `cd`, `true`, `type` |
+| `dash`, the app | `dash`, `sh` (`dusk_sh_main`, see The shell) |
 | `files` | `base64`, `chflags`, `chmod`, `cksum`, `compress`, `cp`, `du`, `gunzip`, `gzip`, `link`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `rmdir`, `stat`, `sum`, `touch`, `uncompress`, `unlink` |
 | `shell` | `basename`, `date`, `dirname`, `echo`, `env`, `export`, `find`, `printenv`, `pwd`, `realpath`, `setenv`, `sleep`, `tee`, `uname`, `unsetenv`, `whoami`, `xargs` |
 | `text` | `cat`, `diff`, `ed`, `egrep`, `fgrep`, `grep`, `head`, `md5`, `say`, `sed`, `sort`, `tail`, `tr`, `uniq`, `wc` |
+| `files` (as in a-Shell) | `less`, `more` |
+| `network_ios` | `dig`, `host`, `ifconfig`, `nc`, `nslookup`, `ping`, `ping6`, `telnet`, `whois` |
+| `bc_ios`, `jq`, `lg2`, `make`, `unrar` | `bc`, `dc`, `jq`, `lg2`, `make`, `unrar` |
+| `mandoc` | `man`, `mandoc`, `apropos`, `whatis`, `mandocdb` |
+| `perl` | `perl`, `perl5` |
+| scripts in `DuskCode.app/bin` | `pkg`, `ssh-copy-id`, `json_pp`, `shasum`, `prove`, `perldoc`, `corelist`, `piconv`, `ptar`, `ptargrep`, `zipdetails`, `encguess`, `splain` |
 | `awk`, `curl_ios`, `tar` | `awk`, `curl`, `tar` |
 | `ssh`, `scp`, `sftp`, `ssh_keygen` | `ssh`, `scp`, `sftp`, `ssh-keygen` |
 | `lua`, `luac` | `lua`, `luac` |
 | `vim`, `xxd` | `vim`, `vi`, `view`, `xxd` |
 
-ios_system's `sh` runs only `sh -c` with `&&` and `||`, and for `sh FILE` looks for `dash`,
-which the app does not have. `IOSSystemShell` therefore runs `sh FILE` and `sh -c TEXT`
-itself, as a list of their own with the shell's builtins and list operators (`ShellScript`):
-a script's `cd` and `exit` end with it, scripts nest at most 8 deep, a file is read up to
-1 MiB, and there are no positional parameters. A script the model runs is checked like its
-command line (`AccessPolicy`: the app's data, `.ssh`). `sh` with a redirection or a pipe
-still goes to ios_system.
+`sh` runs dash: `sh FILE args`, `sh -c TEXT` and `sh` in a pipeline all get a real POSIX
+shell with positional parameters. `dusk_sh_main` exists because ios_system closes the
+command's streams after any command named `sh`; within a line `sh` is a dash function
+(`sh() { dash "$@"; }`), so a script's output reaches the next stage of its pipe.
 
 `ssh`, `scp` and `sftp` are listed with the library `MAIN`: their entry points are
 `dusk_ssh_main`, `dusk_scp_main` and `dusk_sftp_main` in the app
@@ -181,8 +214,9 @@ at another file. A host seen for the first time is trusted and its key recorded 
 refused with OpenSSH's warning. A run without a terminal (a command of the model: its tty is
 `/dev/null`) also gets `-o ConnectTimeout=15`, and ssh `-T`: it gives up on an unreachable
 host after 15 s and requests no remote terminal unless the command says `-t`. scp and sftp
-pass these options on to the ssh they start. The model's commands that name `.ssh` are
-refused (`AccessPolicy.touchesSSH`), and its file tools do not write there (`FileScope`).
+pass these options on to the ssh they start. Whether the model's commands that name `.ssh`
+run is decided by `CommandGate` (`AccessPolicy.touchesSSH`, by text, see The shell), and its
+file tools do not write there (`FileScope`).
 
 Questions go to the user, never through the command's streams. The patched
 `read_passphrase()` (`patches/openssh-*-ios.patch`), which every password, key passphrase,
@@ -242,6 +276,97 @@ Commands the app no longer lists:
 | `alias`, `unalias` | ios_system keeps aliases in one table for the whole process, not per session, so `alias curl='curl -k'` would change every later curl run. |
 | `chown`, `id` | ios_system keeps them for side-loading only (`ios_system.m`: "chgrp, chown, df, id, w"; `extraCommandsDictionary.plist`). |
 
+## The shell
+
+Every line, typed at the terminal or sent by the model, runs as `dash -c LINE` through
+ios_system (`IOSSystemShell.runLine`), as a-Shell's dash: pipes, `$(...)`, `$((...))`,
+`if`/`for`/`case`, functions, `sh script.sh a b` with `$1`, exit statuses. The app no longer
+parses or rewrites a line. Around the line it adds only:
+
+- `trap 'printf %s "$PWD" > RECORD' EXIT`: where the line ended. ios_system gives every
+  "process" its own working directory and puts the previous one back when it ends, so a
+  `cd` would not outlive dash; the app reads the record and starts the next line there.
+- `sh() { dash "$@"; }` (see Commands).
+
+`HOME` is the app container (`NSHomeDirectory()`), as in a-Shell: `~/Documents` is the
+Files folder, `~/Library` is hidden. `TMPDIR` is the container's `tmp`. The model and the
+terminal start in `~/Documents/workspace`. SSH keys, `known_hosts` and `.vimrc` therefore
+live in `~/.ssh` and `~/.vimrc`, not in the workspace.
+
+`PATH` is, in this order: `DuskCode.app/bin`, `~/Library/bin`, `~/Documents/bin`. It never
+holds `.`, the working directory or a relative entry. `DuskCode.app/bin` has a-Shell's
+scripts and an empty file per command of `commandDictionary.plist`, so dash finds the
+listed commands first. `PERL5LIB` is `DuskCode.app/Perl` then `~/Documents/perl5/lib/perl5`;
+`MANPATH` is `DuskCode.app/man` then `~/Library/man`.
+
+a-Shell's dash reads `/etc/profile` and `~/Documents/.profile` when it is a login shell,
+which it is unless `_DASH_LOGIN_SHELL` is set. The app sets it, unlike a-Shell: every line
+starts a new dash, and a profile would run before each of the model's commands and carry
+whatever was written to it into all later ones. `. ~/Documents/.profile` runs it on request.
+
+Known issues, all upstream in ios_system 3.0.6 and present in a-Shell too:
+
+- A file in the working directory stands in for a command (CWE-427). While `PATH` names an
+  existing folder, ios_system checks `fileExistsAtPath:` for the command name relative to
+  the working directory before it searches `PATH`; a `#! awk -f` file named `./ls` runs for
+  `ls`. A file of a listed command's name in `~/Documents/bin` or `~/Library/bin` runs too:
+  ios_system skips the empty placeholder in `DuskCode.app/bin` and keeps searching. Both are
+  pinned as known issues in `IOSSystemShellTests`. The fix is a patch to ios_system (look up
+  `PATH` only, starting with the bundle); a separate `PATH` for ios_system and dash was
+  tried and broke the environment of nested commands.
+- The pinned dash binary runs a command with `ios_execv()`, without the variables it
+  exports: `export X=1; printenv X` prints nothing. `setenv`, `env X=1 cmd` and dash's own
+  builtins see them. dash_iOS's current source passes them (`ios_execve()` with
+  `listvars()`, `src/eval.c`); a dash built from it would fix this.
+- Programs that start `sh -c` themselves (`make`, `xargs sh -c`) call ios_system's `sh`
+  and their output can end early (ios_system closes the streams of a command named `sh`).
+- `pkg` records a package in `~/Documents/.pkg`, and the package's own script puts its
+  commands in `~/Documents/bin` or `~/Library/bin`. Most of a-Shell's packages are
+  WebAssembly, and the app has no wasm runtime: they install but fail with
+  "wasm: command not found" (`pkg install cut`). Shell and Perl packages run
+  (`pkg install checkbashisms` works).
+
+Descriptors: the pinned dash saves a standard descriptor before each redirection and never
+closes the copy, so every `>` leaked one descriptor of the app (the test run hung after about
+250 lines). After each line, once no dash image is loaded, the shell closes the descriptors
+the line opened at 10 or above that are copies of descriptor 0, 1 or 2
+(`App/Shell/Containment/DashRuntime.swift`, `redirectionsLeakNoDescriptors`). dash_iOS
+fixed this in its source in 2026.
+
+Stop and the time limit: `ios_kill()` reaches only a command ios_system started for the
+app, not those dash starts. `IOSSystemShell.stopLine()` sets dash's exported `evalskip` to
+`SKIPFUNC` in every loaded dash image, so dash unwinds as from `return` at its next
+command, then cancels the threads of the line's child "processes" (pid above the line's
+dash). Setting dash's `intpending` instead runs its `onint()`, which raises SIGINT and ends
+the app. What cannot be stopped taints the shell (Isolation, below).
+
+Output: a command's output is never cut short. The shell keeps the first and last 512 KiB
+of each stream (`OutputWindow`), the terminal shows it, and the model gets the head and
+the tail of the merged output within its limit, with "[… N characters omitted …]" between.
+A command line may be up to 256 KiB (`Limits.command`).
+
+### What checks the model's commands
+
+`CommandGate` checks every command of the model once, before it reaches the shell, with
+`AccessPolicy`: the app's data (`dusk.db*`, the container's `Library` data) and `.ssh`.
+This is matching on the command's text (`AccessPolicy.touchesAppData`, `touchesSSH`), not
+a sandbox: dash expands variables,
+`$(...)`, globs and `eval` after the check, so a line can name a path the text does not
+show (`f=dusk; cat ~/Library/$f.db`). It catches mistakes and plain requests, not a
+determined prompt injection. Nothing in the dash path checks again. Every command can
+read and write every file of the app container; the database is protected only by this
+check. Guarding it at the file level needs a hook in ios_system's `open()` or a separate
+process, which iOS does not give an app.
+
+### App Review 2.5.2
+
+`sideLoading` is off, so ios_system merges no `extraCommandsDictionary.plist`, and
+`commandDictionary.plist` lists only frameworks in the signed bundle. Native code cannot be
+added: iOS loads no library that is not signed with the app. What the user or the model
+puts in `~/Documents/bin`, `~/Library/bin` or `~/Documents/.pkg` is interpreted (dash, Perl,
+Python, Lua scripts), as in a-Shell, which is on the App Store with the same `pkg`. Nothing
+downloads or runs code on its own; `pkg` runs only when a user or the model types it.
+
 ## Programs that expect a process of their own
 
 The OpenSSH clients, `luac` and `vim` keep their state in globals and call `exit()`, `fork()`
@@ -270,7 +395,7 @@ the force-included `ios_program.h`:
   subsystem or tty request, a broken connection) ends the run without closing its connection
   or its copies of the command's pipes; scp, sftp or the shell reading those pipes waited
   until the time limit, and the shell was tainted (`scpAndSftpEndWhenTheServerHasNoSFTP`).
-- `getpwuid()` reports `HOME` (the workspace) as the home directory: keys, `known_hosts`
+- `getpwuid()` reports `HOME` (the app container) as the home directory: keys, `known_hosts`
   and `config` are in `HOME/.ssh`, vim reads `HOME/.vimrc`.
 - OpenSSH reads no system configuration (`--sysconfdir=/var/empty/ssh`) and is built
   without PAM, Kerberos, PKCS#11, security keys and `ldns`. `log.c` and `misc.c` use the
@@ -313,10 +438,10 @@ so `IOSSystemShell` (with `ProcessBaseline`) starts and ends each request in the
 
 | State | Per request? | How |
 |---|---|---|
-| Environment | yes | Captured once after setup (with the overrides above removed and `PATH` empty) and restored before and after every request (the app reads it too: `NSTemporaryDirectory()` follows `TMPDIR`): added variables are unset, changed or removed ones reset. `export` and `VAR=value cmd` work until the request ends. |
-| `PATH` | yes | Empty. ios_system runs a file it finds in `PATH` in place of the listed command of that name (a `#! awk -f` script in `Documents/bin/ls` would replace `ls`), and while `PATH` names any existing folder it also runs such a file from the working directory. Listed commands are found by name in `commandDictionary.plist`, not through `PATH`, and the app bundle has no `bin` folder. A path given explicitly (`./script`) still runs, as the command asks. |
+| Environment | yes | Captured once after setup (with the overrides above removed) and restored before and after every request (the app reads it too: `NSTemporaryDirectory()` follows `TMPDIR`): added variables are unset, changed or removed ones reset. `export`, `setenv` and `env VAR=value cmd` work until the request ends. |
+| `PATH` | yes | Restored with the environment; its value and order are in The shell. A planted file of a listed command's name is run (known issue, The shell). |
 | Aliases | n/a | `alias` and `unalias` are not listed (see Commands). |
-| `umask` | yes | Restored with the environment (the `umask` builtin of `ShellScript` sets it). |
+| `umask` | yes | Restored with the environment (dash's `umask` builtin sets it). |
 | C locale (`setlocale`) | yes | Restored with the environment (curl and the BSD commands call `setlocale(LC_ALL, "")`). |
 | Working directory | yes | Set before every command and reset to the workspace after the request. |
 | ios_system session | no | One session for the process. It holds the working directory (set before every command), the `cd -` history, window size and thread ids; no command can turn them into a setting. A session per request would isolate nothing more and leak: `ios_closeSession()` drops a session without freeing it. |
@@ -324,7 +449,7 @@ so `IOSSystemShell` (with `ProcessBaseline`) starts and ends each request in the
 | Signal handlers | no | Commands from the bundled frameworks install handlers (bsdtar `SIGINFO` and `SIGUSR1`, others through `signal`/`sigaction`); ios_system sets `SIGSEGV`, `SIGBUS` and `SIGPIPE` again for every command. The handlers are code in the app's own frameworks and iOS sends the app no terminal signals; restoring them could race with a command of the previous request that is still being stopped. |
 | Resource limits | no | No listed command calls `setrlimit`; ios_system itself raises `RLIMIT_NOFILE` when descriptors run low. |
 | Open descriptors | no | A command that is stopped before it closes a file leaks the descriptor until the app exits. It gives no access a command does not already have: every command can open any file of the app container. |
-| Files | no | The workspace, `Documents`, `Library` and `tmp` persist by design. Of the files that change behaviour, curl's `.curlrc` is no longer read (see above); `HOME/.ssh/known_hosts` still decides which SSH host keys `scp://`/`sftp://` and the OpenSSH clients accept, and a command can add a key there. `HOME/.ssh/config` and `HOME/.vimrc` are read by every later `ssh`/`scp`/`sftp` and `vim` run; whatever in them would start a program fails closed, and host-key checking is pinned on the command line (Commands, above), but a planted `config` can still change hosts, users and keys. Vim reads modelines (`modelineexpr` stays off). |
+| Files | no | The workspace, `Documents`, `Library` and `tmp` persist by design. `~/Documents/.profile` is not read (The shell). Of the files that change behaviour, curl's `.curlrc` is no longer read (see above); `HOME/.ssh/known_hosts` still decides which SSH host keys `scp://`/`sftp://` and the OpenSSH clients accept, and a command can add a key there. `HOME/.ssh/config` and `HOME/.vimrc` are read by every later `ssh`/`scp`/`sftp` and `vim` run; whatever in them would start a program fails closed, and host-key checking is pinned on the command line (Commands, above), but a planted `config` can still change hosts, users and keys. Vim reads modelines (`modelineexpr` stays off). |
 
 All of this assumes the request's commands have ended. A thread cannot be killed, so a
 command that outlives its request would change the process under later ones. The shell
@@ -337,7 +462,8 @@ terminal alike, until the app restarts: the output is a red line that says so (p
 the model), the chat column shows a notice (`IncidentBanner`), and the log has the cause.
 The output pipes' write ends are `F_SETNOSIGPIPE`, so a late write fails with `EPIPE`.
 
-Within one request nothing is isolated: `export PATH=/x && ls` runs `/x/ls`, and
+Within one request nothing is isolated: a line that changes `PATH` changes where its later
+commands come from, and
 `unsetenv PATH` followed by any command makes ios_system raise an Objective-C exception
 that ends the app (it reads `getenv("PATH")` without a nil check).
 
@@ -364,6 +490,9 @@ commands that print disk space or boot time are removed (see Commands).
 | `openssl`, `curl_ios`, `tar` | FileTimestamp: C617.1 |
 | `ssh`, `scp`, `sftp`, `ssh_keygen`, `vim` | FileTimestamp: C617.1 |
 | `lua`, `luac`, `xxd` | none |
+| `dash`..`dashE`, `network_ios`, `bc_ios`, `jq`, `make`, `mandoc` | FileTimestamp: C617.1 |
+| `lg2`, `perl` | FileTimestamp: C617.1; SystemBootTime: 35F9.1 |
+| `unrar` | FileTimestamp: C617.1; DiskSpace: 85F4.1 |
 
 C617.1 covers timestamps, sizes and other metadata of files in the app container, which is
 where the workspace is. A command can also list readable system paths such as `/usr/lib`,
