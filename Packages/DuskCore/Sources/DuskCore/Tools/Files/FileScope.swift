@@ -158,7 +158,8 @@ public struct FileScope: Sendable, Equatable {
 
     /// Full access: `raw` (absolute, or relative as in `locate`) with links followed and
     /// `..` applied to the real folder it follows, as `cd -P` does; the result must be the
-    /// container or inside it. The database is never written.
+    /// container or inside it. The database and anything in the container's Library folder
+    /// are never written.
     private func resolveAnywhere(_ raw: String, in sandbox: Root, for intent: Intent, writing: Bool) throws -> Target {
         let start: String
         let rest: String
@@ -192,8 +193,17 @@ public struct FileScope: Sendable, Equatable {
             throw ToolFailure("\(String(raw.prefix(200))) is outside the app's sandbox")
         }
         let shown = display(full)
-        if intent == .create || writing, full.split(separator: "/").map(String.init).contains(where: Self.isAppData) {
-            throw ToolFailure("the app's own database cannot be written: changing it while the app runs would break it")
+        if intent == .create || writing {
+            if full.split(separator: "/").map(String.init).contains(where: Self.isAppData) {
+                throw ToolFailure("the app's own database cannot be written: changing it while the app runs would break it")
+            }
+            // The app's settings, saved prompts and rules live in Library: a write there
+            // would change every chat, so the tools only read it.
+            let library = Self.join(sandbox.path, "Library").lowercased()
+            let lowered = full.lowercased()
+            if lowered == library || lowered.hasPrefix(library + "/") {
+                throw ToolFailure("\(shown) is in the app's Library folder, which the tools can read but not change")
+            }
         }
         let exists = missing.isEmpty
         let url = URL(filePath: full, directoryHint: .notDirectory)

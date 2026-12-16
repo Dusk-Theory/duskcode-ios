@@ -285,6 +285,26 @@ private func run(_ tool: some AgentTool, _ json: String, _ context: ToolContext)
     #expect(throws: ToolFailure.self) { try w.scope.resolve("db", for: .file) }
 }
 
+/// The app's rules, preferences and logs live in Library: Full access reads them and never
+/// changes them, whichever way the path is spelled.
+@Test func fullAccessOnlyReadsTheLibraryFolder() throws {
+    let w = try Workspace()
+    try FileManager.default.createDirectory(at: w.base.appending(path: "Library/Application Support/rules"),
+                                            withIntermediateDirectories: true)
+    try w.write("Library/Application Support/rules/plan.md", "rules")
+    try FileManager.default.createSymbolicLink(atPath: w.path("Documents/demo/lib"), withDestinationPath: w.path("Library"))
+    let scope = w.fullScope
+    #expect(try scope.resolve("../../Library/Application Support/rules/plan.md", for: .file).exists)
+    for path in ["../../Library/Application Support/rules/plan.md", "../../Library/Application Support/rules/new.md",
+                 "lib/Preferences/x.plist", w.path("Library/Caches/x"), "../../library/x", w.path("Library")] {
+        #expect(throws: ToolFailure.self, "\(path)") { try scope.resolve(path, for: .create) }
+        if path.hasSuffix("plan.md") {
+            #expect(throws: ToolFailure.self) { try scope.resolve(path, for: .file, writing: true) }
+        }
+    }
+    #expect(try !scope.resolve("../../Documents/notes.md", for: .create).exists)
+}
+
 @Test func fullAccessToolsReadWriteAndSearchSSH() async throws {
     let w = try Workspace()
     try FileManager.default.createDirectory(at: w.base.appending(path: "Documents/.ssh"), withIntermediateDirectories: true)
