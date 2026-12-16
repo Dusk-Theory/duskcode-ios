@@ -161,16 +161,30 @@ that is not listed there does not exist for the app, even when its code is in a 
 | `lua`, `luac` | `lua`, `luac` |
 | `vim`, `xxd` | `vim`, `vi`, `view`, `xxd` |
 
+ios_system's `sh` runs only `sh -c` with `&&` and `||`, and for `sh FILE` looks for `dash`,
+which the app does not have. `IOSSystemShell` therefore runs `sh FILE` and `sh -c TEXT`
+itself, as a list of their own with the shell's builtins and list operators (`ShellScript`):
+a script's `cd` and `exit` end with it, scripts nest at most 8 deep, a file is read up to
+1 MiB, and there are no positional parameters. A script the model runs is checked like its
+command line (`AccessPolicy`: the app's data, `.ssh`). `sh` with a redirection or a pipe
+still goes to ios_system.
+
 `ssh`, `scp` and `sftp` are listed with the library `MAIN`: their entry points are
 `dusk_ssh_main`, `dusk_scp_main` and `dusk_sftp_main` in the app
-(`App/Shell/SSH/SSHClients.swift`), which put `-o StrictHostKeyChecking=ask`, the default
-`UserKnownHostsFile` and `GlobalKnownHostsFile`, and `-o VerifyHostKeyDNS=no` right after
-the command name and then call the client in its framework. OpenSSH keeps the first value it
-gets for an option and reads the command line before any config file, so neither a planted
-`~/.ssh/config` nor the command's own `-o` can turn host-key checking off or point it at
-another file. An unknown host key is asked about on the terminal; a command of the model has
-no terminal (its tty is `/dev/null`), so the answer is no and the connection fails. scp and
-sftp pass these options on to the ssh they start. The model's commands that name `.ssh` are
+(`App/Shell/SSH/SSHClients.swift`), which put `-o StrictHostKeyChecking=accept-new`, the
+default `UserKnownHostsFile` and `GlobalKnownHostsFile`, and `-o VerifyHostKeyDNS=no` right
+after the command name and then call the client in its framework. OpenSSH keeps the first
+value it gets for an option and reads the command line before any config file, so neither a
+planted `~/.ssh/config` nor the command's own `-o` can turn host-key checking off or point it
+at another file. A host seen for the first time is trusted and its key recorded in
+`~/.ssh/known_hosts` (trust on first use, one line on stderr); a host whose key changed is
+refused with OpenSSH's warning. A run without a terminal (a command of the model: its tty is
+`/dev/null`) also gets `-o BatchMode=yes -o ConnectTimeout=15`, and ssh `-T`: it asks
+nothing (a password or passphrase would read an empty answer, three times each), gives up on
+an unreachable host after 15 s, and requests no remote terminal unless the command says
+`-t`. So the model can use a key without a passphrase (made with `ssh-keygen` at the
+terminal) and gets one clear error otherwise. scp and sftp pass these options on to the ssh
+they start. The model's commands that name `.ssh` are
 refused (`AccessPolicy.touchesSSH`), and its file tools do not write there (`FileScope`).
 
 Commands the app no longer lists:
@@ -202,8 +216,15 @@ the force-included `ios_program.h`:
   `scripts/native/openssh/spawn_ssh.c`); only `ssh` can be started that way.
 - No process-wide signal handlers or signals: `signal()`/`sigaction()` install nothing,
   `kill()`/`raise()` reach only in-process children; `setitimer()` is unavailable (vim's
-  timers and regexp timeout are off).
+  timers are off; vim's own `setitimer()` succeeds without arming anything, so its regexp
+  timeout never fires and Ctrl-C stops a slow pattern instead).
 - `closefrom()` does nothing; `fclose()` on the run's standard streams only flushes them.
+- The OpenSSH clients are built with `DUSK_TRACK_FDS`: the descriptors a run makes with
+  `dup`, `socket`, `socketpair`, `pipe` and `accept` and has not closed are closed when it
+  ends, if they still refer to the same file (device and inode). ssh's `fatal()` (a failed
+  subsystem or tty request, a broken connection) ends the run without closing its connection
+  or its copies of the command's pipes; scp, sftp or the shell reading those pipes waited
+  until the time limit, and the shell was tainted (`scpAndSftpEndWhenTheServerHasNoSFTP`).
 - `getpwuid()` reports `HOME` (the workspace) as the home directory: keys, `known_hosts`
   and `config` are in `HOME/.ssh`, vim reads `HOME/.vimrc`.
 - OpenSSH reads no system configuration (`--sysconfdir=/var/empty/ssh`) and is built
@@ -213,6 +234,9 @@ the force-included `ios_program.h`:
 - vim (`scripts/native/vim/vim_ios.h`, `patches/vim-9.2.1523-ios.patch`) maps descriptors
   0 to 2 to the command's streams for `read`, `isatty`, `ioctl`, `tcgetattr`/`tcsetattr`
   and `fstat`, never closes or `dup`s the app's descriptors, and skips `task_policy_set`.
+  `isatty()` is ios_system's `ios_isatty()` (a stream is a terminal when it is the
+  session's own, not a pipe or a redirection), so vim started at the terminal no longer
+  warns "Output is not to a terminal" and waits; `ttyname()` answers `/dev/tty` for it.
   It is configured without Perl, Python, Ruby, Lua, Tcl, MzScheme, GUI, X11, channels,
   the terminal window, NLS, sound, libsodium, cscope, `dlopen` and `pkg-config` probing. `:version` and the
   intro say the build is modified, as section II.3 of the Vim license asks; every change is
@@ -364,7 +388,7 @@ artifacts, which cannot be pinned.
 | Framework | Contents |
 |---|---|
 | `Python` | libpython 3.14.11 |
-| `python3_ios` | the shim `scripts/python/python3_ios.c`: `python3_main` (the command), `python3_ios_interrupt` and `python3_ios_abandoned` (how many commands were abandoned) |
+| `python3_ios` | the shim `scripts/python/python3_ios.c`: `python3_main` (the command), `python3_ios_interrupt`, `python3_ios_abandoned` (how many commands were abandoned), `python3_ios_abandoned_alive` (how many of them still run) and `python3_ios_running` (how many are still waited for) |
 | `pythonA` … `pythonE` | empty libraries that re-export `python3_ios`: ios_system runs the second Python command that is running at the same time from `pythonA.framework`, the third from `pythonB`, and so on (a-Shell's layout, `numPythonInterpreters`) |
 | one per extension module (`_ssl`, `_json`, `zlib`, …, 50 in all) | the module's binary, as App Store review requires; its `.fwork` file in `lib-dynload` points at it, as CPython's `AppleFrameworkLoader` expects |
 
@@ -379,10 +403,26 @@ interpreter of the process, the main one and other commands' included, and
 `create('legacy')` makes interpreters that may keep daemon threads and load any extension
 module). `build-python.sh` fails when any of them is left in the tree. The shim also installs
 an audit hook (`PySys_AddAuditHook`, before initialisation, so it covers every interpreter)
-that refuses an `import` of these modules whatever file would provide them, loading an
-extension module whose file is not in the bundle's `Frameworks/` (the `import` event of
-`_imp.create_dynamic()`), `ctypes.dlopen` and `sys.remote_exec`; and it initialises Python with
-`remote_debug = 0`. The hook is defence in depth, not a boundary (see below).
+that refuses an `import` of these modules whatever file would provide them (an import by its
+full name, so a package's own `pkg.resource` still imports; an extension module by the last
+part of its name, which its init function carries), loading an extension module whose file is
+not in the bundle's `Frameworks/` (the `import` event of `_imp.create_dynamic()`),
+`ctypes.dlopen`, `sys.remote_exec`, `sys._current_frames()` and `sys._current_exceptions()`
+(they return the frames of every interpreter of the process: one command could read and change
+another's variables, and touching a frame of another interpreter crashes the app), and
+`os.kill()`, `os.killpg()` and `signal.pthread_kill()` (the app is the only process: any target
+is the app, its process group or one of its threads); and it initialises Python with
+`remote_debug = 0`. `build-python.sh` also checks that none of the dropped modules is built
+into `Python.framework` (`nm`, no `PyInit_<name>`). The hook is defence in depth, not a
+boundary (see below).
+
+Standard modules this build lacks (`pwd`, `grp`, `readline`, `_multiprocessing`, the Windows
+modules and the dropped ones) are listed at build time in `_duskcode_absent.py`
+(`sys.stdlib_module_names` minus every file, package, extension module and built-in module the
+tree has). Before the runner puts anything else on `sys.path` it sets `sys.modules[name] =
+None` for each, so they import as missing: `pathlib`, `tarfile`, `shutil` and `code` import
+some of them optionally, and a `pwd.py` in the user site or the working folder would otherwise
+run in their place.
 
 The standard library is compiled to unchecked-hash `.pyc` files at build time: the bundle is
 read-only and signed, so nothing is cached at run time (`sys.dont_write_bytecode` is true) and
@@ -430,13 +470,23 @@ process. The shim therefore:
   command with `pthread_cancel()`, which would unwind C frames that hold the interpreter's
   locks; Python commands ignore it, and `IOSSystemShell` calls `python3_ios_interrupt()` with
   every ios_kill(), which raises KeyboardInterrupt in each running command. Python checks it
-  between bytecodes, so the runner makes `time.sleep()` sleep in slices of 50 ms. A command that
-  does not end within 3 seconds of the first interrupt (blocked in a system call such as a
-  socket read, in C code that keeps its GIL, or catching KeyboardInterrupt) is abandoned: its
-  descriptors are pointed at `/dev/null`, so the pipes it holds close, the command returns 130,
-  and its thread and sub-interpreter finish in the background, or never. The shell sees the
-  count of `python3_ios_abandoned()` rise and refuses every later command until the app
-  restarts (Isolation between requests, above);
+  between bytecodes, so the runner makes `time.sleep()` sleep in slices of 50 ms and reads
+  stdin through `select.poll` in slices of 50 ms (`input()`, `sys.stdin.read*()` and the
+  interactive prompt end on Ctrl-C). A command that does not end within 3 seconds of the first
+  interrupt (blocked in a system call such as a socket read, on a lock such as
+  `threading.Event().wait()` or `Thread.join()`, in C code that keeps its GIL, or catching
+  KeyboardInterrupt) is abandoned: its descriptors are pointed at `/dev/null`, so the pipes it
+  holds close, the command returns 130, and its thread and sub-interpreter finish in the
+  background, or never. The 3 seconds start once the command runs: an interrupt while Python
+  is still starting keeps the command from running at all. When the line is over the shell
+  waits the 2 s grace for every command abandoned in it; one whose thread still runs then
+  (`python3_ios_abandoned_alive()`) makes it refuse every later command until the app restarts
+  (Isolation between requests, above). The interactive prompt ends that way after Ctrl-C:
+  KeyboardInterrupt brings it back to `>>>`, then the shim abandons it, its stdin becomes
+  `/dev/null`, and it ends within the grace, so the shell stays usable. Should a line end
+  with a Python command still waited for (`python3_ios_running()`; ios_system waits for every
+  stage of a pipeline, the middle one included, so this is a guard, not a known path), the
+  shell interrupts it and gives it the same 3 seconds and grace;
 - closes the command's stdin when it is a pipe or a redirected file. ios_system leaves that to
   commands named `python*`, and an open pipe would block the command writing into it.
 
@@ -464,7 +514,7 @@ Shared between commands and not undone:
 | Process environment written by `os.environ[...] = …`, working directory set by `os.chdir()`, umask | process-wide; restored at the end of the request with the rest of the environment, and the working directory before every command |
 | Files, including `PYTHONUSERBASE` (`Library/Python`): packages placed there are imported by later commands | by design, as on any Python installation. Its `.pth` files are not processed: the folder is hidden from Files, and their `import` lines would run at every start unseen. The runner puts the user site on `sys.path` itself, after its own restrictions |
 | Threads and sub-interpreters of abandoned commands | they may still run until they end; the shell refuses every command after one (`ShellTaint`) |
-| Descriptors: `os.close()` or `os.dup2()` on a descriptor the app itself uses (its database), or an `os.dup()` of a pipe that keeps it open | Python can name any descriptor of the process; nothing short of a separate process would prevent it. A copied output pipe taints the shell (above) |
+| Descriptors: `os.close()` or `os.dup2()` on a descriptor the app itself uses (its database), or an `os.dup()` of a pipe that keeps it open | Python can name any descriptor of the process; nothing short of a separate process would prevent it. A copied output pipe taints the shell (above). The shim notes the device and inode of the three descriptors it gives a command and closes them (or points them at `/dev/null`) only while they are still those files, so a number the command closed and reused, or the app reopened meanwhile, is left alone |
 
 What cannot be contained in-process: a crash in C code (ios_system's SIGSEGV/SIGBUS handler
 ends the thread; the shim then refuses further Python commands until the app restarts, since
@@ -478,8 +528,12 @@ the runner replaces both, in `signal` and `_signal`, with a function that raises
 
 The runner's patches are not security boundaries: they keep ordinary code (a library that
 calls `os._exit()` or arms a timer) from ending the app, not a determined script.
-`_imp.create_builtin()` makes fresh `posix` and `_signal` modules with the real `_exit` and
-`setitimer`, and code running in-process can end the app in other ways anyway (above). The
+`_imp.create_builtin()` makes fresh `posix` and `_signal` modules with the real `_exit`,
+`abort` and `setitimer` (it raises no audit event), and `_thread.start_new_thread()` starts a
+thread that `allow_daemon_threads = 0` does not stop: such a thread keeps running until
+`Py_EndInterpreter()`, which waits for it (the command then does not end, and is abandoned
+after an interrupt) or freezes it. Code running in-process can end the app in other ways
+anyway (above). The
 same holds for the loader patch below: what keeps foreign native code out is iOS code signing,
 backed by the shim's audit hook.
 
