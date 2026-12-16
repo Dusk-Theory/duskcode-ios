@@ -12,10 +12,22 @@ struct SetupPage: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if step == .hello {
-                Image("mark").resizable().frame(width: 56, height: 56).accessibilityHidden(true)
+        if step == .hello {
+            VStack(spacing: 24) {
+                Intro(title: title, detail: text)
+                content
+                    .padding(6)
+                    .background(Dusk.surface, in: .rounded(.large))
+                    .frame(maxWidth: 400)
             }
+            .frame(maxWidth: .infinity)
+        } else {
+            page
+        }
+    }
+
+    private var page: some View {
+        VStack(alignment: .leading, spacing: 14) {
             Text(title)
                 .font(Dusk.serifItalic(30))
                 .foregroundStyle(Dusk.ink)

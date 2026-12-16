@@ -40,8 +40,6 @@ enum Haptic: Equatable {
     case key
     /// A modifier key armed (Ctrl).
     case arm
-    /// The launch's greeting finished writing itself.
-    case written
 
     fileprivate enum Feel {
         case impact(UIImpactFeedbackGenerator.FeedbackStyle, CGFloat)
@@ -67,7 +65,6 @@ enum Haptic: Equatable {
         case .destructive: .impact(.heavy, 0.9)
         case .key: .impact(.light, 0.5)
         case .arm: .impact(.rigid, 0.9)
-        case .written: .impact(.soft, 0.6)
         }
     }
 
@@ -76,7 +73,7 @@ enum Haptic: Equatable {
     fileprivate var rank: Int {
         switch self {
         case .tap, .select, .tick, .key: 0
-        case .toggle, .copy, .firstToken, .written: 1
+        case .toggle, .copy, .firstToken: 1
         case .send, .stop, .threshold, .snap, .destructive, .arm: 2
         case .complete, .success, .warning, .error: 3
         }
