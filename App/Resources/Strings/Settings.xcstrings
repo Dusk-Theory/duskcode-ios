@@ -1,6 +1,23 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "access_save_failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The mode could not be saved to the Keychain. A wider mode was not applied; try again."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось сохранить режим в Связке ключей. Более широкий режим не применён; попробуйте ещё раз."
+          }
+        }
+      }
+    },
     "access_scope" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -274,8 +274,15 @@ extension Engine {
         command.root = turn.root
         command.message = turn.message
         command.unattended = turn.unattended
-        // Read now, not at the start of the turn: a mode changed meanwhile applies.
-        if let store, let policy = try? store.policy(chat: turn.chat) { command.access = policy.access }
+        // Read now, not at the start of the turn: a mode changed meanwhile applies. A policy
+        // that cannot be read asks.
+        if let store {
+            do {
+                command.access = try store.policy(chat: turn.chat).access
+            } catch {
+                command.access = "ask"
+            }
+        }
         let reply = Reply()
         turn.pending = (command, reply)
         turn.native = native

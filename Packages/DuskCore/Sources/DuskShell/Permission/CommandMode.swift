@@ -9,6 +9,12 @@ public enum CommandMode: String, CaseIterable, Sendable {
     case run
     /// Run and share output without asking.
     case bypass
+
+    /// The one of `a` and `b` that asks more: when two sources of the mode disagree, the
+    /// narrower one decides.
+    public static func stricter(_ a: CommandMode, _ b: CommandMode) -> CommandMode {
+        allCases.firstIndex(of: a)! <= allCases.firstIndex(of: b)! ? a : b
+    }
 }
 
 /// Why automatic execution paused until the user resumes.

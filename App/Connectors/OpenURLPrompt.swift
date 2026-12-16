@@ -86,11 +86,11 @@ private struct OpenURLPrompts: ViewModifier {
 }
 
 extension ToolServices {
-    /// The Keychain, the open_url sheet and the default access mode the gate keeps in the
-    /// Keychain (`CommandGate`); without a readable one, Manual approve.
+    /// The Keychain, the open_url sheet and the default access mode: the stricter of the
+    /// gate's and the one it keeps in the Keychain (`DefaultAccess`).
     static let app = ToolServices(secrets: KeychainSecretStore(), openURL: { url, reason in
         await OpenURLBroker.shared.ask(url, reason: reason)
     }, defaultAccess: {
-        ProtectedPreferences().string(.commandMode) ?? "ask"
+        DefaultAccess.current(stored: ProtectedPreferences().string(.commandMode))
     })
 }

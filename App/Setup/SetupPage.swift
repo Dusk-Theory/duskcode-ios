@@ -114,7 +114,11 @@ struct SetupPage: View {
             } enableTools: {
                 configure(s) { $0.terminalTool = true }
             }
-            Hint(uiString("access_later", table: .setup))
+            if vm.commands.saveFailed {
+                Hint(uiString("access_save_failed", table: .settings))
+            } else {
+                Hint(uiString("access_later", table: .setup))
+            }
         }
     }
 

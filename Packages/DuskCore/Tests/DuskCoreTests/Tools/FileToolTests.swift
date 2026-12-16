@@ -373,7 +373,23 @@ private func nativeCall(_ id: Int64, _ tool: String, _ arguments: String) -> Com
     _ = try await f.engine.execute(.send(text: "again"))
     let refused = try await f.idle().messages.last?.content ?? ""
     #expect(refused.hasPrefix("Error: paths may not contain"), "\(refused)")
-    #expect(!(f.provider.requests.last?.settings.prompt.contains(Engine.fullAccessNote) ?? true))
+    // Outside Full access the base prompt's strict rules stand alone.
+    let prompt = f.provider.requests.last?.settings.prompt ?? ""
+    #expect(!prompt.contains(Engine.fullAccessNote) && !prompt.contains("Do what the task needs"))
+    #expect(prompt.contains("only when the user's current message names that action"))
+}
+
+extension Engine {
+    fileprivate func mode(ofChat chat: Int64) -> String { accessMode(chat: chat, store) }
+}
+
+/// A policy that cannot be read (a temporary chat that is gone) means Manual approve, not
+/// the default (Full access here).
+@Test func anUnreadablePolicyFailsClosed() async throws {
+    let f = try await Fixture(access: "bypass")
+    try await f.connect()
+    #expect(await f.engine.mode(ofChat: 1) == "bypass")
+    #expect(await f.engine.mode(ofChat: -987_654) == "ask")
 }
 
 @Test func aNarrowerModeAppliesMidTurn() async throws {

@@ -21,7 +21,11 @@ struct ApprovalsPage: View {
         } header: {
             Text(SettingRow.accessMode.title)
         } footer: {
-            Text(uiString("access_scope", table: .settings))
+            if vm.commands.saveFailed {
+                Text(uiString("access_save_failed", table: .settings))
+            } else {
+                Text(uiString("access_scope", table: .settings))
+            }
         }
         Section {
             TextField(SettingRow.steps.title, text: Binding(get: { draft.steps }, set: { draft.steps = SettingsDraft.digits($0, 6) }))

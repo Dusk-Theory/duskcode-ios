@@ -5,10 +5,16 @@
 import Foundation
 
 extension Engine {
-    /// The mode in force for `chat` now (a `CommandMode` raw value).
+    /// The mode in force for `chat` now (a `CommandMode` raw value). A policy that cannot
+    /// be read means Manual approve, not the default.
     func accessMode(chat: Int64, _ store: (any ChatStore)?) -> String {
-        let own = store.flatMap { try? $0.policy(chat: chat).access }
-        return ToolGate.mode(default: dependencies.services.defaultAccess(), chat: own)
+        guard let store else { return ToolGate.mode(default: dependencies.services.defaultAccess(), chat: nil) }
+        do {
+            let own = try store.policy(chat: chat).access
+            return ToolGate.mode(default: dependencies.services.defaultAccess(), chat: own)
+        } catch {
+            return "ask"
+        }
     }
 
     /// The running turn has Full access: it started with it and the chat still has it.

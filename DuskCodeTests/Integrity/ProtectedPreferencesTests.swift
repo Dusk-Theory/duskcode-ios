@@ -39,6 +39,21 @@ struct ProtectedPreferencesTests {
         #expect(gate().mode == .ask)
     }
 
+    /// The engine takes the stricter of the gate's mode and the stored one, so neither a
+    /// failed write nor an item changed behind the gate's back widens what runs.
+    @Test func theEngineTakesTheStricterMode() throws {
+        defer { try? preferences.clear() }
+        let connected = Snapshot(active: 1, settings: Settings(terminalTool: true), remote: true)
+        let current = gate()
+        current.choose(connected, .bypass)
+        #expect(DefaultAccess.current(stored: preferences.string(.commandMode)) == "bypass")
+        #expect(DefaultAccess.current(stored: "run") == "run")
+        #expect(DefaultAccess.current(stored: nil) == "ask")
+        current.revoke()
+        #expect(DefaultAccess.current(stored: "bypass") == "ask")
+        #expect(!current.saveFailed)
+    }
+
     @Test func unknownOrMissingModeIsAsk() throws {
         defer { try? preferences.clear() }
         #expect(gate().mode == .ask)

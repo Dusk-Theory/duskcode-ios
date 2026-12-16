@@ -4,6 +4,7 @@ import DuskCore
 import DuskShell
 import Foundation
 import Observation
+import os
 
 extension CommandMode {
     /// What `ProtectedPreferences` stores.
@@ -36,6 +37,22 @@ extension CommandPause {
     }
 }
 
+/// The default mode as the gate holds it, for the engine, which reads it off the main actor
+/// (`ToolServices.app`).
+enum DefaultAccess {
+    private static let held = OSAllocatedUnfairLock(initialState: CommandMode.ask)
+
+    static func hold(_ mode: CommandMode) { held.withLock { $0 = mode } }
+
+    /// The stricter of the gate's mode and the stored one (missing or unknown is `.ask`):
+    /// a write that failed, or an item changed behind the gate's back, never widens what
+    /// the engine lets run.
+    static func current(stored: String?) -> String {
+        let stored = stored.flatMap(CommandMode.init(rawValue:)) ?? .ask
+        return CommandMode.stricter(held.withLock { $0 }, stored).rawValue
+    }
+}
+
 // The global default is kept in the Keychain (`ProtectedPreferences`) where a shell command
 // cannot change it; a chat's own mode is in its sealed policy and comes with each command
 // (`Command.access`). Pending commands and results stay in memory.
@@ -44,7 +61,12 @@ final class CommandGate {
     @ObservationIgnored private let console: Console
     @ObservationIgnored private let preferences: ProtectedPreferences?
 
-    private(set) var mode: CommandMode
+    private(set) var mode: CommandMode {
+        didSet { DefaultAccess.hold(mode) }
+    }
+    /// The last choice could not be stored: the mode stayed as it was (or became Manual
+    /// approve), and the settings say so.
+    private(set) var saveFailed = false
     private(set) var pause: CommandPause?
     private var manual: Int64?
     private var approved: Command?
@@ -63,6 +85,7 @@ final class CommandGate {
         self.console = console
         self.preferences = preferences
         mode = preferences?.string(.commandMode).flatMap(CommandMode.init(rawValue:)) ?? .ask
+        DefaultAccess.hold(mode)
     }
 
     /// Continue after a pause. Views call `ChatViewModel.resume(_:)`, which also lets the
@@ -111,8 +134,14 @@ final class CommandGate {
         // Should the item stay, overwrite it, so the next launch cannot bring the mode back.
         do {
             try preferences?.set(nil, for: .commandMode)
+            saveFailed = false
         } catch {
-            try? preferences?.set(CommandMode.ask.id, for: .commandMode)
+            do {
+                try preferences?.set(CommandMode.ask.id, for: .commandMode)
+                saveFailed = false
+            } catch {
+                saveFailed = true
+            }
         }
     }
 
