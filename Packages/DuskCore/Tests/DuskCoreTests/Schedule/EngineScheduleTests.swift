@@ -10,7 +10,8 @@ private struct ScheduleFixture {
     let engine: Engine
     let clock: TestClock
 
-    init(tools: ToolCatalog = .standard) async throws {
+    /// `access` is the app's default access mode.
+    init(tools: ToolCatalog = .standard, access: String = "ask") async throws {
         let clock = TestClock()
         self.clock = clock
         var calendar = Calendar(identifier: .gregorian)
@@ -18,7 +19,8 @@ private struct ScheduleFixture {
         engine = Engine(dependencies: Engine.Dependencies(
             openStore: { try SQLiteStore(path: $0) }, provider: provider, tokens: WordCounter(), planner: SimplePlanner(),
             markdown: NoMarkdown(), differ: NoDiffer(), textStats: { _ in nil }, now: { clock.now }, calendar: calendar,
-            tools: tools))
+            tools: tools, services: ToolServices(secrets: MemorySecretStore(), openURL: { _, _ in .declined },
+                                                 defaultAccess: { access })))
         _ = try await engine.execute(.open(path: ":memory:", plugins: ""))
     }
 
@@ -176,12 +178,12 @@ private func daily(_ project: Int64, chat: Int64? = nil, title: String = "Mornin
 @Test func anUnattendedTurnRefusesEverythingThatWouldAsk() async throws {
     let echo = EchoTool()
     let writer = EchoTool(name: "write", access: .write)
-    let f = try await ScheduleFixture(tools: ToolCatalog([TerminalTool(), echo, writer]))
+    // The default is Full access, but this chat chose Auto-run: nobody is there to ask.
+    let f = try await ScheduleFixture(tools: ToolCatalog([TerminalTool(), echo, writer]), access: "bypass")
     try await f.connect()
     let project = try await f.project()
-    // Full access in the chat does not reach a run nobody watches.
     let chat = try await f.engine.execute(.refresh).active
-    _ = try await f.engine.execute(.context(chat: chat, policy: Policy(access: "bypass")))
+    _ = try await f.engine.execute(.context(chat: chat, policy: Policy(access: "run")))
     let id = try #require(try await f.engine.execute(.saveSchedule(draft: daily(project, chat: chat))).schedules?[0].id)
     f.provider.run { request, handlers in
         guard request.tools.map(\.name) == ["echo"] else { throw DuskError("only reading tools are offered") }
@@ -210,22 +212,57 @@ private struct NetworkSource: ToolSource {
     func prepare(_ settings: Settings, services: ToolServices) async {}
 }
 
-@Test func anUnattendedTurnIsOfferedNoSourceTools() {
+@Test func anUnattendedTurnIsOfferedNoSourceToolsOutsideFullAccess() {
     let catalog = ToolCatalog([EchoTool()], source: NetworkSource())
     let settings = Settings(terminalTool: true)
     #expect(catalog.specs(settings).map(\.name) == ["echo", "srv__echo"])
     #expect(catalog.specs(settings, unattended: true).map(\.name) == ["echo"])
     #expect(catalog.specs(settings, origin: .source, unattended: true).isEmpty)
+    #expect(catalog.specs(settings, unattended: true, mode: "run").map(\.name) == ["echo"])
+    #expect(catalog.specs(settings, unattended: true, mode: "bypass").map(\.name) == ["echo", "srv__echo"])
 }
 
-@Test func theGateRefusesUnattendedCallsInEveryMode() {
-    for mode in ["ask", "run", "bypass", ""] {
+@Test func theGateRefusesUnattendedCallsOutsideFullAccess() {
+    for mode in ["ask", "run", ""] {
         for access in [ToolAccess.write, .network, .shell] {
             #expect(ToolGate.decide(access, mode: mode, unattended: true) == .refuse)
         }
         #expect(ToolGate.decide(.read, mode: mode, unattended: true) == .allow)
     }
+    for access in ToolAccess.allCases { #expect(ToolGate.decide(access, mode: "bypass", unattended: true) == .allow) }
     #expect(ToolGate.decide(.write, mode: "bypass") == .allow)
+    #expect(ToolGate.mode(default: "bypass", chat: nil) == "bypass")
+    #expect(ToolGate.mode(default: "bypass", chat: "ask") == "ask")
+    #expect(ToolGate.mode(default: "run", chat: "everything") == "run")
+}
+
+@Test func anUnattendedTurnInFullAccessRunsWhatTheChatWould() async throws {
+    let echo = EchoTool()
+    let writer = EchoTool(name: "write", access: .write)
+    let f = try await ScheduleFixture(tools: ToolCatalog([TerminalTool(), echo, writer]), access: "bypass")
+    try await f.connect()
+    let project = try await f.project()
+    let id = try #require(try await f.engine.execute(.saveSchedule(draft: daily(project))).schedules?[0].id)
+    f.provider.run { request, handlers in
+        guard request.tools.map(\.name) == ["terminal", "echo", "write"] else { throw DuskError("every tool is offered") }
+        let shell = try await handlers.ask(Command(id: 1, text: "make", server: endpoint, timeout: 10))
+        let write = try await handlers.ask(Command(id: 2, text: "write", server: endpoint, timeout: 10,
+                                                   tool: "write", arguments: #"{"text":"x"}"#))
+        return [shell, write].joined(separator: "|")
+    }
+    _ = try await f.engine.execute(.runSchedule(id: id))
+    // Both reach the app, whose gate runs them without asking in Full access.
+    let command = try await eventually { try await f.engine.execute(.refresh).command }
+    #expect(command.isTerminal && command.unattended && command.text == "make")
+    _ = try await f.engine.execute(.toolResult(ToolResult(id: command.id, output: "built")))
+    let native = try await eventually { try await f.engine.execute(.refresh).command.flatMap { $0.id == 2 ? $0 : nil } }
+    #expect(native.unattended && native.accessClass == .write)
+    _ = try await f.engine.execute(.approveTool(id: 2))
+    let done = try await f.idle()
+    #expect(done.messages.last?.content == "built|echo: x")
+    #expect(writer.runs.value == 1)
+    #expect(f.provider.requests[0].settings.prompt.contains(Engine.unattendedFullNote))
+    #expect(!f.provider.requests[0].settings.prompt.contains(Engine.unattendedNote))
 }
 
 @Test func askSendsUntrustedTextOnlyWithAProject() async throws {

@@ -26,10 +26,12 @@ extension Engine {
     /// got wrong (bad arguments, a refused path) is answered with the reason and the turn
     /// goes on; only a stop ends it.
     ///
-    /// An unattended turn never shows a call that would wait for the user: the terminal and
-    /// every native call `ToolGate` does not let run alone are answered with a refusal and
-    /// leave a failed step (D23). The chat's own call to a tool this turn does not offer, or
-    /// one outside the chat's mode, is refused the same way, whatever the access mode.
+    /// An unattended turn outside Full access never shows a call that would wait for the
+    /// user: the terminal and every native call `ToolGate` does not let run alone are
+    /// answered with a refusal and leave a failed step (D23). In Full access they go to the
+    /// app as in any turn, which runs them without asking. The chat's own call to a tool this
+    /// turn does not offer, or one outside the chat's mode, is refused the same way,
+    /// whatever the access mode.
     func route(_ command: Command, turn serial: UInt64) async throws -> ToolRoute {
         guard let current = turn, current.serial == serial else { throw DuskError.stopped }
         let requested = command.tool ?? TerminalTool.name
@@ -38,7 +40,8 @@ extension Engine {
             if command.text.isBlank { command.text = requested }
             return .done(try record(command, output: refusal, report: Report(code: 1), turn: serial))
         }
-        if command.isTerminal, current.unattended {
+        let mode = fullAccess(current) ? ToolGate.fullAccess : ""
+        if command.isTerminal, ToolGate.decide(.shell, mode: mode, unattended: current.unattended) == .refuse {
             return .done(try record(command, output: ToolGate.unattendedRefusal, report: Report(code: 1), turn: serial))
         }
         guard !command.isTerminal else { return .waiting(try present(command, turn: serial), id: command.id, native: false) }
@@ -52,7 +55,7 @@ extension Engine {
             return .done(try record(command, output: Self.failed(failure), report: Report(code: 1), turn: serial))
         }
         command.text = Self.line(tool.summary(call.arguments), or: name)
-        if ToolGate.decide(tool.access, mode: "", unattended: current.unattended) == .refuse {
+        if ToolGate.decide(tool.access, mode: mode, unattended: current.unattended) == .refuse {
             return .done(try record(command, output: ToolGate.unattendedRefusal, report: Report(code: 1), turn: serial))
         }
         guard ToolGate.runsUnasked(tool.access) else {
@@ -163,11 +166,13 @@ extension Engine {
             save: { [weak self] tasks in try await self?.saveBoard(chat, tasks) }
         )
         var services = dependencies.services
-        // Nobody is there to answer the app's prompt.
+        // Nobody is there to answer the app's prompt, whatever the mode: open_url needs a tap.
         if turn.unattended { services.openURL = { _, _ in .declined } }
-        return ToolContext(chat: chat, scope: turn.scope, reads: reads, differ: dependencies.differ, board: board,
-                           connectors: turn.connectors, catalog: turn.settings.catalog, agents: agentRunner(turn.serial),
-                           services: services, now: dependencies.now)
+        let full = fullAccess(turn)
+        return ToolContext(chat: chat, scope: full ? turn.fullScope ?? turn.scope : turn.scope, reads: reads,
+                           differ: dependencies.differ, board: board, connectors: turn.connectors,
+                           catalog: turn.settings.catalog, agents: agentRunner(turn.serial), services: services,
+                           now: dependencies.now, fullAccess: full)
     }
 
     private func board(_ chat: Int64) throws -> [AgentTask] {

@@ -58,8 +58,9 @@ public struct ToolArguments: Sendable, Equatable {
 }
 
 public struct ToolCall: Sendable, Equatable {
-    /// The most bytes of arguments JSON a call may carry (`write_file` content included).
-    public static let maxArgumentBytes = 1_200_000
+    /// The most bytes of arguments JSON a call may carry: a whole `write_file` content
+    /// (`FileAccess.maxWriteBytes`) and room for its escapes and the other arguments.
+    public static let maxArgumentBytes = FileAccess.maxWriteBytes + 1024 * 1024
     /// How deep a `ToolSchema.Kind.value` may nest.
     public static let maxDepth = 16
 

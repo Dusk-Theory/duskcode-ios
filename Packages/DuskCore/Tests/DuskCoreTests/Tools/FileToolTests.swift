@@ -37,6 +37,8 @@ final class Workspace: @unchecked Sendable {
     }
 
     var scope: FileScope { FileScope(workspace: workspace, project: "demo", folder: "chats/01_01_2026")! }
+    /// Full access: the whole of `base` is the app's container.
+    var fullScope: FileScope { FileScope(workspace: workspace, project: "demo", folder: "chats/01_01_2026", sandbox: base)! }
 
     func context(_ reads: ReadLedger = ReadLedger()) -> ToolContext {
         ToolContext(chat: 1, scope: scope, reads: reads, differ: LineDiffer())
@@ -233,4 +235,136 @@ private func run(_ tool: some AgentTool, _ json: String, _ context: ToolContext)
     #expect(steps.map(\.tool) == ["read_file", "edit_file"])
     #expect(steps[1].report.changes?.files.first?.path == "a.txt")
     #expect(w.read("Documents/demo/a.txt") == "one\n2\nthree\n")
+}
+
+// MARK: Full access
+
+@Test func fullAccessReachesTheWholeSandboxThroughLinksAndDotDot() throws {
+    let w = try Workspace()
+    let scope = w.fullScope
+    #expect(scope.isFull && !w.scope.isFull)
+    // What the limited scope refuses, Full access resolves, as the real path.
+    let secret = try scope.resolve("../../outside/secret.txt", for: .file)
+    #expect(secret.exists && secret.display == FileScope.real(w.path("outside/secret.txt")))
+    #expect(try scope.resolve("link/secret.txt", for: .file).url == secret.url)
+    #expect(try scope.resolve("sub/leak.txt", for: .file).url == secret.url)
+    #expect(try scope.resolve(w.path("outside/secret.txt"), for: .file).url == secret.url)
+    #expect(try scope.resolve("sub/../a.txt", for: .file).display == "a.txt")
+    #expect(try scope.resolve("chats/01_01_2026/new.md", for: .create).display == "chats/01_01_2026/new.md")
+    #expect(try scope.resolve("../../outside/new/deep.txt", for: .create).exists == false)
+    // .env, .git and .ssh are the user's to hand over in Full access.
+    for path in [".env", ".git/config", ".ssh/id_ed25519", "../../outside/.ssh/known_hosts"] {
+        #expect(try scope.resolve(path, for: .create).exists == false, "\(path)")
+    }
+    // Still refused: leaving the container, the wrong kind, and missing parents of `..`.
+    for bad in ["/etc/passwd", "../../../x", "\(w.path(""))/../x", "a.txt/x", "nope/../a.txt"] {
+        #expect(throws: ToolFailure.self) { try scope.resolve(bad, for: .file) }
+    }
+    #expect(throws: ToolFailure.self) { try scope.resolve("sub", for: .file) }
+    #expect(throws: ToolFailure.self) { try scope.resolve("a.txt", for: .folder) }
+    #expect(throws: ToolFailure.self) { try scope.resolve("/etc/new.txt", for: .create) }
+}
+
+@Test func fullAccessNeverWritesTheDatabase() throws {
+    let w = try Workspace()
+    try FileManager.default.createDirectory(at: w.base.appending(path: "Library/Application Support"),
+                                            withIntermediateDirectories: true)
+    for name in ["dusk.db", "dusk.db-wal"] { try w.write("Library/Application Support/\(name)", "SQLite") }
+    try FileManager.default.createSymbolicLink(atPath: w.path("Documents/demo/db"),
+                                               withDestinationPath: w.path("Library/Application Support/dusk.db"))
+    let scope = w.fullScope
+    // Reads are allowed in Full access.
+    #expect(try scope.resolve(w.path("Library/Application Support/dusk.db"), for: .file).exists)
+    #expect(try scope.resolve("db", for: .file).exists)
+    for path in [w.path("Library/Application Support/dusk.db"), "../../Library/Application Support/dusk.db-wal", "db",
+                 "../../Library/Application Support/dusk.db-journal"] {
+        #expect(throws: ToolFailure.self) { try scope.resolve(path, for: .create) }
+        #expect(throws: ToolFailure.self) { try scope.resolve(path, for: .file, writing: true) }
+    }
+    // Outside Full access the database is not even read.
+    #expect(throws: ToolFailure.self) { try w.scope.resolve("db", for: .file) }
+}
+
+@Test func fullAccessToolsReadWriteAndSearchSSH() async throws {
+    let w = try Workspace()
+    try FileManager.default.createDirectory(at: w.base.appending(path: "Documents/.ssh"), withIntermediateDirectories: true)
+    try w.write("Documents/.ssh/config", "Host *\n")
+    let reads = ReadLedger()
+    let context = ToolContext(chat: 1, scope: w.fullScope, reads: reads, differ: LineDiffer(), fullAccess: true)
+    let read = try await run(ReadFileTool(), #"{"path":"../.ssh/config"}"#, context)
+    #expect(read.text.contains("Host *"))
+    let edit = #"{"path":"../.ssh/config","old_text":"Host *","new_text":"Host nas\n  User me"}"#
+    _ = try await run(EditFileTool(), edit, context)
+    #expect(w.read("Documents/.ssh/config") == "Host nas\n  User me\n")
+    _ = try await run(WriteFileTool(), #"{"path":"../.ssh/known_hosts","content":"nas ssh-ed25519 AAAA\n"}"#, context)
+    #expect(w.read("Documents/.ssh/known_hosts") == "nas ssh-ed25519 AAAA\n")
+    let found = try await run(SearchFilesTool(), #"{"query":"User me","path":".."}"#, context)
+    #expect(found.text.contains(".ssh/config:2"))
+    // The same calls outside Full access are refused.
+    let limited = w.context()
+    for (tool, json) in [(ReadFileTool() as any AgentTool, #"{"path":"../.ssh/config"}"#),
+                         (WriteFileTool(), #"{"path":".ssh/x","content":"y"}"#)] {
+        await #expect(throws: ToolFailure.self) { try await tool.run(ToolCall.parse(json, for: tool).arguments, context: limited) }
+    }
+}
+
+@Test func largeFilesUpToSixteenMiB() async throws {
+    let w = try Workspace()
+    let line = String(repeating: "x", count: 1023) + "\n"
+    try w.write("Documents/demo/big.txt", String(repeating: line, count: 10 * 1024))
+    let page = try await run(ReadFileTool(), #"{"path":"big.txt","limit":3}"#, w.context())
+    #expect(page.text.contains("read on with offset 4"))
+    #expect(FileAccess.maxFileBytes == 16 << 20 && FileAccess.maxWriteBytes == 16 << 20)
+    #expect(ToolCall.maxArgumentBytes > FileAccess.maxWriteBytes)
+}
+
+private func nativeCall(_ id: Int64, _ tool: String, _ arguments: String) -> Command {
+    Command(id: id, text: tool, server: endpoint, timeout: 10, tool: tool, arguments: arguments)
+}
+
+@Test func aTurnInFullAccessReachesTheSandboxAndIsToldSo() async throws {
+    let w = try Workspace()
+    let folders = ChatFolders(workspace: w.workspace, temporary: w.base.appending(path: "tmp"), sandbox: w.base)
+    let f = try await Fixture(folders: folders, access: "bypass")
+    try await f.connect()
+    _ = try await f.engine.execute(.saveProject(chat: 1, project: Project(id: 0, name: "Demo", path: "demo", note: "")))
+    f.provider.run { _, handlers in
+        try await handlers.ask(nativeCall(1, "read_file", #"{"path":"../../outside/secret.txt"}"#))
+    }
+    _ = try await f.engine.execute(.send(text: "read it"))
+    #expect(try await f.idle().messages.last?.content.contains("secret") == true)
+    #expect(f.provider.requests[0].settings.prompt.contains(Engine.fullAccessNote))
+
+    // The chat narrows to Manual approve: the next turn stays in the project.
+    var policy = try await f.refresh().policy
+    policy.access = "ask"
+    _ = try await f.engine.execute(.context(chat: 1, policy: policy))
+    _ = try await f.engine.execute(.send(text: "again"))
+    let refused = try await f.idle().messages.last?.content ?? ""
+    #expect(refused.hasPrefix("Error: paths may not contain"), "\(refused)")
+    #expect(!(f.provider.requests.last?.settings.prompt.contains(Engine.fullAccessNote) ?? true))
+}
+
+@Test func aNarrowerModeAppliesMidTurn() async throws {
+    let w = try Workspace()
+    let folders = ChatFolders(workspace: w.workspace, temporary: w.base.appending(path: "tmp"), sandbox: w.base)
+    let f = try await Fixture(folders: folders, access: "bypass")
+    try await f.connect()
+    _ = try await f.engine.execute(.saveProject(chat: 1, project: Project(id: 0, name: "Demo", path: "demo", note: "")))
+    let gate = Gate()
+    f.provider.run { _, handlers in
+        let first = try await handlers.ask(nativeCall(1, "read_file", #"{"path":"../../outside/secret.txt"}"#))
+        try await gate.wait()
+        let second = try await handlers.ask(nativeCall(2, "read_file", #"{"path":"../../outside/secret.txt"}"#))
+        return first + "|" + second
+    }
+    _ = try await f.engine.execute(.send(text: "read it"))
+    _ = try await eventually { try await f.refresh().messages.first?.actions.first }
+    var policy = try await f.refresh().policy
+    policy.access = "run"
+    _ = try await f.engine.execute(.context(chat: 1, policy: policy))
+    gate.open()
+    let answer = try await f.idle().messages.last?.content ?? ""
+    let parts = answer.split(separator: "|")
+    #expect(parts.count == 2 && parts[0].contains("secret") && parts[1].hasPrefix("Error: "))
 }

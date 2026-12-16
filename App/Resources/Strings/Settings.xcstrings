@@ -281,13 +281,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This chat only. Commands that name the app's data (Library/ or dusk.db) or an .ssh folder are refused in every mode, and file tools never open .ssh."
+            "value" : "This chat only. Commands that name the app's database (dusk.db) or its Library folder are refused in every mode; outside Full access, so is anything that touches .ssh. Private keys never reach the model."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Только для этого чата. Команды, затрагивающие данные приложения (Library/ или dusk.db) или папку .ssh, отклоняются в любом режиме, а файловые инструменты никогда не открывают .ssh."
+            "value" : "Только для этого чата. Команды, затрагивающие базу приложения (dusk.db) или его папку Library, отклоняются в любом режиме; вне полного доступа отклоняется и всё, что касается .ssh. Приватные ключи никогда не передаются модели."
           }
         }
       }

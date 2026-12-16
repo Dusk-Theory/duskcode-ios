@@ -107,26 +107,55 @@ struct CommandGateTests {
         #expect(await shell.requests.count == 1)
     }
 
-    @Test func fullAccessRefusesProtectedPathsUnattendedCallsAndForeignFolders() throws {
+    @Test func fullAccessRefusesTheAppsDataAndForeignFolders() throws {
         let (gate, console) = makeGate()
         var s = turn(access: "bypass")
-        s.command?.text = "cat Library/test"
+        s.command?.text = "cat \(NSHomeDirectory())/Library/Preferences/x.plist"
         #expect(gate.update(s)?.output == CommandGate.refusal)
         s.command?.id += 1
-        s.command?.text = "cat .ssh/config"
-        #expect(gate.update(s)?.output == CommandGate.sshRefusal)
+        s.command?.text = "sqlite3 dusk.db .dump"
+        #expect(gate.update(s)?.output == CommandGate.refusal)
+        s.command?.id += 1
+        s.command?.text = "rm -rf ~/../../Library/Caches"
+        #expect(gate.update(s)?.output == CommandGate.refusal)
         s.command?.id += 1
         s.command?.text = "pwd"
-        s.command?.unattended = true
-        #expect(gate.update(s)?.output == ToolGate.unattendedRefusal)
-        s.command?.id += 1
-        s.command?.unattended = false
         s.command?.root = "chats/other"
         #expect(try #require(gate.update(s)).output.contains("Refused"))
         s.command?.id += 1
         s.command?.access = "ask"
         #expect(try #require(gate.update(s)).output.contains("Refused"))
         #expect(!gate.waiting(s.command))
+        #expect(!console.busy)
+    }
+
+    /// Full access reaches `.ssh` and runs a schedule's commands; a folder that is only
+    /// called library is not the app's data.
+    @Test func fullAccessRunsSSHUnattendedAndLibraryCommands() async throws {
+        for (id, text, unattended) in [(50, "cat ~/.ssh/config", false), (51, "ls src/library", false), (52, "make", true)] {
+            let (gate, console) = makeGate()
+            var s = turn(access: "bypass")
+            s.command?.id = Int64(id)
+            s.command?.text = text
+            s.command?.unattended = unattended
+            let command = try #require(s.command)
+            #expect(gate.update(s) == nil, "\(text)")
+            #expect(!gate.needsApproval(command))
+            try await waitIdle(console)
+            #expect(gate.update(s)?.output.contains("fixture") == true, "\(text)")
+        }
+        #expect(await shell.requests.count == 3)
+    }
+
+    @Test func outsideFullAccessSSHAndUnattendedCommandsAreRefused() throws {
+        let (gate, console) = makeGate()
+        var s = turn(access: "run")
+        s.command?.text = "cat .ssh/config"
+        #expect(gate.update(s)?.output == CommandGate.sshRefusal)
+        s.command?.id += 1
+        s.command?.text = "pwd"
+        s.command?.unattended = true
+        #expect(gate.update(s)?.output == ToolGate.unattendedRefusal)
         #expect(!console.busy)
     }
 

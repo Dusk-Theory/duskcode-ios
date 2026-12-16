@@ -5,10 +5,11 @@ import Foundation
 
 extension ChatFolders {
     /// The app's folders. Temporary folders are readable only while the device is unlocked
-    /// and never backed up.
+    /// and never backed up. Full access reaches the whole container.
     static let app = ChatFolders(
         workspace: IOSSystemShell.workspace,
         temporary: URL.temporaryDirectory.appending(path: "dusk-temp", directoryHint: .isDirectory),
+        sandbox: URL(filePath: NSHomeDirectory(), directoryHint: .isDirectory),
         protect: { folder in
             try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete],
                                                   ofItemAtPath: folder.path(percentEncoded: false))

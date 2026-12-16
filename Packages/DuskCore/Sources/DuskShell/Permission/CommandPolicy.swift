@@ -50,7 +50,7 @@ public struct CommandOutcome: Sendable, Equatable {
 /// before sharing output, `bypass` also shares.
 public struct CommandPolicy: Sendable, Equatable {
     /// The user's mode.
-    let mode: CommandMode
+    public let mode: CommandMode
 
     /// The rules of `mode`.
     public init(mode: CommandMode) { self.mode = mode }

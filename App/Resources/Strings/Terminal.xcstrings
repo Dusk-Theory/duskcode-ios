@@ -109,13 +109,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Command output, including any secrets, goes to the selected server automatically. This mode stays on if you switch providers."
+            "value" : "Command output, including any secrets, goes to the selected server automatically; private keys are redacted. File tools reach all of the app's files, and scheduled runs get the same access. This mode stays on if you switch providers."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Вывод команд, включая возможные секреты, автоматически отправляется выбранному серверу. При смене провайдера режим сохранится."
+            "value" : "Вывод команд, включая возможные секреты, автоматически отправляется выбранному серверу; приватные ключи скрываются. Файловые инструменты получают доступ ко всем файлам приложения, а запуски по расписанию — те же права. При смене провайдера режим сохранится."
           }
         }
       }

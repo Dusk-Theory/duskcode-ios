@@ -326,14 +326,16 @@ struct Fixture {
     let engine: Engine
 
     /// An engine with its database open. `stats` false is the Android "plugin failed" case.
+    /// `access` is the app's default access mode (`ToolServices.defaultAccess`).
     init(stats: Bool = false, incidents: (any IncidentSink)? = nil, tools: ToolCatalog = .standard,
-         folders: ChatFolders? = nil, catalog: CatalogLibrary? = nil) async throws {
+         folders: ChatFolders? = nil, catalog: CatalogLibrary? = nil, access: String = "ask") async throws {
         let store = store
         engine = Engine(dependencies: Engine.Dependencies(
             openStore: { _ in store }, provider: provider, tokens: WordCounter(), planner: SimplePlanner(),
             markdown: NoMarkdown(), differ: NoDiffer(),
             textStats: { stats ? Int64($0.unicodeScalars.count) : nil }, folders: folders, catalog: catalog,
-            incidents: incidents, tools: tools))
+            incidents: incidents, tools: tools,
+            services: ToolServices(secrets: MemorySecretStore(), openURL: { _, _ in .declined }, defaultAccess: { access })))
         _ = try await engine.execute(.open(path: ":memory:", plugins: ""))
     }
 

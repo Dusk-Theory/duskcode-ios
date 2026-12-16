@@ -976,13 +976,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nobody approves a scheduled run: it only reads files and answers. Commands, edits and web access are refused in every access mode."
+            "value" : "Nobody approves a scheduled run. In Full access it runs commands, edits files and uses the web like any chat; in other modes it only reads files and answers."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Запуск по расписанию некому подтверждать: он только читает файлы и отвечает. Команды, правки и доступ в интернет отклоняются в любом режиме доступа."
+            "value" : "Запуск по расписанию некому подтверждать. В режиме полного доступа он выполняет команды, правит файлы и ходит в интернет, как обычный чат; в остальных режимах только читает файлы и отвечает."
           }
         }
       }

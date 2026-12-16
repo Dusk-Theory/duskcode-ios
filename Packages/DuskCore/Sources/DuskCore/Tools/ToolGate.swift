@@ -24,13 +24,24 @@ public enum ToolGate {
     /// Full access). Manual approve asks for write, network and shell; the looser modes
     /// let them run; an unknown mode asks.
     ///
-    /// An `unattended` turn (a schedule's or a shortcut's run, D23) is refused whatever
-    /// would have asked in Manual approve, whatever the chat's mode: Full access does not
-    /// reach a run nobody watches. The terminal counts as `.shell` here.
+    /// An `unattended` turn (a schedule's or a shortcut's run, D23) has nobody to ask: in
+    /// Full access it runs what the chat would run, since the user chose not to be asked;
+    /// in any other mode whatever would have asked in Manual approve is refused. The
+    /// terminal counts as `.shell` here.
     public static func decide(_ access: ToolAccess, mode: String, unattended: Bool = false) -> ToolDecision {
         if runsUnasked(access) { return .allow }
-        if unattended { return .refuse }
-        return ["run", "bypass"].contains(mode) ? .allow : .ask
+        if unattended { return mode == fullAccess ? .allow : .refuse }
+        return ["run", fullAccess].contains(mode) ? .allow : .ask
+    }
+
+    /// The raw value of Full access (`CommandMode.bypass`).
+    public static let fullAccess = "bypass"
+
+    /// The mode in force for a chat: its own choice when it made a valid one, else the
+    /// default (`AccessPolicy.mode` in the app).
+    public static func mode(default global: String, chat: String?) -> String {
+        if let chat, ["ask", "run", fullAccess].contains(chat) { return chat }
+        return global
     }
 
     /// Whether the chat's own call to `tool` may go on in `mode`: only a tool the mode
@@ -56,5 +67,6 @@ public enum ToolGate {
 
     /// What the model reads for a call refused in an unattended turn.
     public static let unattendedRefusal = "Refused by Duskcode: this run was started by a schedule or a shortcut "
-        + "and nobody can approve it. Only reading tools work here; leave changes and commands to the user."
+        + "and nobody can approve it outside Full access. Only reading tools work here; leave changes and commands "
+        + "to the user."
 }

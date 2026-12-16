@@ -126,12 +126,13 @@ final class CommandGate {
     }
 
     /// What the model reads for a refused command.
-    static let refusal = "Refused by Duskcode: the command names the app's own data (Library/ or dusk.db). "
-        + "Work inside the project folder."
+    static let refusal = "Refused by Duskcode: the command names the app's own data (its Library folder or "
+        + "dusk.db), which a command could corrupt while the app runs. Work in the workspace."
 
-    /// What the model reads for a command that names an `.ssh` folder.
+    /// What the model reads for a command that names an `.ssh` folder outside Full access.
     static let sshRefusal = "Refused by Duskcode: the command names .ssh, whose config, keys and known_hosts "
-        + "decide which hosts ssh trusts. Ask the user to change it at the terminal."
+        + "decide which hosts ssh trusts. Only Full access reaches it; ask the user to switch this chat to Full "
+        + "access or to change it at the terminal."
 
     /// What the model reads for a native tool call the user declined.
     static let declined = "The user declined this tool call. Do not repeat it; ask the user or take another way."
@@ -211,24 +212,28 @@ final class CommandGate {
         }
         guard let command = s.command else { return nil }
         if stopping || submitted == command.id { return nil }
-        // An unattended turn (D23): the engine never shows one of its calls that would
-        // wait, so this only backs it up. Nothing runs, in any mode.
-        if command.unattended {
+        let policy = policy(command)
+        // An unattended turn (D23): outside Full access the engine never shows one of its
+        // calls that would wait, so this only backs it up. In Full access its commands run
+        // as in any turn, but nothing may wait for a user who is not there.
+        if command.unattended, policy.mode != .bypass {
             submitted = command.id
             return ToolResult(id: command.id, output: ToolGate.unattendedRefusal)
         }
         // A native tool call is never a shell command: the engine runs it (`allowed`).
         guard command.isTerminal else { return nil }
-        // Whatever the mode: a command that names the app's own data or `.ssh` never runs.
-        if AccessPolicy.touchesAppData(command.text) {
+        // Whatever the mode: a command that names the app's own data never runs; one that
+        // names `.ssh` runs only in Full access.
+        let home = IOSSystemShell.workspace.path(percentEncoded: false)
+        let pwd = command.root.hasPrefix("/") ? command.root : home + "/" + command.root
+        if AccessPolicy.touchesAppData(command.text, home: home, pwd: pwd) {
             submitted = command.id
             return ToolResult(id: command.id, output: Self.refusal)
         }
-        if AccessPolicy.touchesSSH(command.text) {
+        if policy.mode != .bypass, AccessPolicy.touchesSSH(command.text) {
             submitted = command.id
             return ToolResult(id: command.id, output: Self.sshRefusal)
         }
-        let policy = policy(command)
         let consent = approved == command
         let server = command.server == s.settings.endpoint || s.settings.profiles.contains { $0.endpoint == command.server }
         let matchesTurn = s.remote && s.settings.terminalTool && server && command.root == s.generating.flatMap(s.root(for:))
@@ -245,7 +250,7 @@ final class CommandGate {
         switch policy.admit(facts, approved: consent) {
         case .allow:
             if !consent { checkpoint(command, steps: s.settings.steps) }
-        case .ask where matchesTurn: return nil
+        case .ask where matchesTurn && !command.unattended: return nil
         case .ask, .review:
             // A stale request must never run in a different folder or receive its output.
             submitted = command.id

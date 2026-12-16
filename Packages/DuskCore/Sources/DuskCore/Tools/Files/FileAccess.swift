@@ -2,12 +2,13 @@
 // of what a chat has read, which edits and writes of existing files require.
 import Foundation
 
-/// What the file tools may read and write at once.
+/// What the file tools may read and write at once. Memory bounds, the same in every mode:
+/// `read_file` still hands a large file out in parts.
 enum FileAccess {
     /// Larger files are refused: read them in the terminal.
-    static let maxFileBytes = 4 * 1024 * 1024
+    static let maxFileBytes = 16 * 1024 * 1024
     /// The most bytes `write_file` and `edit_file` leave in a file.
-    static let maxWriteBytes = 1024 * 1024
+    static let maxWriteBytes = 16 * 1024 * 1024
 
     /// The bytes of a regular file, opened with O_NOFOLLOW so a link swapped in after the
     /// path was resolved is refused.
@@ -41,7 +42,7 @@ enum FileAccess {
     /// existing file keeps its permissions; a new one gets 0644.
     static func write(_ text: String, to target: FileScope.Target) throws {
         let data = Data(text.utf8)
-        guard data.count <= maxWriteBytes else { throw ToolFailure("the new text is larger than \(maxWriteBytes / 1024) KiB") }
+        guard data.count <= maxWriteBytes else { throw ToolFailure("the new text is larger than \(maxWriteBytes / 1024 / 1024) MiB") }
         let path = target.url.path(percentEncoded: false)
         var mode: mode_t = 0o644
         var info = stat()

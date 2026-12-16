@@ -1,7 +1,9 @@
 // The one path resolver of the file tools: a path the model wrote becomes a file inside the
 // chat's project folder or session folder, or a refusal. Paths are untrusted input; the
 // shell and the Files app can write the workspace, so every component is checked with
-// lstat and no symlink is ever followed (CWE-22, CWE-59, CWE-73).
+// lstat and no symlink is ever followed (CWE-22, CWE-59, CWE-73). In Full access the user
+// lets the agent reach the whole app container instead: links are followed and `..` is
+// allowed, and only the resolved path must stay inside the container.
 import Foundation
 
 /// The folders a chat's file tools may touch: the project folder and the chat's session
@@ -46,17 +48,25 @@ public struct FileScope: Sendable, Equatable {
     /// The chat's session folder (its real path), where `display_image` keeps cards; nil
     /// when the chat has none.
     public let chatFolder: URL?
+    /// The app's container in Full access: any path inside it resolves. nil keeps the
+    /// tools in `roots`.
+    public let sandbox: Root?
 
-    init(roots: [Root], chatFolder: URL? = nil) {
+    /// Full access: paths anywhere in the app's container.
+    public var isFull: Bool { sandbox != nil }
+
+    init(roots: [Root], chatFolder: URL? = nil, sandbox: Root? = nil) {
         self.roots = roots
         self.chatFolder = chatFolder
+        self.sandbox = sandbox
     }
 
     /// The scope of a chat: `project` is the project path relative to `workspace`, `folder`
     /// the session folder (`chats/<name>` relative to the workspace for a saved chat, an
     /// absolute path for a temporary one). A folder that is missing or reached through a
-    /// link is left out; nil when nothing is left.
-    public init?(workspace: URL, project: String?, folder: String?) {
+    /// link is left out; nil when nothing is left. With `sandbox` (Full access) relative
+    /// paths of a chat without either start in the workspace.
+    public init?(workspace: URL, project: String?, folder: String?, sandbox: URL? = nil) {
         var roots: [Root] = []
         var chatFolder: URL?
         if let project, !project.isEmpty, let url = Self.folder(project, in: workspace) {
@@ -70,9 +80,14 @@ public struct FileScope: Sendable, Equatable {
                 if !root.path.isEmpty { chatFolder = URL(filePath: root.path, directoryHint: .isDirectory) }
             }
         }
+        let container = sandbox.map { Self.root($0, prefix: "") }.flatMap { $0.path.isEmpty ? nil : $0 }
+        if roots.isEmpty, container != nil, Self.kind(workspace) == .directory {
+            roots.append(Self.root(workspace, prefix: ""))
+        }
         guard !roots.isEmpty, roots.allSatisfy({ !$0.path.isEmpty }) else { return nil }
         self.roots = roots
         self.chatFolder = chatFolder
+        self.sandbox = container
     }
 
     private static func root(_ url: URL, prefix: String) -> Root {
@@ -85,9 +100,11 @@ public struct FileScope: Sendable, Equatable {
     /// Resolve `raw` for `intent`; `writing` marks an edit of an existing file (`.create`
     /// always writes). Throws `ToolFailure` with words for the model: a path outside the
     /// scope, with "..", through a link, of the wrong kind, anything in an `.ssh` folder, or a
-    /// write to a protected name (`.env*`, `.git`) or to the app's database.
+    /// write to a protected name (`.env*`, `.git`) or to the app's database. In Full access
+    /// only a path outside the container, of the wrong kind or a write to the database is.
     public func resolve(_ raw: String, for intent: Intent, writing: Bool = false) throws -> Target {
         try Self.checkText(raw)
+        if let sandbox { return try resolveAnywhere(raw, in: sandbox, for: intent, writing: writing) }
         let (root, rest) = try locate(raw)
         var parts: [String] = []
         for part in rest.split(separator: "/", omittingEmptySubsequences: true).map(String.init) where part != "." {
@@ -137,6 +154,77 @@ public struct FileScope: Sendable, Equatable {
             throw ToolFailure("\(shown) is outside the project and the chat's folder")
         }
         return Target(url: url, display: shown, exists: exists, root: root)
+    }
+
+    /// Full access: `raw` (absolute, or relative as in `locate`) with links followed and
+    /// `..` applied to the real folder it follows, as `cd -P` does; the result must be the
+    /// container or inside it. The database is never written.
+    private func resolveAnywhere(_ raw: String, in sandbox: Root, for intent: Intent, writing: Bool) throws -> Target {
+        let start: String
+        let rest: String
+        if raw.hasPrefix("/") {
+            (start, rest) = ("/", raw)
+        } else {
+            let (root, relative) = try locate(raw)
+            (start, rest) = (root.path, relative)
+        }
+        let parts = rest.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+        guard parts.count <= Self.maxComponents else { throw ToolFailure("the path is too deep") }
+        var path = start
+        var missing: [String] = []
+        for part in parts where part != "." {
+            // `path` is real, so its parent is too.
+            if missing.isEmpty, part == ".." {
+                path = (path as NSString).deletingLastPathComponent
+                continue
+            }
+            let next = Self.join(path, part)
+            if missing.isEmpty, Self.kind(URL(filePath: next)) != .missing {
+                guard let real = Self.real(next) else { throw ToolFailure("\(raw.prefix(200)) goes through a broken link") }
+                path = real
+            } else {
+                guard part != ".." else { throw ToolFailure("\(raw.prefix(200)) does not exist") }
+                missing.append(part)
+            }
+        }
+        let full = missing.reduce(path) { Self.join($0, $1) }
+        guard full == sandbox.path || full.hasPrefix(sandbox.path + "/") else {
+            throw ToolFailure("\(String(raw.prefix(200))) is outside the app's sandbox")
+        }
+        let shown = display(full)
+        if intent == .create || writing, full.split(separator: "/").map(String.init).contains(where: Self.isAppData) {
+            throw ToolFailure("the app's own database cannot be written: changing it while the app runs would break it")
+        }
+        let exists = missing.isEmpty
+        let url = URL(filePath: full, directoryHint: .notDirectory)
+        if exists {
+            switch Self.kind(url) {
+            case .directory:
+                guard intent == .folder else { throw ToolFailure("\(shown) is a folder, not a file") }
+            case .file:
+                guard intent != .folder else { throw ToolFailure("\(shown) is a file, not a folder") }
+            default:
+                throw ToolFailure("\(shown) is not a regular file")
+            }
+        } else {
+            guard intent == .create else { throw ToolFailure("\(shown) does not exist") }
+        }
+        let root = roots.first { full == $0.path || full.hasPrefix($0.path + "/") } ?? sandbox
+        return Target(url: url, display: shown, exists: exists, root: root)
+    }
+
+    /// How a resolved path is shown: relative to the scope's root that holds it, else whole.
+    private func display(_ path: String) -> String {
+        for root in roots where path == root.path || path.hasPrefix(root.path + "/") {
+            let relative = String(path.dropFirst(root.path.count)).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            if root.prefix.isEmpty { return relative.isEmpty ? "." : relative }
+            return relative.isEmpty ? root.prefix : root.prefix + "/" + relative
+        }
+        return path
+    }
+
+    private static func join(_ folder: String, _ name: String) -> String {
+        folder == "/" ? "/" + name : folder + "/" + name
     }
 
     /// Make the missing folders on the way to `target` (mode 0700), each checked again so

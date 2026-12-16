@@ -13,6 +13,12 @@ extension Engine {
         let root: String
         /// What the file tools may touch: the project and the chat's folder.
         let scope: FileScope?
+        /// The same with the app's container, for Full access; nil when the turn started
+        /// without it.
+        let fullScope: FileScope?
+        /// The chat had Full access when the turn started (`Engine.fullAccess` checks it is
+        /// still on).
+        let fullAccess: Bool
         /// Settings › Connectors for the web tools.
         let connectors: ConnectorSettings
         /// What the turn is sent with: provider, model, limits, switches and the full
@@ -93,6 +99,8 @@ extension Engine {
         var trimAt: Int
         /// The app's notes of the system text, the task board left out.
         var notes: [String] = []
+        /// The chat's mode is Full access.
+        var fullAccess = false
     }
 
     /// Check the provider and the window, make the session folder and plan the request;
@@ -119,10 +127,12 @@ extension Engine {
         let saved = chat > 0 ? folder : nil
         // The user's text (master prompt, mode, snippets, project and chat notes) comes
         // first; the app's notes always follow it (`SystemPrompt`).
+        let fullAccess = accessMode(chat: chat, store) == ToolGate.fullAccess
         var notes: [String] = []
         if let saved { notes.append(Self.folderNote(saved, inProject: project != nil)) }
         notes.append(Connectors.timeNote(dependencies.now()))
-        if unattended { notes.append(Self.unattendedNote) }
+        if fullAccess { notes.append(Self.fullAccessNote) }
+        if unattended { notes.append(fullAccess ? Self.unattendedFullNote : Self.unattendedNote) }
         let shared = notes
         // The board outlives summaries and relaunches: a turn starts by seeing it.
         let board = TaskBoard(try store.tasks(chat: chat))
@@ -131,7 +141,7 @@ extension Engine {
         }
         settings.prompt = SystemPrompt.compose(user: plan.prompt, notes: notes)
         return Prepared(history: history, settings: settings, key: key, project: project, folder: folder, trimAt: trimAt,
-                        notes: shared)
+                        notes: shared, fullAccess: fullAccess)
     }
 
     /// Start the provider call for `message` of `chat`.
@@ -139,9 +149,10 @@ extension Engine {
         serial += 1
         let serial = serial
         let provider = dependencies.provider
+        let mode = prepared.fullAccess ? ToolGate.fullAccess : ""
         var request = CompletionRequest(settings: prepared.settings, key: prepared.key, history: prepared.history,
                                         trimAt: prepared.trimAt,
-                                        tools: dependencies.tools.specs(prepared.settings, unattended: unattended))
+                                        tools: dependencies.tools.specs(prepared.settings, unattended: unattended, mode: mode))
         if let sources { request.enclosures = sources.enclosures(prepared.history, images: images) }
         // The provider's task does not keep the engine alive: without an engine there is
         // nobody to answer, and `deinit` cancels the call.
@@ -168,9 +179,10 @@ extension Engine {
         let task = Task { [weak self, request] in
             var request = request
             // MCP servers not listed since launch are listed now, so their tools are offered.
-            // An unattended run offers none of them (they are `.network`), so it lists nothing.
-            if !unattended { await tools.prepare(settings, services: services) }
-            request.tools = tools.specs(settings, unattended: unattended)
+            // An unattended run outside Full access offers none of them (they are `.network`),
+            // so it lists nothing.
+            if !unattended || !mode.isEmpty { await tools.prepare(settings, services: services) }
+            request.tools = tools.specs(settings, unattended: unattended, mode: mode)
             let result: Result<String, any Error>
             do {
                 result = .success(try await provider.complete(request, handlers: handlers))
@@ -184,7 +196,13 @@ extension Engine {
         let scope = dependencies.folders.flatMap {
             FileScope(workspace: $0.workspace, project: prepared.project?.path, folder: prepared.folder)
         }
+        let fullScope = prepared.fullAccess ? dependencies.folders.flatMap { folders in
+            folders.sandbox.flatMap {
+                FileScope(workspace: folders.workspace, project: prepared.project?.path, folder: prepared.folder, sandbox: $0)
+            }
+        } : nil
         turn = Turn(serial: serial, chat: chat, message: message, root: prepared.project?.path ?? saved ?? "", scope: scope,
+                    fullScope: fullScope, fullAccess: prepared.fullAccess,
                     connectors: prepared.settings.connectors, settings: prepared.settings, notes: prepared.notes,
                     trimAt: prepared.trimAt, unattended: unattended,
                     endpoint: prepared.settings.endpoint, model: prepared.settings.remoteModel, detail: detail,

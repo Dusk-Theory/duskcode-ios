@@ -21,10 +21,15 @@ public struct ToolContext: Sendable {
     public let agents: AgentRunner
     public let services: ToolServices
     public let now: @Sendable () -> Date
+    /// The chat runs in Full access: web_fetch may reach plain http, any port and the
+    /// user's own network. The file tools learn it from `scope` (`FileScope.isFull`).
+    public let fullAccess: Bool
 
     public init(chat: Int64, scope: FileScope? = nil, reads: ReadLedger = ReadLedger(), differ: any Differ,
                 board: TaskBoardAccess = .none, connectors: ConnectorSettings = .default, catalog: CatalogSettings = .default,
-                agents: AgentRunner = .none, services: ToolServices = .none, now: @escaping @Sendable () -> Date = { Date() }) {
+                agents: AgentRunner = .none, services: ToolServices = .none, now: @escaping @Sendable () -> Date = { Date() },
+                fullAccess: Bool = false) {
+        self.fullAccess = fullAccess
         self.chat = chat
         self.scope = scope
         self.reads = reads
@@ -49,19 +54,25 @@ public struct ToolContext: Sendable {
     public var stamp: Int64 { Int64((now().timeIntervalSince1970 * 1000).rounded()) }
 }
 
-/// What the app lends the tools: the Keychain (the Brave key of web_search) and the user's
-/// answer to a link the model offers (open_url).
+/// What the app lends the tools and the engine: the Keychain (the Brave key of web_search),
+/// the user's answer to a link the model offers (open_url) and the default access mode.
 public struct ToolServices: Sendable {
     public var secrets: any SecretStore
     public var openURL: @Sendable (_ url: URL, _ reason: String?) async -> OpenURLChoice
+    /// The access mode of a chat that has not chosen one, as the app keeps it where no
+    /// command can change it (a `CommandMode` raw value: "ask", "run" or "bypass"). Read at
+    /// each turn and each call, so a narrower default applies at once.
+    public var defaultAccess: @Sendable () -> String
 
     public init(secrets: any SecretStore,
-                openURL: @escaping @Sendable (_ url: URL, _ reason: String?) async -> OpenURLChoice) {
+                openURL: @escaping @Sendable (_ url: URL, _ reason: String?) async -> OpenURLChoice,
+                defaultAccess: @escaping @Sendable () -> String = { "ask" }) {
         self.secrets = secrets
         self.openURL = openURL
+        self.defaultAccess = defaultAccess
     }
 
-    /// No secrets, every link declined (tests, previews).
+    /// No secrets, every link declined, Manual approve (tests, previews).
     public static let none = ToolServices(secrets: MemorySecretStore(), openURL: { _, _ in .declined })
 }
 

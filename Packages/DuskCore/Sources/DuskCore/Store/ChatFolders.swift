@@ -21,13 +21,17 @@ public struct ChatFolders: Sendable {
 
     let workspace: URL
     let temporary: URL
+    /// The app's container: what the file tools may reach in Full access. nil keeps them in
+    /// the project and the chat's folder in every mode.
+    let sandbox: URL?
     let protect: @Sendable (URL) throws -> Void
 
     /// `protect` runs on every new temporary folder (the app sets its data protection class
     /// and excludes it from backup).
-    public init(workspace: URL, temporary: URL, protect: @escaping @Sendable (URL) throws -> Void = { _ in }) {
+    public init(workspace: URL, temporary: URL, sandbox: URL? = nil, protect: @escaping @Sendable (URL) throws -> Void = { _ in }) {
         self.workspace = workspace
         self.temporary = temporary
+        self.sandbox = sandbox
         self.protect = protect
     }
 

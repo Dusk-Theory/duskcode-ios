@@ -90,10 +90,11 @@ public struct ToolCatalog: Sendable {
     }
 
     /// The tools of a turn; an unattended one gets only those `ToolGate` lets run without
-    /// anyone there, so never a source's (MCP tools are `.network`).
-    public func specs(_ settings: Settings, origin: Origin? = nil, unattended: Bool = false) -> [ToolSpec] {
+    /// anyone there in the chat's access `mode`: outside Full access never a source's (MCP
+    /// tools are `.network`).
+    public func specs(_ settings: Settings, origin: Origin? = nil, unattended: Bool = false, mode: String = "") -> [ToolSpec] {
         offered(settings, origin: origin)
-            .filter { !unattended || ToolGate.decide($0.access, mode: "", unattended: true) == .allow }
+            .filter { !unattended || ToolGate.decide($0.access, mode: mode, unattended: true) == .allow }
             .map { ToolSpec(name: $0.name, description: $0.description(for: settings), schema: $0.schema) }
     }
 
