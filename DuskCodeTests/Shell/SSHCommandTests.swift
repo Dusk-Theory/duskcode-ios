@@ -4,7 +4,8 @@
 // TEST_RUNNER_DUSK_SSHD_DIR, a folder with `client` (a key the server accepts), `other` (one it
 // refuses), `locked` (one it accepts, encrypted with the passphrase `SSHServer.passphrase`),
 // `host2_ed25519.pub` (not the server's host key) and `remote.txt`;
-// TEST_RUNNER_DUSK_SSHD_PLAIN_PORT names a second server on the same keys without SFTP.
+// TEST_RUNNER_DUSK_SSHD_PLAIN_PORT names a second server on the same keys without SFTP. The
+// tests fail logins on purpose: the servers need `PerSourcePenalties no`.
 //
 // The tests change the workspace's ~/.ssh/known_hosts, the file the clients are pinned to, and
 // put it back afterwards.
@@ -111,13 +112,13 @@ struct SSHCommandTests {
                 try await withFolder { folder in
                     let key = try server.copyKey("locked", to: folder)
                     let output = try await run("ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked",
-                                               in: folder, requester: .agent)
+                                               in: folder, requester: .agent(turn: 1))
                     #expect(output.code == 0, "\(output.text)")
                     #expect(output.stdout == "unlocked\n")
                     #expect(!output.text.contains(SSHServer.passphrase))
                     let prompt = try #require(presenter.shown.first)
                     #expect(presenter.shown.count == 1)
-                    #expect(prompt.requester == .agent)
+                    #expect(prompt.requester == .agent(turn: 1))
                     #expect(prompt.program == "ssh")
                     #expect(prompt.destination == "\(server.user)@127.0.0.1:\(server.port)")
                     #expect(prompt.text.hasPrefix("Enter passphrase for key"), "\(prompt.text)")
@@ -127,7 +128,8 @@ struct SSHCommandTests {
         }
     }
 
-    /// Cancel in the sheet ends ssh at once, with one line, and the shell stays usable.
+    /// Cancel in the sheet ends ssh at once, saying the user declined, and the shell stays
+    /// usable. After two declines the turn asks no more for that destination.
     @Test func aCancelledPassphraseEndsSSH() async throws {
         let server = try SSHServer()
         let presenter = FakePromptPresenter(.cancel)
@@ -136,13 +138,36 @@ struct SSHCommandTests {
                 try await withFolder { folder in
                     let key = try server.copyKey("locked", to: folder)
                     let started = Date()
-                    let output = try await run("ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked",
-                                               in: folder, requester: .user)
+                    let command = "ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked"
+                    let output = try await run(command, in: folder, requester: .agent(turn: 42))
                     #expect(Date().timeIntervalSince(started) < 10)
                     #expect(output.code == 255)
-                    #expect(output.stderr.contains("The question was cancelled"), "\(output.stderr)")
+                    #expect(output.stderr.contains("The user declined to answer"), "\(output.stderr)")
                     #expect(presenter.shown.count == 1)
                     #expect(try await run("echo next", in: folder).stdout == "next\n")
+                    _ = try await run(command, in: folder, requester: .agent(turn: 42))
+                    let flooded = try await run(command, in: folder, requester: .agent(turn: 42))
+                    #expect(flooded.code == 255)
+                    #expect(flooded.stderr.contains("The user declined to answer"), "\(flooded.stderr)")
+                    #expect(presenter.shown.count == 2)
+                }
+            }
+        }
+    }
+
+    /// The agent's command has a 1 s limit; the user takes longer to type. The limit waits.
+    @Test func theTimeLimitWaitsWhileTheUserTypes() async throws {
+        let server = try SSHServer()
+        let presenter = FakePromptPresenter(.answerAfter(SSHServer.passphrase, seconds: 2.5))
+        try await withPresenter(presenter) {
+            try await server.withKnownHosts(nil) { _ in
+                try await withFolder { folder in
+                    let key = try server.copyKey("locked", to: folder)
+                    let request = ShellRequest(command: "ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked",
+                                               cwd: folder, timeout: 1, requester: .agent(turn: 1))
+                    let output = try await shell.run(request)
+                    #expect(output.code == 0, "\(output.text)")
+                    #expect(output.stdout == "unlocked\n")
                 }
             }
         }
@@ -157,7 +182,7 @@ struct SSHCommandTests {
                 try await withFolder { folder in
                     let key = try server.copyKey("locked", to: folder)
                     let request = ShellRequest(command: "ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked",
-                                               cwd: folder, timeout: 30, requester: .agent)
+                                               cwd: folder, timeout: 30, requester: .agent(turn: 1))
                     let task = Task { [shell] in try await shell.run(request) }
                     try await presenter.waitUntilShown()
                     task.cancel()

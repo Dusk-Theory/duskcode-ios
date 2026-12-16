@@ -26,10 +26,14 @@ struct ShellRequest: Sendable, Equatable {
 enum ShellRequester: Sendable, Equatable {
     /// The user: a typed line, a code block, the file check.
     case user
-    /// The model, in a turn the user watches.
-    case agent
+    /// The model, in turn `turn` (the user message it answers) that the user watches.
+    case agent(turn: Int64)
     /// Nobody watches (a schedule, a shortcut, a test): never ask.
     case unattended
+
+    var isAgent: Bool {
+        if case .agent = self { true } else { false }
+    }
 }
 
 /// Something a running command reports before it ends.

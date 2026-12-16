@@ -11,6 +11,7 @@ enum SSHPromptBridge {
     static let answered: Int32 = 0
     static let cancelled: Int32 = 1
     static let nobody: Int32 = 2
+    static let declined: Int32 = 3
 
     /// Longest C string read from the client: more than any text the sheet shows.
     static let readLimit = 4096
@@ -26,6 +27,7 @@ enum SSHPromptBridge {
         switch outcome {
         case .answered: return answered
         case .cancelled: return cancelled
+        case .declined: return declined
         case .nobody: return nobody
         }
     }

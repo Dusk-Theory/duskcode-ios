@@ -30,7 +30,7 @@ struct SSHPromptSheet: View {
                             .font(Dusk.text(14)).foregroundStyle(Dusk.mint)
                     }
                 } footer: {
-                    Text(verbatim: uiString(prompt.requester == .agent ? "ssh_prompt_agent_private" : "ssh_prompt_private",
+                    Text(verbatim: uiString(prompt.requester.isAgent ? "ssh_prompt_agent_private" : "ssh_prompt_private",
                                             table: .terminal))
                 }
                 Section {
@@ -73,7 +73,7 @@ struct SSHPromptSheet: View {
     }
 
     private var asker: String {
-        uiString(prompt.requester == .agent ? "ssh_prompt_agent" : "ssh_prompt_user", table: .terminal, prompt.program)
+        uiString(prompt.requester.isAgent ? "ssh_prompt_agent" : "ssh_prompt_user", table: .terminal, prompt.program)
     }
 
     private func send() {
@@ -130,7 +130,7 @@ final class SSHPromptWindow: SSHPromptPresenter, @unchecked Sendable {
         root.present(sheet, animated: true)
         self.window = window
         shown = prompt.id
-        AppLog.log(.info, .shell, "\(prompt.program) asks the user (\(prompt.requester == .agent ? "agent" : "user") command)")
+        AppLog.log(.info, .shell, "\(prompt.program) asks the user (\(prompt.requester.isAgent ? "agent" : "user") command)")
     }
 
     @MainActor private func dismiss(_ id: UUID) {

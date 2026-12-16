@@ -195,9 +195,15 @@ control and format characters removed and at most 300 characters, since a
 keyboard-interactive server writes it. The client's thread waits (`SSHPromptBroker`) with
 thread cancellation disabled, so the answer is copied into its stack buffer, which
 `read_passphrase()` wipes with `explicit_bzero` after `xstrdup`; the app's copy is
-`SecretBytes`, wiped with `memset_s`. Cancel, the time limit (120 s) or a stop of the run
-(`IOSSystemShell` cancels the question before `ios_kill()`) ends the client with "The
-question was cancelled; no answer was sent." A request nobody watches
+`SecretBytes`, wiped with `memset_s`. The command's own time limit stands still while the
+sheet is open (`ShellDeadline`); the question has its own of 120 s. Cancel in the sheet ends
+the client with "The user declined to answer; no answer was sent."; after two declines of
+one destination in a turn of the agent (or one command of the user) the client gets that
+answer at once, without a sheet. The question's time limit or a stop of the run
+(`IOSSystemShell` cancels the question before `ios_kill()`) ends it with "The question was
+cancelled; no answer was sent." Without `dusk_ssh_prompt` the client asks nothing and ends
+too ("Cannot ask the user"): it never falls back to the tty and an empty password. The
+symbol is exported from the app's executable in Release (`nm -gU`). A request nobody watches
 (`ShellRequester.unattended`: the default of `ShellRequest`, used for schedules, shortcuts
 and tests) is never asked: its clients get `-o BatchMode=yes` first, and a question that
 comes anyway (ssh-keygen) is answered as upstream does, from the tty `/dev/null`.

@@ -278,10 +278,10 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         }
         InteractiveMode.set(false)
 
-        let timer = DispatchWorkItem { run.stop(.timeout) }
-        DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(max(1, request.timeout)), execute: timer)
-        // Before the run can be stopped: a stop cancels the questions of this request.
-        SSHPromptBroker.shared.begin(request.requester)
+        let deadline = ShellDeadline(seconds: max(1, request.timeout)) { run.stop(.timeout) }
+        // Before the run can be stopped: a stop cancels the questions of this request, and
+        // the time limit stands still while one is open.
+        SSHPromptBroker.shared.begin(request.requester, deadline: deadline)
         run.begin()
 
         let streams = LineStreams(stdin: stdinFile, stdout: stdoutFile, stderr: stderrFile)
@@ -301,7 +301,7 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         thread_stdout = nil
         thread_stderr = nil
         finish(run, readers, pythonAbandoned: pythonAbandoned)
-        timer.cancel()
+        deadline.cancel()
         FileManager.default.changeCurrentDirectoryPath(home.path(percentEncoded: false))
         // Also after the request: the app itself reads the environment and umask between
         // requests (NSTemporaryDirectory() follows TMPDIR, new files get the umask).

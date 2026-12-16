@@ -10,12 +10,12 @@ import Testing
     @Test func anAnswerReachesTheClientsBufferAndIsWiped() async throws {
         let presenter = FakePromptPresenter(.answer("s3cret pass"))
         let broker = SSHPromptBroker(presenter: presenter)
-        broker.begin(.agent)
+        broker.begin(.agent(turn: 1))
         let result = await ask(broker)
         #expect(result.status == SSHPromptBridge.answered)
         #expect(result.answer == Array("s3cret pass".utf8))
         let prompt = try #require(presenter.shown.first)
-        #expect(prompt.requester == .agent)
+        #expect(prompt.requester == .agent(turn: 1))
         #expect(prompt.program == "ssh")
         #expect(prompt.destination == "some@10.100.10.82")
         #expect(prompt.text == "some@10.100.10.82's password:")
@@ -37,12 +37,12 @@ import Testing
         #expect(prompt.destination == nil)
     }
 
-    @Test func aCancelFailsTheQuestionAndWritesNothing() async {
+    @Test func aCancelIsADeclineAndWritesNothing() async {
         let presenter = FakePromptPresenter(.cancel)
         let broker = SSHPromptBroker(presenter: presenter)
-        broker.begin(.agent)
+        broker.begin(.agent(turn: 1))
         let result = await ask(broker)
-        #expect(result.status == SSHPromptBridge.cancelled)
+        #expect(result.status == SSHPromptBridge.declined)
         #expect(result.answer.isEmpty)
         #expect(result.untouched)
     }
@@ -50,7 +50,7 @@ import Testing
     @Test func nobodyAnsweringInTimeCancelsAndClosesTheSheet() async throws {
         let presenter = FakePromptPresenter(.silent)
         let broker = SSHPromptBroker(presenter: presenter, timeout: .milliseconds(200))
-        broker.begin(.agent)
+        broker.begin(.agent(turn: 1))
         let started = Date()
         let result = await ask(broker)
         #expect(result.status == SSHPromptBridge.cancelled)
@@ -89,7 +89,7 @@ import Testing
         #expect(await ask(broker).status == SSHPromptBridge.nobody)
         broker.begin(.unattended)
         #expect(await ask(broker).status == SSHPromptBridge.nobody)
-        broker.begin(.agent)
+        broker.begin(.agent(turn: 1))
         broker.end()
         #expect(await ask(broker).status == SSHPromptBridge.nobody)
         #expect(presenter.shown.isEmpty)
@@ -98,11 +98,65 @@ import Testing
     @Test func anAnswerTooLongForTheBufferIsNotCut() async throws {
         let presenter = FakePromptPresenter(.answer("0123456789"))
         let broker = SSHPromptBroker(presenter: presenter)
-        broker.begin(.agent)
+        broker.begin(.agent(turn: 1))
         let result = await ask(broker, size: 8)
         #expect(result.status == SSHPromptBridge.cancelled)
         #expect(result.untouched)
         #expect(try #require(presenter.secrets.first).isWiped)
+    }
+
+    /// Two declines of one destination in a turn: the turn asks no more for it, without a
+    /// sheet. Another destination, and the next turn, are asked again.
+    @Test func aDestinationDeclinedTwiceIsNotAskedAgainInTheTurn() async {
+        let presenter = FakePromptPresenter(.cancel)
+        let broker = SSHPromptBroker(presenter: presenter)
+        broker.begin(.agent(turn: 7))
+        #expect(await ask(broker).status == SSHPromptBridge.declined)
+        broker.end()
+        broker.begin(.agent(turn: 7))
+        #expect(await ask(broker).status == SSHPromptBridge.declined)
+        #expect(await ask(broker).status == SSHPromptBridge.declined)
+        #expect(presenter.shown.count == 2)
+        broker.end()
+        broker.begin(.agent(turn: 7))
+        #expect(await ask(broker).status == SSHPromptBridge.declined)
+        #expect(presenter.shown.count == 2)
+        #expect(await ask(broker, destination: "other@host").status == SSHPromptBridge.declined)
+        #expect(presenter.shown.count == 3)
+        // The next turn asks again.
+        broker.end()
+        broker.begin(.agent(turn: 8))
+        #expect(await ask(broker).status == SSHPromptBridge.declined)
+        #expect(presenter.shown.count == 4)
+    }
+
+    /// The request's time limit stands still while the sheet is open.
+    @Test func theTimeLimitWaitsForTheUser() async throws {
+        let presenter = FakePromptPresenter(.answerAfter("late but fine", seconds: 1.5))
+        let broker = SSHPromptBroker(presenter: presenter)
+        let fired = Flag()
+        let deadline = ShellDeadline(seconds: 1) { fired.set() }
+        defer { deadline.cancel() }
+        broker.begin(.agent(turn: 1), deadline: deadline)
+        let result = await ask(broker)
+        #expect(result.status == SSHPromptBridge.answered)
+        #expect(!fired.isSet)
+    }
+
+    @Test func aDeadlineFiresOnceAndNotWhilePaused() async throws {
+        let fired = Flag()
+        let deadline = ShellDeadline(seconds: 1) { fired.set() }
+        deadline.pause()
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(!fired.isSet)
+        deadline.resume()
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(fired.isSet)
+        let cancelled = Flag()
+        let stopped = ShellDeadline(seconds: 1) { cancelled.set() }
+        stopped.cancel()
+        try await Task.sleep(for: .milliseconds(1300))
+        #expect(!cancelled.isSet)
     }
 
     @Test func remoteTextIsShownAsOnePlainLine() {
@@ -173,7 +227,7 @@ private func withOptionalCString<T>(_ text: String?, _ body: (UnsafePointer<CCha
 
 /// The sheet's stand-in: answers, cancels or stays silent, and records what it was shown.
 final class FakePromptPresenter: SSHPromptPresenter, @unchecked Sendable {
-    enum Behavior { case answer(String), cancel, silent }
+    enum Behavior { case answer(String), answerAfter(String, seconds: Double), cancel, silent }
 
     private let behavior: Behavior
     private let lock = NSLock()
@@ -199,6 +253,10 @@ final class FakePromptPresenter: SSHPromptPresenter, @unchecked Sendable {
             let secret = SecretBytes(text)
             lock.withLock { _secrets.append(secret) }
             DispatchQueue.global().async { reply(.answer(secret)) }
+        case .answerAfter(let text, let seconds):
+            let secret = SecretBytes(text)
+            lock.withLock { _secrets.append(secret) }
+            DispatchQueue.global().asyncAfter(deadline: .now() + seconds) { reply(.answer(secret)) }
         case .cancel:
             DispatchQueue.global().async { reply(.cancel) }
         case .silent:
@@ -216,4 +274,13 @@ final class FakePromptPresenter: SSHPromptPresenter, @unchecked Sendable {
         }
         try #require(!shown.isEmpty)
     }
+}
+
+/// A flag set from another thread.
+final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+
+    var isSet: Bool { lock.withLock { value } }
+    func set() { lock.withLock { value = true } }
 }

@@ -80,7 +80,7 @@ final class Console {
         let terminal = terminal
         let folder = request?.root ?? root
         let source: Source = request == nil ? .user : .agent
-        let requester: ShellRequester = request.map { $0.unattended ? .unattended : .agent } ?? .user
+        let requester: ShellRequester = request.map { $0.unattended ? .unattended : .agent(turn: $0.message) } ?? .user
         if let refusal = InteractiveCommand.refusal(text) {
             let message = Self.interactiveHint(refusal)
             let refused = Execution(command: text, output: message, root: folder, text: message)
