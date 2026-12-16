@@ -1,0 +1,180 @@
+Duskcode: the shell's descriptors 3-9 are its own. Commands are threads of the app and
+share its descriptor table, so `exec 5>&-` closed one of the app's descriptors (its
+database, a log, a socket) for good and `exec 5>file` pointed it at the agent's file.
+On iOS, 3-9 now name private close-on-exec descriptors (>= 10) that only the shell's
+redirections use: `cmd 3>&1 1>&2 2>&3` still swaps the streams, `>&12` is refused, and
+the descriptors close with the shell's thread, also when it is cancelled.
+
+--- a/src/redir.c
++++ b/src/redir.c
+@@ -74,6 +74,9 @@
+ struct redirtab {
+ 	struct redirtab *next;
+ 	int renamed[10];
++#if TARGET_OS_IPHONE
++	int vsaved[10];		/* the private descriptors 3-9 stood for before */
++#endif
+ };
+ 
+ 
+@@ -93,8 +96,98 @@
+ STATIC void dupredirect(union node *, int);
+ #endif
+ STATIC int openhere(union node *);
++
++#if TARGET_OS_IPHONE
++/*
++ * Commands are threads of the app and share its descriptors: a real dup2()
++ * or close() on 3-9 would reach the app's own (its database, a socket). So
++ * this shell's 3-9 are virtual: each names a private descriptor (>= 10,
++ * close-on-exec) that only the shell's own redirections use, as in
++ * `cmd 3>&1 1>&2 2>&3`. A command cannot write to them by number.
++ */
++#include <pthread.h>
++
++static pthread_key_t vfd_key;
++static pthread_once_t vfd_once = PTHREAD_ONCE_INIT;
++
++/* The shell's thread ended (also when cancelled): its descriptors go with it. */
++static void vfd_release(void *table)
++{
++	int *t = table;
++	int i;
++
++	for (i = 0; i < 10; i++)
++		if (t[i] >= 0)
++			close(t[i]);
++	free(t);
++}
++
++static void vfd_make_key(void)
++{
++	pthread_key_create(&vfd_key, vfd_release);
++}
++
++/* This shell's table: script descriptor -> private descriptor, -1 if closed. */
++static int *vfd_table(void)
++{
++	int *t;
++	int i;
++
++	pthread_once(&vfd_once, vfd_make_key);
++	t = pthread_getspecific(vfd_key);
++	if (!t) {
++		t = malloc(10 * sizeof(*t));
++		if (!t)
++			sh_error("Out of space");
++		for (i = 0; i < 10; i++)
++			t[i] = -1;
++		pthread_setspecific(vfd_key, t);
++	}
++	return t;
++}
++
++/* The real descriptor behind script descriptor `fd`, or -1. */
++static int vfd_source(int fd)
++{
++	FILE *stream = NULL;
++
++	switch (fd) {
++	case 0: stream = thread_stdin; break;
++	case 1: stream = thread_stdout; break;
++	case 2: stream = thread_stderr; break;
++	default:
++		return fd < 10 ? vfd_table()[fd] : -1;
++	}
++	return stream ? fileno(stream) : -1;
++}
+ 
++/* Redirect script descriptor 3-9: `f` is what openredirect() returned. */
++static void vredirect(union node *n, int f, struct redirtab *sv)
++{
++	int *t = vfd_table();
++	int fd = n->nfile.fd;
++	int dup = n->nfile.type == NTOFD || n->nfile.type == NFROMFD;
++	int nfd = -1;
++	int src, err;
+ 
++	if (f >= 0) {
++		src = dup ? vfd_source(f) : f;
++		nfd = src < 0 ? -1 : fcntl(src, F_DUPFD_CLOEXEC, 10);
++		err = src < 0 ? EBADF : errno;
++		if (!dup)
++			close(f);
++		if (nfd < 0)
++			sh_error("%d: %s", dup ? f : fd, strerror(err));
++	}
++	if (sv && sv->vsaved[fd] == EMPTY)
++		sv->vsaved[fd] = t[fd];
++	else if (t[fd] >= 0)
++		close(t[fd]);
++	t[fd] = nfd;
++}
++#endif
++
++
+ static unsigned update_closed_redirs(int fd, int nfd)
+ {
+ 	unsigned val = closed_redirs;
+@@ -146,6 +239,12 @@
+ 			continue;
+ 
+ 		fd = n->nfile.fd;
++#if TARGET_OS_IPHONE
++		if (fd > 2) {
++			vredirect(n, newfd, sv);
++			continue;
++		}
++#endif
+ 		
+ 		// This block could cause the program to close stdout (fd = 1). 
+ 		if (sv) {
+@@ -286,9 +385,13 @@
+ 		if (f >= 0) {
+ #if TARGET_OS_IPHONE
+ 			int owned = 0;
+-			if (f == 0) f = fileno(thread_stdin);
+-			else if (f == 1) f = fileno(thread_stdout);
+-			else if (f == 2) f = fileno(thread_stderr);
++			int asked = f;
++			f = vfd_source(asked);
++			if (f < 0) {
++				f = asked;
++				err = EBADF;
++				goto err;
++			}
+ 			if (fd <= 2 && f > 2) {
+ 				int g = fcntl(f, F_DUPFD_CLOEXEC, 10);
+ 				if (g < 0) {
+@@ -395,6 +498,17 @@
+ 	for (i = 0 ; i < 10 ; i++) {
+ 		int closed;
+ 
++#if TARGET_OS_IPHONE
++		if (rp->vsaved[i] != EMPTY) {
++			int *t = vfd_table();
++			int keep = drop ? t[i] : rp->vsaved[i];
++			int gone = drop ? rp->vsaved[i] : t[i];
++
++			if (gone >= 0)
++				close(gone);
++			t[i] = keep;
++		}
++#endif
+ 		if (rp->renamed[i] == EMPTY)
+ 			continue;
+ 
+@@ -542,8 +656,12 @@
+ 	sv = ckmalloc(sizeof (struct redirtab));
+ 	sv->next = q;
+ 	redirlist = sv;
+-	for (i = 0; i < 10; i++)
++	for (i = 0; i < 10; i++) {
+ 		sv->renamed[i] = EMPTY;
++#if TARGET_OS_IPHONE
++		sv->vsaved[i] = EMPTY;
++#endif
++	}
+ 
+ out:
+ 	return q;

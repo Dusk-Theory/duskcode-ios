@@ -101,8 +101,8 @@ Counts are as of 2026-12-15, from OSV (`api.osv.dev/v1/query`) and NVD (CVE API 
 | libssh2 | 1.11.0. NVD: 10 (CVE-2023-48795 Terrapin, CVE-2025-15661, CVE-2026-7598, CVE-2026-55199, CVE-2026-58050, CVE-2026-58051, CVE-2026-66032..66035). OSV: 13. Also affected by CVE-2026-55200 (out-of-bounds write in `ssh2_transport_read()`): NVD lists only 1.11.1, but OSV's range starts at the 1.11.0 release commit `1c3f1b7`. | Commit `62acd79` (2026-12-14) of the main branch, 678 commits after the CVE-2026-55200 fix `97acf3d`. OSV commit query: 0. The latest release, 1.11.1, still has these CVEs, fixed only on the main branch, so a pinned commit is used until 1.11.2 is released. |
 | curl | 8.1.2. NVD: 41, OSV: 61, including CVE-2023-38545 (SOCKS5 heap overflow) and CVE-2023-38546. | 8.24.0. OSV: 0, NVD: 0. |
 | libarchive (inside `tar`) | 2.8.3 (2010). NVD: 47, 19 high (for example CVE-2016-1541, CVE-2019-18408, CVE-2021-31566, CVE-2024-48615, CVE-2025-5914). | 3.8.11. OSV: 0, NVD: 0. |
-| ios_system, files, shell, text, awk | 3.0.6, ports of Apple's BSD commands. OSV: 0; no NVD product. | Commit `14db4f1` of the main branch, built from source with four patches (see How the source builds match ios_system). Not yet queried by commit; no NVD product. wasm3 `0e791b3`: not yet queried. |
-| dash | a-Shell's Auxiliary build (2023). | dash_iOS `9da628f` (dash 0.5.12), built from source with three patches. Not yet queried. |
+| ios_system, files, shell, text, awk | 3.0.6, ports of Apple's BSD commands. OSV: 0; no NVD product. | Commit `14db4f1` of the main branch, built from source with five patches (see How the source builds match ios_system). Not yet queried by commit; no NVD product. |
+| dash | a-Shell's Auxiliary build (2023). | dash_iOS `9da628f` (dash 0.5.12), built from source with five patches. Not yet queried. |
 | OpenSSH | Not shipped. ios_system's `ssh_cmd` is OpenSSH 8.5 against the OpenSSL 1.1 API and does not load with OpenSSL 3. | 10.6p2, the current portable release. OSV (commit `d449e662`, tag `V_10_6_P2`): 0. NVD (`virtualMatchString` 10.6:p2): 2 matches, CVE-2016-0777 and CVE-2016-0778, whose configurations list only 5.x to 7.1; neither applies. |
 | Lua | Not shipped (a-Shell's lua is not in ios_system 3.0.6). | 5.4.9, the current release. OSV (commit `312b9ef`, tag `v5.4.9`): 0. NVD: 10 matches, all for named older versions (5.1 to 5.4.3, for example CVE-2020-15888 in 5.4.0, CVE-2021-44647 in 5.4.3); none applies. |
 | Vim, xxd | Not shipped. The ios_system/a-Shell fork is Vim 8.2.5172 (June 2022). OSV (commit `c19f1a34`, tag `v8.2.5172`): 137. | 9.2.1523, the latest tag. OSV (commit `70af076f`): 0. NVD: 14 matches, all for named older versions (5.0 to 9.1.0000, for example CVE-2023-3896 in 9.0.1367, CVE-2025-9389 in 9.1.0000); none applies. Vim takes many patches a week; security fixes land as new patch numbers, so update the pin regularly. |
@@ -171,6 +171,12 @@ explained at its top:
 - `patches/dash-9da628f-fresh-run.patch`: each run of dash starts without the aliases,
   functions, hashed commands and traps of the previous one (they are process globals, and
   dash stays loaded).
+- `patches/ios_system-14db4f1-without-webassembly.patch`: no WebAssembly runtime and no
+  launch of `.wasm` files (see Commands).
+- `patches/dash-9da628f-private-descriptors.patch`: the shell's descriptors 3-9 are private
+  descriptors of the shell's thread, not the app's (Descriptors, below).
+- `patches/dash-9da628f-script-only-builtins.patch`: `ulimit` shows limits and sets none,
+  and a `trap` stays the script's: it never installs a signal handler of the app.
 - `patches/dash-9da628f-unstarted-command-streams.patch`: a command that never starts (not
   found) closes the streams its redirections opened; `missing 2>&1` twice in a line kept the
   output open and the line never ended.
@@ -361,11 +367,17 @@ without them it stops with "no system rules (sys.mk)".
 
 `pkg` records a package in `~/Documents/.pkg`, and the package's own script puts its
 commands in `~/Documents/bin` or `~/Library/bin`. Most of a-Shell's packages are WebAssembly
-and run with wasm3 (see Commands); shell and Perl packages run too.
+and do not run here; shell and Perl packages do (`checkbashisms`, `pkgInstallsAScriptPackage`).
 
 Descriptors: a-Shell's release dash saved a standard descriptor before each redirection and
 never closed the copy, so every `>` leaked one descriptor of the app. dash_iOS closes them,
 and the app no longer closes anything after a line (`redirectionsLeakNoDescriptors`).
+Commands are threads of the app and share its descriptor table, so a real `dup2()` or
+`close()` on 3-9 reached the app's own descriptors (SQLite, logs, sockets): `exec 5>&-`
+closed one for good. The shell's 3-9 are virtual instead: each names a private close-on-exec
+descriptor (10 or more) that only the shell's redirections use, closed with the shell's
+thread, also when it is cancelled. `cmd 3>&1 1>&2 2>&3`, `exec 4>file` and `exec 6<file`
+work as usual; a command cannot write to 3-9 by number (`DashContainmentTests`).
 
 Stop and the time limit: `ios_kill()` reaches only a command ios_system started for the
 app, not those dash starts. `IOSSystemShell.stopLine()` cancels the thread of the line's

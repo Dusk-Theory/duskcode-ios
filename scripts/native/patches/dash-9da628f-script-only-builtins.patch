@@ -1,0 +1,46 @@
+Duskcode: no builtin changes the whole app. Commands are threads of the app, so `ulimit`
+set the app's resource limits (`ulimit -t 1` ended it) and `trap` installed signal
+handlers for the whole app that outlived the shell (`trap '' INT` ignored every Ctrl-C,
+clearing a trap left SIGINT at its default, which ends the app). On iOS `ulimit` shows the
+limits and sets none, and a trap is the script's own: `trap` lists it and EXIT runs it, but
+the app's signal handlers stay as a run without traps leaves them.
+
+--- a/src/miscbltin.c
++++ b/src/miscbltin.c
+@@ -498,6 +498,13 @@
+ 	}
+ 
+ 	getrlimit(l->cmd, &limit);
++#if TARGET_OS_IPHONE
++	/*
++	 * Commands are threads of the app: a limit would be the whole app's
++	 * (`ulimit -t 1` ended it). Show the limit, never set it.
++	 */
++	set = 0;
++#endif
+ 	if (set) {
+ 		if (how & HARD)
+ 			limit.rlim_max = val;
+--- a/src/trap.c
++++ b/src/trap.c
+@@ -208,7 +208,19 @@
+ 
+ 	lvforked = vforked;
+ 
+-	if ((t = trap[signo]) == NULL)
++#if TARGET_OS_IPHONE
++	/*
++	 * Commands are threads of the app: a handler set here is the whole app's
++	 * and outlives this shell (`trap '' INT` would ignore every Ctrl-C, and
++	 * clearing a trap set SIG_DFL, so the next SIGINT ended the app). A trap
++	 * stays the script's: `trap` lists it and EXIT runs it, but the app's
++	 * handlers stay as a run without traps leaves them.
++	 */
++	t = NULL;
++#else
++	t = trap[signo];
++#endif
++	if (t == NULL)
+ 		action = S_DFL;
+ 	else if (*t != '\0')
+ 		action = S_CATCH;
