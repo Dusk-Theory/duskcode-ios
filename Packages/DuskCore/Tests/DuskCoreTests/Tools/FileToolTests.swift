@@ -318,8 +318,19 @@ private func run(_ tool: some AgentTool, _ json: String, _ context: ToolContext)
     #expect(w.read("Documents/.ssh/config") == "Host nas\n  User me\n")
     _ = try await run(WriteFileTool(), #"{"path":"../.ssh/known_hosts","content":"nas ssh-ed25519 AAAA\n"}"#, context)
     #expect(w.read("Documents/.ssh/known_hosts") == "nas ssh-ed25519 AAAA\n")
+    // Search skips .ssh in every mode; a key file anywhere is never read out.
     let found = try await run(SearchFilesTool(), #"{"query":"User me","path":".."}"#, context)
-    #expect(found.text.contains(".ssh/config:2"))
+    #expect(!found.text.contains(".ssh/config"))
+    let key = "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gt\n"
+        + "QyNTUxOQAAACDzYB1sDp2w7qkQnGCq4sNjmKCDHnmLV4IabWxVLm0g0wAAAJg2Y3TlNmN0\n-----END OPENSSH PRIVATE KEY-----\n"
+    _ = try await run(WriteFileTool(), "{\"path\":\"../.ssh/id_ed25519\",\"content\":\(String(reflecting: key))}", context)
+    try w.write("Documents/demo/deploy_key", key)
+    for json in [#"{"path":"../.ssh/id_ed25519"}"#, #"{"path":"deploy_key","offset":2,"limit":1}"#] {
+        let page = try await run(ReadFileTool(), json, context)
+        #expect(page.text.hasSuffix(KeyRedaction.placeholder) && !page.text.contains("QyNTUxOQ"))
+    }
+    let grep = try await run(SearchFilesTool(), #"{"query":"QyNTUxOQ"}"#, context)
+    #expect(grep.text == "deploy_key: \(KeyRedaction.placeholder)")
     // The same calls outside Full access are refused.
     let limited = w.context()
     for (tool, json) in [(ReadFileTool() as any AgentTool, #"{"path":"../.ssh/config"}"#),

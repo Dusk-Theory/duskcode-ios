@@ -54,10 +54,48 @@ private let openSSH = "-----BEGIN OPENSSH PRIVATE KEY-----\n\(body)\n-----END OP
     #expect(redacted.contains("Public-Lines: 2\nAAAAC3NzaC1lZDI1NTE5AAAAIPNgHWwOnbDuqRCcYKri"))
 }
 
+@Test func numberedGrepAndDiffLinesAreKeyLines() {
+    // A page of read_file that starts after the BEGIN line.
+    let page = "    12\tQyNTUxOQAAACDzYB1sDp2w7qkQnGCq4sNjmKCDHnmLV4Ia\n    13\tbWxVLm0g0wAAAJg2Y3TlNmN0AAAAC3NzaC1lZDI1NTE5\n"
+        + "    14\t-----END OPENSSH PRIVATE KEY-----\n    15\tdone"
+    #expect(KeyRedaction.redact(page) == "[private key redacted]\n    15\tdone")
+    let grep = "id:3:QyNTUxOQAAACDzYB1sDp2w7qkQnGCq4sNjmKCDHnmLV4Ia\nid:4:-----END RSA PRIVATE KEY-----"
+    #expect(KeyRedaction.redact(grep) == "[private key redacted]")
+    let diff = "@@ -1,3 +0,0 @@\n-QyNTUxOQAAACDzYB1sDp2w7qkQnGCq4sNjmKCDHnmLV4Ia\n------END EC PRIVATE KEY-----"
+    #expect(KeyRedaction.redact(diff) == "@@ -1,3 +0,0 @@\n[private key redacted]")
+    let putty = "     5\tPrivate-Lines: 1\n     6\tAAAAIBnUZ8Wvo2WYW5sJWfkLuhzT0ZMPb1T5dzw8V+O"
+    #expect(KeyRedaction.redact(putty) == "[private key redacted]")
+}
+
+@Test func encodedAndOtherKeysAreRedacted() {
+    let base64 = Data(openSSH.utf8).base64EncodedString()
+    #expect(KeyRedaction.redact("client-key-data: \(base64)\nnext: 1") == "client-key-data: [private key redacted]\nnext: 1")
+    #expect(KeyRedaction.redact("echo \(body)") == "echo [private key redacted]")
+    let hex = Data("-----BEGIN RSA PRIVATE KEY-----".utf8).map { String(format: "%02x", $0) }.joined()
+    #expect(KeyRedaction.redact("00000000: \(hex) ok") == "00000000: [private key redacted] ok")
+    #expect(KeyRedaction.redact("# public key: age1ql3z\nAGE-SECRET-KEY-1QQPVZ8Y2YF6E5F3N0S2") == "# public key: age1ql3z\n[private key redacted]")
+    let wireguard = "[Interface]\nPrivateKey = yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=\nAddress = 10.0.0.2/32"
+    #expect(KeyRedaction.redact(wireguard) == "[Interface]\nPrivateKey = [private key redacted]\nAddress = 10.0.0.2/32")
+    let ssh2 = "x\n---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----\nComment: k\nP2/56wAAAi4AAAA3\n---- END SSH2 ENCRYPTED PRIVATE KEY ----\ny"
+    #expect(KeyRedaction.redact(ssh2) == "x\n[private key redacted]\ny")
+    #expect(KeyRedaction.redact("PrivateKeyFile = none") == "PrivateKeyFile = none")
+}
+
+@Test func keyFilesAreKnownByTheirStart() {
+    for text in ["\n  " + openSSH, "-----BEGIN RSA PRIVATE KEY-----\nx", "---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----",
+                 "PuTTY-User-Key-File-3: ssh-ed25519", body, "AGE-SECRET-KEY-1QQ", Data(openSSH.utf8).base64EncodedString()] {
+        #expect(KeyRedaction.isKeyFile(text), "\(text.prefix(30))")
+    }
+    for text in ["-----BEGIN CERTIFICATE-----\nx", "ssh-ed25519 AAAA", "notes\n" + openSSH, ""] {
+        #expect(!KeyRedaction.isKeyFile(text), "\(text.prefix(30))")
+    }
+}
+
 /// Never longer than the input plus a placeholder per key, never a crash, and idempotent.
 @Test func redactionIsTotalOnRandomText() {
     let pieces = ["-----BEGIN ", "-----END ", "PRIVATE KEY", "-----", "\n", "AAAAB3NzaC1yc2EAAAADAQABAAAB", "x", " ",
-                  "OPENSSH ", "Private-Lines: 3", "é"]
+                  "OPENSSH ", "Private-Lines: 3", "é", "LS0tLS1CRUdJTi", "PrivateKey = ", "\t", "12:", "AGE-SECRET-KEY-1",
+                  "---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----"]
     var generator = SystemRandomNumberGenerator()
     for _ in 0..<5000 {
         let text = (0..<Int.random(in: 0...30, using: &generator)).map { _ in pieces.randomElement(using: &generator)! }.joined()

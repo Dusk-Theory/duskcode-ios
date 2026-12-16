@@ -37,8 +37,7 @@ public struct SearchFilesTool: AgentTool {
         let query = arguments.string("query") ?? ""
         guard !query.isEmpty, !query.contains("\n") else { throw ToolFailure("query must be one line of text") }
         let pattern = arguments.string("name")
-        let scope = try context.folders()
-        let start = try scope.resolve(arguments.string("path") ?? ".", for: .folder)
+        let start = try context.folders().resolve(arguments.string("path") ?? ".", for: .folder)
         var queue: [(url: URL, display: String, depth: Int)] = [(start.url, start.display == "." ? "" : start.display, 0)]
         var results: [String] = []
         var files = 0
@@ -55,7 +54,7 @@ public struct SearchFilesTool: AgentTool {
                 let display = folder.display.isEmpty ? name : folder.display + "/" + name
                 switch FileScope.kind(url) {
                 case .directory:
-                    if folder.depth < Self.maxDepth, !Self.skipped.contains(name), scope.isFull || !FileScope.isSSH(name) {
+                    if folder.depth < Self.maxDepth, !Self.skipped.contains(name), !FileScope.isSSH(name) {
                         queue.append((url, display, folder.depth + 1))
                     }
                 case .file:
@@ -92,6 +91,9 @@ public struct SearchFilesTool: AgentTool {
               let data = try? handle.read(upToCount: maxFileBytes) else { return [] }
         bytes += data.count
         guard !data.prefix(8192).contains(0), let text = String(data: data, encoding: .utf8) else { return [] }
+        if KeyRedaction.isKeyFile(text) {
+            return text.range(of: query, options: .caseInsensitive) == nil ? [] : ["\(display): \(KeyRedaction.placeholder)"]
+        }
         var found: [String] = []
         for (index, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated()
         where line.range(of: query, options: [.caseInsensitive]) != nil {
