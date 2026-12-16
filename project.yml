@@ -85,7 +85,7 @@ targets:
           NSAllowsLocalNetworking: true
         # Asked by the first-run setup (optional page) and by the composer's camera.
         NSCameraUsageDescription: Duskcode uses the camera only when you take a photo to send to the model.
-        NSLocalNetworkUsageDescription: Duskcode connects to a model server on your network, such as LM Studio or Ollama, only when you add one.
+        NSLocalNetworkUsageDescription: Duskcode connects to devices on your network — a model server you add, such as LM Studio or Ollama, and the hosts the agent reaches with ssh or web pages in Full access.
         # Attachments (TOOL-5). Russian texts: App/Resources/InfoPlist.xcstrings. PhotosPicker
         # needs no library access; the key covers the system's fallback picker.
         NSCameraUsageDescription: Duskcode uses the camera only when you take a photo to attach to a message.

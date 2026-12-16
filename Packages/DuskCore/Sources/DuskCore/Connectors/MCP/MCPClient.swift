@@ -38,11 +38,12 @@ actor MCPClient {
     }
 
     /// The policy of every request to `server`: JSON or event streams up to 1 MiB, no
-    /// redirects, https on 443 to public addresses, or for a local server the user's own
-    /// network as for providers (D4).
+    /// redirects, https on any port the user typed to public addresses, or for a local
+    /// server the user's own network as for providers (D4).
     static func policy(_ server: MCPServer, timeout: Duration) -> WebPolicy {
-        let base = WebPolicy(maxRedirects: 0, maxBody: 1 << 20, timeout: timeout,
+        var base = WebPolicy(maxRedirects: 0, maxBody: 1 << 20, timeout: timeout,
                              contentTypes: ["application/json", "text/event-stream"])
+        base.port = nil
         return server.local ? .userEndpoint(base) : base
     }
 

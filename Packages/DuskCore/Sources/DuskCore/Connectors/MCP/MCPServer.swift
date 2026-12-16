@@ -9,7 +9,7 @@ public struct MCPServer: Codable, Sendable, Equatable, Identifiable {
     /// The prefix of its tools' names (`name__tool`): `[a-z0-9]` words joined by single
     /// underscores, at most `maxName` characters (`MCPServer.slug` makes one from any text).
     public var name: String
-    /// The Streamable HTTP endpoint, e.g. `https://mcp.example.com/mcp`: https on port 443,
+    /// The Streamable HTTP endpoint, e.g. `https://mcp.example.com/mcp`: https on any port,
     /// or with `local` plain http on the user's own network (D4).
     public var url: String
     public var local: Bool
@@ -64,8 +64,9 @@ public struct MCPServer: Codable, Sendable, Equatable, Identifiable {
     }
 
     /// `dusk.invalid_mcp` for a name that is not a slug, an endpoint the app may not send to
-    /// (https on 443, http only when `local` and on the user's own network), a header name
-    /// that is not a plain token or is one the client sets itself, or too many switches.
+    /// (https on any port, http only when `local` and on the user's own network), a header
+    /// name that is not a plain token or is one the client sets itself, or too many switches.
+    /// The URL is the user's own: the model never picks one.
     public func validate() throws {
         guard !id.isEmpty, id.utf8.count <= 64, !name.isEmpty, name == Self.slug(name),
               url.utf8.count <= 512, toolsOff.count <= Self.maxToolsOff, toolsOff.allSatisfy({ $0.utf8.count <= 128 }),
@@ -73,9 +74,6 @@ public struct MCPServer: Codable, Sendable, Equatable, Identifiable {
         do {
             try Settings.checkEndpoint(url, local: local)
         } catch {
-            throw DuskError.invalidMCP
-        }
-        guard let parts = URLComponents(string: url), parts.scheme?.lowercased() == "http" || (parts.port ?? 443) == 443 else {
             throw DuskError.invalidMCP
         }
     }

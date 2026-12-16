@@ -30,16 +30,23 @@ public struct WebFetchTool: ConnectorTool {
     }
 
     public func run(_ arguments: String) async throws -> String {
+        try await run(arguments, fullAccess: false)
+    }
+
+    /// `fullAccess` (the chat's Full access) also reaches plain http, any port and the
+    /// user's own network (`WebPolicy.fullAccess`).
+    public func run(_ arguments: String, fullAccess: Bool) async throws -> String {
         let arguments = try ConnectorArguments(arguments, allowed: ["url", "page"])
         let url = try arguments.url("url")
         let number = try arguments.integer("page", in: 1...10_000) ?? 1
         let fetched: DocumentCache.Entry
-        if let hit = await cache.entry(url) {
+        // A page only Full access could reach is not handed to a chat without it.
+        if let hit = await cache.entry(url), fullAccess || !hit.open {
             fetched = hit
         } else {
-            let response = try await client.get(url, policy: .pages)
+            let response = try await client.get(url, policy: fullAccess ? .fullAccess(.pages) : .pages)
             let document = WebText.document(response)
-            fetched = DocumentCache.Entry(url: response.url, title: document.title, text: document.markdown)
+            fetched = DocumentCache.Entry(url: response.url, title: document.title, text: document.markdown, open: fullAccess)
             await cache.keep(fetched, for: url)
         }
         let (text, count) = WebText.page(fetched.text, number: number)
@@ -69,6 +76,8 @@ public actor DocumentCache {
         var url: URL
         var title: String?
         var text: String
+        /// Fetched with `WebPolicy.fullAccess`.
+        var open = false
     }
 
     private var entries: [(key: URL, entry: Entry, time: ContinuousClock.Instant)] = []

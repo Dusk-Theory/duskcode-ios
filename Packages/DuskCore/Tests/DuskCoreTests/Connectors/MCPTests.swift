@@ -130,12 +130,14 @@ private func localServer(_ fixture: FixtureServer, header: String = "") -> MCPSe
     }
 }
 
-@Test func aServerNotMarkedLocalMustBePublicHTTPSOn443() async throws {
+@Test func aServerNotMarkedLocalMustBePublicHTTPS() async throws {
     let client = MCPClient(web: WebClient(resolver: StubResolver(answers: ["inside.test": ["10.0.0.5"]])))
     let server = MCPServer(id: "s2", name: "inside", url: "https://inside.test/mcp")
     await #expect(throws: MCPError.web(.notPublic)) { try await client.tools(server, secret: nil) }
     #expect(throws: DuskError.invalidMCP) { try MCPServer(id: "x", name: "a", url: "http://inside.test/mcp").validate() }
-    #expect(throws: DuskError.invalidMCP) { try MCPServer(id: "x", name: "a", url: "https://a.test:8443/mcp").validate() }
+    // Any port the user typed.
+    try MCPServer(id: "x", name: "a", url: "https://a.test:8443/mcp").validate()
+    #expect(MCPClient.policy(MCPServer(id: "x", name: "a", url: "https://a.test:8443/mcp"), timeout: .seconds(1)).port == nil)
     #expect(throws: DuskError.invalidMCP) { try MCPServer(id: "x", name: "a", url: "https://a.test/mcp", header: "Host").validate() }
     #expect(throws: DuskError.invalidMCP) { try MCPServer(id: "x", name: "A b", url: "https://a.test/mcp").validate() }
     try MCPServer(id: "x", name: "a_b", url: "https://a.test/mcp", header: "Authorization").validate()

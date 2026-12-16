@@ -42,7 +42,7 @@ public struct WebTool: AgentTool {
                             .init("page", .integer(1...10_000), about: "The page of a long document, from 1.")]),
         access: .network, offered: \.webFetch,
         line: { "Fetch " + shown($0.string("url")) },
-        perform: { json, _ in ToolOutput(text: try await fetcher.run(json)) }
+        perform: { json, context in ToolOutput(text: try await fetcher.run(json, fullAccess: context.fullAccess)) }
     )
 
     public static let search = WebTool(

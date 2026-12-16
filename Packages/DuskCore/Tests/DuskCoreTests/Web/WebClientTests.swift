@@ -146,3 +146,31 @@ private func html(_ text: String, status: Int = 200, headers: [String: String] =
         try await client.get(URL(string: "http://search.example:8080/search")!, policy: policy)
     }
 }
+
+@Test func fullAccessReachesTheLANOverPlainHTTPOnAnyPort() throws {
+    let policy = WebPolicy.fullAccess(.pages)
+    _ = try policy.check(URL(string: "http://nas.local:8080/status")!)
+    _ = try policy.check(URL(string: "https://192.168.1.20:8443/")!)
+    #expect(throws: WebError.credentials) { try policy.check(URL(string: "http://user:pass@10.0.0.2/")!) }
+    #expect(throws: WebError.insecure) { try policy.check(URL(string: "ftp://10.0.0.2/")!) }
+    for address in ["192.168.1.20", "10.0.0.2", "172.16.4.1", "127.0.0.1", "93.184.216.34", "fd00::1"] {
+        let resolution = Resolution(addresses: [IPAddress(address)!], numeric: true)
+        #expect(policy.mayConnect(address, resolution), "\(address)")
+        #expect(!WebPolicy.pages.mayConnect(address, resolution) || address == "93.184.216.34", "\(address)")
+    }
+    #expect(!policy.mayConnect("none.test", Resolution(addresses: [], numeric: false)))
+}
+
+@Test func webFetchReachesALANServerOnlyInFullAccess() async throws {
+    let server = try await FixtureServer { _, _ in html("<title>NAS</title><p>disk ok</p>") }
+    defer { server.stop() }
+    let client = WebClient(resolver: StubResolver(answers: ["nas.test": ["127.0.0.1"]]))
+    let fetch = WebFetchTool(client: client)
+    let arguments = #"{"url":"http://nas.test:\#(server.port)/status"}"#
+    // Outside Full access the address is refused before any connection, cached or not.
+    await #expect(throws: WebError.insecure) { try await fetch.run(arguments) }
+    let page = try await fetch.run(arguments, fullAccess: true)
+    #expect(page.contains("disk ok"))
+    await #expect(throws: WebError.insecure) { try await fetch.run(arguments) }
+    #expect(server.requests.get.count == 1)
+}

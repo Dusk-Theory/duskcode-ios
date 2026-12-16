@@ -500,13 +500,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The MCP server cannot be saved: give it a short name no other server has, https on port 443 (http only on your own network) and a plain header name."
+            "value" : "The MCP server cannot be saved: give it a short name no other server has, https (http only on your own network) and a plain header name."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сервер MCP нельзя сохранить: нужно короткое имя, которого нет у других серверов, https на порту 443 (http только в вашей сети) и простое имя заголовка."
+            "value" : "Сервер MCP нельзя сохранить: нужно короткое имя, которого нет у других серверов, https (http только в вашей сети) и простое имя заголовка."
           }
         }
       }

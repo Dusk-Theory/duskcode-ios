@@ -1,7 +1,8 @@
 // GET (and POST, for MCP) over the public internet for the connectors, safe
 // against server-side request forgery (CWE-918):
 //
-// - https on port 443 only (`WebPolicy.check`);
+// - https on port 443 only (`WebPolicy.check`), unless the policy widens it for the user's
+//   own endpoint or a chat in Full access (`WebPolicy.fullAccess`);
 // - the host is looked up once, every address must be public (`PublicAddress`), and the
 //   connection goes to that checked address (`WebConnection`), so a rebinding DNS answer
 //   cannot move it;
@@ -96,7 +97,8 @@ public struct WebClient: Sendable {
         guard !resolution.addresses.isEmpty else { throw WebError.lookup }
         guard policy.mayConnect(host, resolution) else { throw WebError.notPublic }
         // Plain http never leaves the user's own network.
-        if !tls, !resolution.addresses.allSatisfy({ LocalNetwork.isLocalAddress($0.description) == true }) {
+        if !tls, !policy.plainAnywhere,
+           !resolution.addresses.allSatisfy({ LocalNetwork.isLocalAddress($0.description) == true }) {
             throw WebError.insecure
         }
         var target = parts.percentEncodedPath.isEmpty ? "/" : parts.percentEncodedPath

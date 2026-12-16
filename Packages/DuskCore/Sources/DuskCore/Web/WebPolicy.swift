@@ -1,6 +1,7 @@
-// What `WebClient` may reach and accept: https on 443 to public addresses only, a few
-// redirects each checked again, a body cap, a deadline and the content types the caller
-// can use. Errors never carry the URL, since a query may hold a secret.
+// What `WebClient` may reach and accept: https on 443 to public addresses only (the user's
+// own endpoints and Full access widen it), a few redirects each checked again, a body cap,
+// a deadline and the content types the caller can use. Errors never carry the URL, since a
+// query may hold a secret.
 import Foundation
 
 /// Why a web request was refused or failed. `message` is plain English for the model.
@@ -59,8 +60,11 @@ public struct WebPolicy: Sendable {
     public var contentTypes: Set<String>
 
     // Transport rules. Only tests and the user's own endpoints (`userEndpoint`) change these.
-    /// TLS is spoken for https; plain http reaches only addresses on the user's own network.
+    /// TLS is spoken for https; plain http reaches only addresses on the user's own network
+    /// unless `plainAnywhere`.
     var schemes: Set<String> = ["https"]
+    /// Plain http may reach public addresses too (Full access).
+    var plainAnywhere = false
     /// nil: any port.
     var port: Int? = 443
     var mayConnect: @Sendable (_ host: String, _ resolution: Resolution) -> Bool = { host, resolution in
@@ -101,6 +105,18 @@ public struct WebPolicy: Sendable {
                 && resolution.addresses.allSatisfy { LocalNetwork.isLocalAddress($0.description) == true }
             return local || PublicAddress.mayConnect(host: host, addresses: resolution.addresses, numeric: resolution.numeric)
         }
+        return policy
+    }
+
+    /// Full access (the user's choice for a chat): http or https on any port to whatever the
+    /// name resolves to, the user's own network and this device included. Redirects are
+    /// followed as by `base`, each checked the same way.
+    public static func fullAccess(_ base: WebPolicy) -> WebPolicy {
+        var policy = base
+        policy.schemes = ["https", "http"]
+        policy.port = nil
+        policy.plainAnywhere = true
+        policy.mayConnect = { _, resolution in !resolution.addresses.isEmpty }
         return policy
     }
 

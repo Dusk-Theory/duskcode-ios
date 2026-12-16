@@ -500,13 +500,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use https on port 443, or http only on your own network."
+            "value" : "Use https, or http only on your own network."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Нужен https на порту 443 или http только в вашей сети."
+            "value" : "Нужен https или http только в вашей сети."
           }
         }
       }

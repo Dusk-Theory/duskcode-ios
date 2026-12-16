@@ -41,13 +41,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Duskcode connects to a model server on your network, such as LM Studio or Ollama, only when you add one."
+            "value" : "Duskcode connects to devices on your network — a model server you add, such as LM Studio or Ollama, and the hosts the agent reaches with ssh or web pages in Full access."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Duskcode подключается к серверу моделей в вашей сети, например LM Studio или Ollama, только когда вы его добавили."
+            "value" : "Duskcode подключается к устройствам в вашей сети — к добавленному вами серверу моделей, например LM Studio или Ollama, и к хостам, к которым агент обращается через ssh или веб-страницы в режиме полного доступа."
           }
         }
       }
