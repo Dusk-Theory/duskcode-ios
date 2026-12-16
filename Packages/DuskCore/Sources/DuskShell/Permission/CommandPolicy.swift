@@ -87,8 +87,10 @@ public struct CommandPolicy: Sendable, Equatable {
     /// continued past it (`extended`), and when the command repeats the last one (`last`)
     /// that came back the same `repeats` times: 6 times for a success, 3 for a failure.
     /// Full access (`mode` `.bypass`) has no repeat pause: the user chose not to be asked.
+    /// An `unattended` run in Full access has no checkpoint either: nobody could continue it.
     public static func pause(step: Int64, stepLimit: Int, extended: Bool, text: String, last: CommandOutcome?,
-                             repeats: Int, mode: CommandMode = .ask) -> CommandPause? {
+                             repeats: Int, mode: CommandMode = .ask, unattended: Bool = false) -> CommandPause? {
+        if unattended, mode == .bypass { return nil }
         if !extended, stepLimit > 0, step > Int64(stepLimit) { return .checkpoint }
         guard mode != .bypass else { return nil }
         if let last, text == last.command, repeats >= (last.code == 0 ? 6 : 3) { return .repeatPause }

@@ -40,7 +40,7 @@ public enum InteractiveCommand {
     }
 
     /// The first program of `line` that needs a keyboard and why, if any. ssh with a remote
-    /// command (or -N, -W, -O), scp and `sftp -b` need none.
+    /// command (or -N, -T, -W, -O), scp and `sftp -b` need none.
     public static func refusal(_ line: String) -> Refusal? {
         for words in commands(line) {
             guard let name = words.first.map({ ($0 as NSString).lastPathComponent }) else { continue }
@@ -102,9 +102,10 @@ struct SSHLine {
     static let sshValued = Set("BbcDEeFIiJLlmOoPpQRSWw")
     /// sftp's options that take a value (sftp(1)).
     static let sftpValued = Set("BbcDFiJloPRSsX")
-    /// ssh options that need no remote command: no shell (-N), stdio forwarding (-W) and a
+    /// ssh options that need no remote command: no shell (-N), no terminal (-T: the session
+    /// reads the empty stdin, as `ssh -T git@github.com` does), stdio forwarding (-W) and a
     /// control command to a master connection (-O).
-    static let noShell = Set("NWO")
+    static let noShell = Set("NTWO")
 
     /// The option letters given, values left out.
     private(set) var flags: Set<Character> = []

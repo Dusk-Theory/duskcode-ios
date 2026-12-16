@@ -138,6 +138,11 @@ struct CommandGateTests {
             s.command?.id = Int64(id)
             s.command?.text = text
             s.command?.unattended = unattended
+            // Past the step limit: a run nobody watches has no checkpoint to stall on.
+            if unattended {
+                s.settings.steps = 1
+                s.command?.step = 5
+            }
             let command = try #require(s.command)
             #expect(gate.update(s) == nil, "\(text)")
             #expect(!gate.needsApproval(command))

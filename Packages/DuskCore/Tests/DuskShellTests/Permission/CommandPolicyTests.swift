@@ -107,6 +107,16 @@ private enum Legacy {
         // The step limit the user set still applies.
         #expect(CommandPolicy.pause(step: 11, stepLimit: 10, extended: false, text: "make", last: outcome(), repeats: 9,
                                     mode: .bypass) == .checkpoint)
+        // Except in a run nobody watches: nobody could continue it.
+        #expect(CommandPolicy.pause(step: 11, stepLimit: 10, extended: false, text: "make", last: outcome(), repeats: 9,
+                                    mode: .bypass, unattended: true) == nil)
+        #expect(CommandPolicy.pause(step: 11, stepLimit: 10, extended: false, text: "make", last: nil, repeats: 0,
+                                    mode: .run, unattended: true) == .checkpoint)
+    }
+
+    @Test func theStricterModeAsksMore() {
+        #expect(CommandMode.stricter(.bypass, .ask) == .ask && CommandMode.stricter(.run, .bypass) == .run)
+        #expect(CommandMode.stricter(.bypass, .bypass) == .bypass)
     }
 
     @Test func countsRepeatsOfTheSameOutcome() {

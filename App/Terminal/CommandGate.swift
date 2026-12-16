@@ -117,15 +117,22 @@ final class CommandGate {
             lastOutcome = result
         }
         pause = CommandPolicy.pause(step: command.step, stepLimit: steps, extended: extended, text: command.text,
-                                    last: result, repeats: repeats, mode: AccessPolicy.mode(global: mode, chat: command.access))
+                                    last: result, repeats: repeats, mode: AccessPolicy.mode(global: mode, chat: command.access),
+                                    unattended: command.unattended)
     }
 
     /// Choose the default mode. Anything but `.ask` waits until no turn runs.
     func choose(_ s: Snapshot, _ choice: CommandMode) {
         if choice != .ask, s.generating != nil || s.command != nil { return }
-        // A failed write only means the next launch starts in ask.
-        try? preferences?.set(choice.id, for: .commandMode)
-        mode = choice
+        do {
+            try preferences?.set(choice.id, for: .commandMode)
+            saveFailed = false
+            mode = choice
+        } catch {
+            // Not stored: a wider mode is not taken, a narrower one applies until the app quits.
+            saveFailed = true
+            mode = CommandMode.stricter(mode, choice)
+        }
     }
 
     func revoke() {
