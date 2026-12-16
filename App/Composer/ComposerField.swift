@@ -56,11 +56,7 @@ struct ComposerField: UIViewRepresentable {
             let caret = min(cursor, (text as NSString).length)
             view.selectedRange = NSRange(location: caret, length: 0)
         }
-        if focused, !view.isFirstResponder, view.window != nil {
-            Task { @MainActor in view.becomeFirstResponder() }
-        } else if !focused, view.isFirstResponder {
-            Task { @MainActor in view.resignFirstResponder() }
-        }
+        context.coordinator.applyFocus(to: view)
         context.coordinator.measure(view)
     }
 
@@ -84,11 +80,31 @@ struct ComposerField: UIViewRepresentable {
         }
 
         func textViewDidBeginEditing(_ view: UITextView) {
-            if !parent.focused { Task { @MainActor in self.parent.focused = true } }
+            syncFocus(from: view)
         }
 
         func textViewDidEndEditing(_ view: UITextView) {
-            if parent.focused { Task { @MainActor in self.parent.focused = false } }
+            syncFocus(from: view)
+        }
+
+        /// A keyboard frame change may redraw the composer before UIKit's focus change
+        /// reaches SwiftUI. Never let the old binding reopen a dismissed keyboard.
+        private var syncingFocus = false
+
+        private func syncFocus(from view: UITextView) {
+            syncingFocus = true
+            Task { @MainActor in
+                self.parent.focused = view.isFirstResponder
+                self.syncingFocus = false
+            }
+        }
+
+        func applyFocus(to view: UITextView) {
+            guard !syncingFocus, view.window != nil, parent.focused != view.isFirstResponder else { return }
+            Task { @MainActor in
+                guard !self.syncingFocus, view.window != nil, self.parent.focused != view.isFirstResponder else { return }
+                if self.parent.focused { view.becomeFirstResponder() } else { view.resignFirstResponder() }
+            }
         }
 
         /// The height of the text up to `maxLines`; past it the field scrolls.

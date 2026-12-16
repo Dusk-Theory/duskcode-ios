@@ -38,6 +38,9 @@ struct SheetField: View {
                 .strokeBorder(focused ? Dusk.amber : Dusk.muted.opacity(0.55), lineWidth: focused ? 2 : 1)
         }
         .contentShape(.rounded(.medium))
+        #if canImport(UIKit)
+        .background(KeyboardInputArea())
+        #endif
         .onTapGesture { focused = true }
         .onAppear { if autofocus { focused = true } }
         .padding(.vertical, 5)
