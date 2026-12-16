@@ -65,12 +65,16 @@ public struct WebClient: Sendable {
 
     private func follow(_ start: URL, policy: WebPolicy, _ outgoing: Outgoing) async throws -> WebResponse {
         var url = try policy.check(start)
+        var outgoing = outgoing
         for hop in 0...policy.maxRedirects {
             switch try await exchange(url, policy: policy, outgoing) {
             case let .redirect(location):
                 guard hop < policy.maxRedirects else { throw WebError.tooManyRedirects }
                 guard let next = URL(string: location, relativeTo: url)?.absoluteURL else { throw WebError.invalidURL }
-                url = try policy.check(next)
+                let checked = try policy.check(next)
+                // Credentials were meant for the first origin only (CWE-200).
+                if !Self.sameOrigin(url, checked) { outgoing.headers = outgoing.headers.filter { !Self.isCredential($0.key) } }
+                url = checked
             case let .answer(head, body):
                 var headers: [String: String] = [:]
                 for (name, value) in head.headers where headers[name] == nil { headers[name] = value }
@@ -79,6 +83,21 @@ public struct WebClient: Sendable {
             }
         }
         throw WebError.tooManyRedirects
+    }
+
+    /// Scheme, host and port agree.
+    static func sameOrigin(_ a: URL, _ b: URL) -> Bool {
+        func port(_ url: URL) -> Int? { url.port ?? (url.scheme?.lowercased() == "https" ? 443 : 80) }
+        return a.scheme?.lowercased() == b.scheme?.lowercased() && a.host()?.lowercased() == b.host()?.lowercased()
+            && port(a) == port(b)
+    }
+
+    /// A header that carries a credential: Authorization, Cookie, and any API key or token
+    /// (Brave's `X-Subscription-Token`, `X-API-Key`).
+    static func isCredential(_ name: String) -> Bool {
+        let name = name.lowercased()
+        return ["authorization", "proxy-authorization", "cookie"].contains(name)
+            || ["key", "token", "secret", "auth"].contains { name.contains($0) }
     }
 
     private enum Outcome {

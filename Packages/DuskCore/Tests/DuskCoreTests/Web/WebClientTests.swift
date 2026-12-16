@@ -94,6 +94,31 @@ private func html(_ text: String, status: Int = 200, headers: [String: String] =
     }
 }
 
+/// A redirect to another origin does not carry the caller's credentials; one on the same
+/// origin does.
+@Test func credentialsStayWithTheirOrigin() async throws {
+    let port = Locked<UInt16>(0)
+    let server = try await FixtureServer { _, request in
+        switch request.path {
+        case "/start": html("", status: 302, headers: ["Location": "/same"])
+        case "/same": html("", status: 302, headers: ["Location": "http://elsewhere.test:\(port.get)/other"])
+        default: html("<p>done</p>")
+        }
+    }
+    defer { server.stop() }
+    port.with { $0 = server.port }
+    let client = WebClient(resolver: StubResolver(answers: ["elsewhere.test": ["127.0.0.1"]]))
+    let headers = ["Authorization": "Bearer k", "X-Subscription-Token": "brave", "Cookie": "s=1", "Accept": "text/html"]
+    _ = try await client.get(URL(string: "http://127.0.0.1:\(server.port)/start")!, policy: .fixture(.pages, port: server.port),
+                             headers: headers)
+    let seen = server.requests.get
+    #expect(seen.map(\.path) == ["/start", "/same", "/other"])
+    #expect(seen[1].headers["x-subscription-token"] == "brave" && seen[1].headers["authorization"] == "Bearer k")
+    for name in ["authorization", "x-subscription-token", "cookie"] { #expect(seen[2].headers[name] == nil, "\(name)") }
+    #expect(seen[2].headers["accept"] == "text/html")
+    #expect(WebClient.isCredential("X-API-Key") && !WebClient.isCredential("Accept-Language"))
+}
+
 @Test func anOversizeBodyIsRefused() async throws {
     let big = String(repeating: "a", count: (2 << 20) + 1)
     let server = try await FixtureServer { _, _ in FixtureReply(mime: "text/plain", chunks: [big]) }
