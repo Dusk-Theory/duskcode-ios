@@ -1,4 +1,6 @@
-// The delegate of the notification center: taps, the Stop action and scheduled reminders.
+// The delegate of the notification center: taps, the Stop action, scheduled reminders,
+// and how an alert shows while the app is on screen.
+import DuskCore
 import Foundation
 import UserNotifications
 
@@ -8,10 +10,26 @@ final class NotificationRelay: NSObject, UNUserNotificationCenterDelegate, @unch
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        // On screen the chat itself shows the state; a scheduled task's reminder still
-        // shows, as its Run action is the way to start it.
-        let reminder = notification.request.content.userInfo[ScheduleReminders.scheduleKey] is String
-        completionHandler(reminder ? [.banner, .list, .sound] : [])
+        let content = notification.request.content
+        // A scheduled task's reminder shows, as its Run action is the way to start it.
+        if content.userInfo[ScheduleReminders.scheduleKey] is String { return completionHandler([.banner, .list, .sound]) }
+        // On screen the chat itself shows the run's progress; only alerts show.
+        guard content.userInfo[AgentRuns.alertKey] is String else { return completionHandler([]) }
+        let chat = content.userInfo[AgentRuns.chatKey] as? Int64
+        let sound = content.sound != nil
+        let complete = UncheckedPresenter(completionHandler)
+        Task { @MainActor in
+            let sameChat = chat != nil && chat == self.runs?.shownChat
+            complete.call(Self.options(.onScreen(sameChat: sameChat, sound: sound)))
+        }
+    }
+
+    /// The system's options for an alert shown on screen.
+    static func options(_ presentation: AlertPresentation) -> UNNotificationPresentationOptions {
+        var options: UNNotificationPresentationOptions = []
+        if presentation.banner { options.formUnion([.banner, .list]) }
+        if presentation.sound { options.insert(.sound) }
+        return options
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
@@ -38,4 +56,9 @@ final class NotificationRelay: NSObject, UNUserNotificationCenterDelegate, @unch
 private struct UncheckedHandler: @unchecked Sendable {
     let call: () -> Void
     init(_ call: @escaping () -> Void) { self.call = call }
+}
+
+private struct UncheckedPresenter: @unchecked Sendable {
+    let call: (UNNotificationPresentationOptions) -> Void
+    init(_ call: @escaping (UNNotificationPresentationOptions) -> Void) { self.call = call }
 }

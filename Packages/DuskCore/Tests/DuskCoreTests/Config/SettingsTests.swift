@@ -53,3 +53,14 @@ import Testing
     let off = try decode(#"{"terminalTool":false}"#)
     #expect(try !decode(String(decoding: JSONEncoder().encode(off), as: UTF8.self)).terminalTool)
 }
+
+@Test func notificationSoundIsOnUnlessTurnedOff() throws {
+    let decode = { (json: String) in try JSONDecoder().decode(Settings.self, from: Data(json.utf8)) }
+    #expect(try decode("{}").notificationSound)
+    let encoded = { (settings: Settings) in String(decoding: try JSONEncoder().encode(settings), as: UTF8.self) }
+    // Android never sees the key while it is on.
+    #expect(try !encoded(Settings()).contains("notificationSound"))
+    let off = try decode(#"{"notificationSound":false}"#)
+    #expect(!off.notificationSound)
+    #expect(try !decode(encoded(off)).notificationSound)
+}

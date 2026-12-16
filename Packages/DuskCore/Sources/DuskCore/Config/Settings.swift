@@ -66,6 +66,8 @@ public struct Settings: Codable, Sendable, Equatable {
     /// The user's own text for a mode, in place of its template (`ModePrompts`), each at
     /// most `ModePrompts.maxCharacters` (iOS-only key). A mode not here uses the template.
     public var modePrompts: [ChatMode: String]
+    /// Settings › Notifications › Sound: a turn's alerts ring (iOS-only key, on by default).
+    public var notificationSound: Bool
     /// Which one-time migrations the stored record has had (iOS-only key): a record without
     /// it is 0 and is brought to `Settings.currentRevision` by `migrated()` when the store reads it.
     public var revision: Int
@@ -79,7 +81,7 @@ public struct Settings: Codable, Sendable, Equatable {
                 theme: String = ThemeCatalog.defaultID, themeMode: String = "system", labels: Bool = true,
                 connectors: ConnectorSettings = .default, toolsOff: [String] = [], mcp: [MCPServer] = [],
                 catalog: CatalogSettings = .default, mode: ChatMode = .main, modePrompts: [ChatMode: String] = [:],
-                revision: Int = Settings.currentRevision) {
+                notificationSound: Bool = true, revision: Int = Settings.currentRevision) {
         self.effort = effort
         self.prompt = prompt
         self.sendEffort = sendEffort
@@ -109,6 +111,7 @@ public struct Settings: Codable, Sendable, Equatable {
         self.catalog = catalog
         self.mode = mode
         self.modePrompts = modePrompts
+        self.notificationSound = notificationSound
         self.revision = revision
     }
 
@@ -145,6 +148,7 @@ public struct Settings: Codable, Sendable, Equatable {
         catalog = (try? c.decodeIfPresent(CatalogSettings.self, forKey: .catalog)) ?? d.catalog
         mode = (try? c.decodeIfPresent(ChatMode.self, forKey: .mode)) ?? d.mode
         modePrompts = (try? c.decodeIfPresent([ChatMode: String].self, forKey: .modePrompts)) ?? d.modePrompts
+        notificationSound = try c.decodeIfPresent(Bool.self, forKey: .notificationSound) ?? d.notificationSound
         // Missing means the record predates the marker, not today's default.
         revision = try c.decodeIfPresent(Int.self, forKey: .revision) ?? 0
     }
@@ -154,7 +158,7 @@ public struct Settings: Codable, Sendable, Equatable {
         case outputLimit, timeout, terminalTool, commandTimeout, steps, wrapCode
         case profiles, provider, consented, instructionsOff
         case theme, themeMode, labels, toolsOff
-        case connectors, mcp, catalog, mode, modePrompts, revision
+        case connectors, mcp, catalog, mode, modePrompts, notificationSound, revision
     }
 
     /// The keys Android knows always; the iOS-only keys only when they hold something, so
@@ -190,6 +194,7 @@ public struct Settings: Codable, Sendable, Equatable {
         if catalog != .default { try c.encode(catalog, forKey: .catalog) }
         if mode != .main { try c.encode(mode, forKey: .mode) }
         if !modePrompts.isEmpty { try c.encode(modePrompts, forKey: .modePrompts) }
+        if !notificationSound { try c.encode(notificationSound, forKey: .notificationSound) }
         if revision > 0 { try c.encode(revision, forKey: .revision) }
     }
 }

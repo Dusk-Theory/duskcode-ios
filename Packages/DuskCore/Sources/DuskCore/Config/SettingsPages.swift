@@ -63,7 +63,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
     case keys
     case textSize, wrapCode, haptics
     case language
-    case notifications
+    case notifications, notificationSound
     case background
     case setupAgain, integrity
     case logging
@@ -87,7 +87,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .keys: .secrets
         case .textSize, .wrapCode, .haptics: .appearance
         case .language: .language
-        case .notifications: .notifications
+        case .notifications, .notificationSound: .notifications
         case .background: .usage
         case .setupAgain, .integrity: .setup
         case .logging: .logs
@@ -126,6 +126,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .haptics: "haptics vibration feedback taptic touch"
         case .language: "language english russian"
         case .notifications: "notifications alerts"
+        case .notificationSound: "sound notifications alerts ring chime"
         case .background: "background battery system usage"
         case .setupAgain: "setup onboarding welcome first run again"
         case .integrity: "jailbreak integrity device modified"

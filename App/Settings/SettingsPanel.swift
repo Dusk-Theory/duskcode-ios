@@ -153,7 +153,7 @@ struct SettingsPanel: View {
             case .secrets: form(page) { SecretsPage(s: s, vm: vm) }
             case .appearance: form(page) { AppearancePage(s: s, vm: vm, draft: draft) }
             case .language: form(page) { LanguagePage(draft: draft) }
-            case .notifications, .usage: form(page) { SystemPage(page: page) }
+            case .notifications, .usage: form(page) { SystemPage(page: page, draft: draft) }
             case .setup: form(page) { SetupSettingsPage(vm: vm) }
             case .logs: form(page) { LogsPage() }
             case .licenses: form(page) { LicensesPage() }

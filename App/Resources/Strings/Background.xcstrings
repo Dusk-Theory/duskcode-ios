@@ -1,6 +1,23 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "agent_approval" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waits for your approval"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ждёт вашего одобрения"
+          }
+        }
+      }
+    },
     "agent_channel" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -52,6 +69,23 @@
         }
       }
     },
+    "agent_question" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asks you a question"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Задаёт вам вопрос"
+          }
+        }
+      }
+    },
     "agent_step" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -99,23 +133,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iOS не разрешил фоновую работу. Оставьте Duskcode открытым до завершения задачи."
-          }
-        }
-      }
-    },
-    "agent_waiting" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Step %1$@ · Open the chat to continue"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Шаг %1$@ · Откройте чат для продолжения"
           }
         }
       }

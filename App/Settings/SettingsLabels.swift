@@ -92,6 +92,7 @@ extension SettingRow {
         case .haptics: uiString("haptics", table: .settings)
         case .language: uiString("language", table: .settings)
         case .notifications: uiString("agent_channel_title", table: .settings)
+        case .notificationSound: uiString("notification_sound", table: .settings)
         case .background: uiString("agent_battery", table: .settings)
         case .setupAgain: uiString("setup_again", table: .setup)
         case .integrity: uiString("integrity", table: .setup)

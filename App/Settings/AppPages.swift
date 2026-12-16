@@ -64,11 +64,20 @@ struct LanguagePage: View {
 }
 
 /// Notifications and background work are iOS settings; these rows say why and open them.
+/// Whether the agent's notifications sound is the app's own (`Settings.notificationSound`).
 struct SystemPage: View {
     let page: SettingsPage
+    @Bindable var draft: SettingsDraft
     @Environment(\.openURL) private var openURL
 
     var body: some View {
+        if page == .notifications {
+            Section {
+                Toggle(SettingRow.notificationSound.title, isOn: $draft.settings.notificationSound)
+            } footer: {
+                Text(uiString("notification_sound_hint", table: .settings))
+            }
+        }
         Section {
             if page == .notifications {
                 Button(uiString("agent_channel", table: .background)) { open(UIApplication.openNotificationSettingsURLString) }

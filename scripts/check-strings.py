@@ -32,7 +32,7 @@ DYNAMIC = [("core_", "Diagnostics.swift", "core")]
 # Keys that reach uiString/uiPlural through a variable, so the call shows no literal: the
 # table each must be in. A key moved to another table, or a plural turned plain, fails here.
 VARIABLE = {
-    "Background": ["agent_timeout", "agent_unavailable", "agent_done", "agent_failed"],
+    "Background": ["agent_timeout", "agent_unavailable", "agent_done", "agent_failed", "agent_approval", "agent_question"],
     "Settings": ["appearance", "system_prompt", "limits"],
     "Terminal": ["ask", "auto_run", "bypass"],
     "Activity": ["file_added", "file_deleted", "file_modified"],

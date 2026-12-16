@@ -11,7 +11,8 @@ import BackgroundTasks
 struct RunProgress: Sendable, Equatable {
     var id: String
     var step: Int64 = 0
-    var waiting = false
+    /// What the run waits for the user to do (`.approval` or `.question`); nil while it works.
+    var waiting: TurnAlert?
 }
 
 /// Keeps a turn alive when the app leaves the screen and tells the user how it ended.
@@ -22,6 +23,10 @@ struct RunProgress: Sendable, Equatable {
 /// drops its wake lock. Off screen, local notifications say the step, that the run waits,
 /// and how it ended; they carry only these phrases, never conversation text. Tapping one
 /// opens the chat (`onOpen`); the Stop action stops the run.
+///
+/// The moments that need the user ring (`TurnAlerts`): the end once, each wait once, with
+/// the sound only while Settings › Notifications › Sound is on. On screen they are posted
+/// too, and `NotificationRelay` lets the chat in front only sound (`AlertPresentation`).
 @MainActor @Observable
 final class AgentRuns {
     private(set) var progress: RunProgress?
@@ -31,8 +36,8 @@ final class AgentRuns {
     }
     /// Chat of the last run, for opening it from a notification.
     private(set) var lastChat: Int64?
-    /// String key of the outcome of a run that ended off screen.
-    private(set) var result: String?
+    /// The chat on screen, for `NotificationRelay`.
+    @ObservationIgnored private(set) var shownChat: Int64?
     /// Show the chat of the run; set by the owner (`ChatViewModel.openRun`).
     @ObservationIgnored var onOpen: (() -> Void)?
     /// A scheduled task's reminder was tapped (`run` false) or its Run action chosen.
@@ -51,6 +56,9 @@ final class AgentRuns {
     /// Progress updates seen, for the continued task's progress bar.
     @ObservationIgnored private var ticks = 0
     @ObservationIgnored private let relay = NotificationRelay()
+    @ObservationIgnored private var alerts = TurnAlerts()
+    /// Settings › Notifications › Sound, as the last state had it.
+    @ObservationIgnored private var sound = true
 
     static let taskIdentifier = "dev.duskcode.ios.agent"
     static let category = "agent.run"
@@ -68,12 +76,12 @@ final class AgentRuns {
     /// A turn is about to start. `stop` stops it; `warning` shows a string key to the user.
     func begin(stop: @escaping () -> Void, warning: @escaping (String) -> Void) {
         guard progress == nil else { return }
-        result = nil
         lastChat = nil
         cancel = stop
         warn = warning
         let run = RunProgress(id: UUID().uuidString)
         progress = run
+        alerts.start(run.id)
         shown = nil
         ticks = 0
         registerCategory()
@@ -86,22 +94,34 @@ final class AgentRuns {
 
     /// Follow the state after every change.
     func reflect(_ state: Snapshot?, _ gate: CommandGate) {
+        if let state {
+            shownChat = state.active
+            sound = state.settings.notificationSound
+        }
         guard let run = progress else { return }
         guard let state, let generating = state.generating else {
-            if !visible, lastChat != nil {
-                result = state != nil && state?.error == nil ? "agent_done" : "agent_failed"
-            }
-            let outcome = result
+            // A turn that never ran (refused at once) says so in its own error alert.
+            let ended = lastChat == nil ? nil : alerts.end(failed: state == nil || state?.error != nil)
             finish()
-            if let outcome { notify(uiString(outcome, table: .background)) }
+            if let ended { deliver(ended, chat: lastChat) }
             return
         }
         lastChat = generating
         let command = state.command
-        let next = RunProgress(id: run.id, step: command?.step ?? run.step, waiting: gate.waiting(command))
+        let waiting = Self.waiting(command, gate)
+        let next = RunProgress(id: run.id, step: command?.step ?? run.step, waiting: waiting)
         if next != run { progress = next }
         ticks += 1
         follow(next)
+        if let alert = alerts.waiting(waiting, command: command.map { String($0.id) }) {
+            deliver(alert, chat: generating)
+        }
+    }
+
+    /// What the command waits for the user to do: answer a pause, or approve it.
+    private static func waiting(_ command: Command?, _ gate: CommandGate) -> TurnAlert? {
+        guard gate.waiting(command) else { return nil }
+        return gate.pause != nil ? .question : .approval
     }
 
     /// The system or the notification asked to stop run `id`.
@@ -141,17 +161,15 @@ final class AgentRuns {
     // MARK: Background time
 
     private func follow(_ run: RunProgress) {
-        if run.waiting { release() } else { hold(run.id) }
+        if run.waiting != nil { release() } else { hold(run.id) }
         let text = Self.describe(run)
         updateContinued(text)
-        guard !visible, text != shown else { return }
-        // The system shows the continued task's progress itself; ask only for attention.
-        if continued != nil && !run.waiting {
-            shown = text
-            return
-        }
+        // A wait is an alert, posted by `deliver`.
+        guard !visible, run.waiting == nil, text != shown else { return }
         shown = text
-        UNUserNotificationCenter.current().add(Self.notification(text, run: run))
+        // The system shows the continued task's progress itself.
+        if continued != nil { return }
+        UNUserNotificationCenter.current().add(Self.notification(text, run: run, sound: false))
     }
 
     private func hold(_ id: String) {
@@ -177,8 +195,21 @@ final class AgentRuns {
     }
 
     private static func describe(_ run: RunProgress) -> String {
+        if let waiting = run.waiting { return text(waiting) }
         if run.step == 0 { return uiString("agent_working", table: .background) }
-        return run.waiting ? uiString("agent_waiting", table: .background, run.step) : uiString("agent_step", table: .background, run.step)
+        return uiString("agent_step", table: .background, run.step)
+    }
+
+    /// The words of an alert, the original's "Done", "Failed", "Waits for your approval"
+    /// and "Asks you a question".
+    static func text(_ alert: TurnAlert) -> String {
+        let key = switch alert {
+        case .done: "agent_done"
+        case .failed: "agent_failed"
+        case .approval: "agent_approval"
+        case .question: "agent_question"
+        }
+        return uiString(key, table: .background)
     }
 
     // MARK: Continued processing (iOS 26)
@@ -252,29 +283,55 @@ final class AgentRuns {
         UNUserNotificationCenter.current().setNotificationCategories([category, ScheduleReminders.notificationCategory()])
     }
 
-    /// How a run ended (or why it stopped), only when the app is not on screen.
+    /// Why a run stopped, only when the app is not on screen.
     private func notify(_ text: String) {
         guard !visible else { return }
         withdraw(Self.progressNotice)
-        UNUserNotificationCenter.current().add(Self.notification(text, run: nil))
+        UNUserNotificationCenter.current().add(Self.notification(text, run: nil, sound: sound))
     }
 
-    /// Ask iOS to sound only when the agent needs the user or has finished (no run).
-    /// Routine progress replaces the previous notice silently.
-    static func notification(_ text: String, run: RunProgress?) -> UNNotificationRequest {
+    /// Tell the user about `alert` of the turn in `chat`: a wait replaces the progress notice
+    /// and offers Stop, an end replaces it with the outcome. On screen the relay decides how
+    /// it shows; one that would neither show nor sound is not posted.
+    private func deliver(_ alert: TurnAlert, chat: Int64?) {
+        let text = Self.text(alert)
+        let run = alert.ends ? nil : progress
+        if visible {
+            if AlertPresentation.onScreen(sameChat: chat == shownChat, sound: sound).isHidden { return }
+        } else if run != nil {
+            shown = text
+        } else {
+            withdraw(Self.progressNotice)
+        }
+        UNUserNotificationCenter.current().add(Self.notification(text, run: run, sound: sound, alert: alert, chat: chat))
+    }
+
+    /// A notice of the run. Routine progress (no `alert`, a run that does not wait)
+    /// replaces the previous notice silently; an alert, or how a run ended (no run), is
+    /// active and sounds while `sound` is on.
+    static func notification(_ text: String, run: RunProgress?, sound: Bool, alert: TurnAlert? = nil,
+                             chat: Int64? = nil) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = uiString("agent_channel", table: .background)
         content.body = text
         content.threadIdentifier = "agent"
-        let alert = run?.waiting ?? true
-        content.interruptionLevel = alert ? .active : .passive
-        if alert { content.sound = .default }
+        let active = alert != nil || run == nil || run?.waiting != nil
+        content.interruptionLevel = active ? .active : .passive
+        if active, sound { content.sound = .default }
+        var info: [String: Any] = [:]
         if let run {
             content.categoryIdentifier = Self.category
-            content.userInfo = ["run": run.id]
+            info["run"] = run.id
         }
+        if let alert { info[alertKey] = alert.rawValue }
+        if let chat { info[chatKey] = chat }
+        content.userInfo = info
         return UNNotificationRequest(identifier: run == nil ? resultNotice : progressNotice, content: content, trigger: nil)
     }
+
+    /// The alert a notification carries, and the chat it is about.
+    nonisolated static let alertKey = "alert"
+    nonisolated static let chatKey = "chat"
 
     private func withdraw(_ identifier: String) {
         let center = UNUserNotificationCenter.current()
