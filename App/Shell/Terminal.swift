@@ -38,11 +38,9 @@ final class Terminal: Sendable {
     /// Run one command in the project (`tracked`, so the report carries file changes).
     /// `colors` asks programs for ANSI colour (the user's runs); `events` gets output as it
     /// streams; `input` is the terminal's keyboard for a line the user typed. `output` is
-    /// plain text whatever the command printed. `requester` decides whether ssh may ask the
-    /// user for a password. Never throws for a failing command: the failure is the `output`.
+    /// plain text whatever the command printed. Never throws for a failing command: the failure is the `output`.
     /// Throws only `CancellationError`.
     func execute(_ command: String, timeout: Int, root: String = "", colors: Bool = false, input: ShellInput? = nil,
-                 requester: ShellRequester = .unattended,
                  events: @escaping ShellEvents = { _ in }) async throws -> Execution {
         try await tracked(root: root) {
             let start = DispatchTime.now()
@@ -52,7 +50,7 @@ final class Terminal: Sendable {
                     throw ShellFailure(message: uiString("command_size", table: .terminal, uiNumber(Limits.command)))
                 }
                 result = try await self.shell(command, timeout: timeout, root: root, colors: colors, input: input,
-                                              requester: requester, events: events)
+                                              events: events)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
@@ -71,12 +69,11 @@ final class Terminal: Sendable {
     /// the project folder.
     func shell(_ command: String, timeout: Int, limit: Int = 32768, root: String = "",
                create: Bool = false, colors: Bool = false, input: ShellInput? = nil,
-               requester: ShellRequester = .unattended,
                events: @escaping ShellEvents = { _ in }) async throws -> ShellResult {
         try Task.checkCancellation()
         guard let folder = Self.enter(root, create: create) else { return ShellResult(code: 125, text: "") }
         let request = ShellRequest(command: command, cwd: folder, timeout: timeout, outputLimit: limit, colors: colors,
-                                   input: input, requester: requester)
+                                   input: input)
         let output = try await shell.run(request, events: events)
         return ShellResult(code: output.code.map(Int.init), text: output.text, folder: output.folder)
     }

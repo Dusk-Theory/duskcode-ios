@@ -7,8 +7,9 @@
 // TEST_RUNNER_DUSK_SSHD_PLAIN_PORT names a second server on the same keys without SFTP. The
 // tests fail logins on purpose: the servers need `PerSourcePenalties no`.
 //
-// The tests change ~/.ssh/known_hosts (HOME is the app container), the file the clients are
-// pinned to, and put it back afterwards.
+// The tests change ~/.ssh/known_hosts (HOME is the app container) and put it back afterwards.
+// A password is the `locked` key's passphrase: the server's accounts are real ones, and a
+// passphrase takes the same way through read_passphrase() (SSHPASS, the keyboard, or none).
 import Foundation
 import Testing
 @testable import DuskCode
@@ -18,7 +19,7 @@ struct SSHCommandTests {
     private let shell = IOSSystemShell()
 
     /// A new host is trusted on first use: its key is recorded and the command runs, with
-    /// one line on stderr. The next run says nothing. scp copies through the same pinning.
+    /// one line on stderr. The next run says nothing. scp copies the same way.
     @Test func aCommandRunsOnANewHostAndTheKeyIsRecorded() async throws {
         let server = try SSHServer()
         try await server.withKnownHosts(nil) { known in
@@ -71,7 +72,7 @@ struct SSHCommandTests {
                 #expect(Date().timeIntervalSince(started) < 10)
                 #expect(denied.code == 255)
                 #expect(denied.stderr.contains("Permission denied"), "\(denied.stderr)")
-                for noise in ["/dev/tty", "assword", "assphrase", "Pseudo-terminal"] {
+                for noise in ["/dev/tty", "Pseudo-terminal"] {
                     #expect(!denied.stderr.contains(noise), "\(noise): \(denied.stderr)")
                 }
                 #expect(denied.stderr.split(separator: "\n").count <= 2, "\(denied.stderr)")
@@ -102,205 +103,116 @@ struct SSHCommandTests {
         }
     }
 
-    /// The agent's command, without a terminal, unlocks a key with the passphrase the user
-    /// types in the app's sheet (here a stand-in): it goes into ssh and nowhere else. The
-    /// sheet learns from ssh that the host key was trusted only now, and that the host is
-    /// this device; the next connection knows the key.
-    @Test func theAgentsCommandUnlocksAKeyWithThePassphraseTheUserTypes() async throws {
+    /// The model passes the password the user gave it: `sshpass -p`, `sshpass -f`, `sshpass -e`
+    /// and `SSHPASS=` before the command all reach ssh, inside a dash line too.
+    @Test func sshpassAndSSHPASSAnswerThePassphrase() async throws {
         let server = try SSHServer()
-        let presenter = FakePromptPresenter(.answer(SSHServer.passphrase))
-        try await withPresenter(presenter) {
-            try await server.withKnownHosts(nil) { _ in
-                try await withFolder { folder in
-                    let key = try server.copyKey("locked", to: folder)
-                    let command = "ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked"
-                    let output = try await run(command, in: folder, requester: .agent(turn: 1))
-                    #expect(output.code == 0, "\(output.text)")
-                    #expect(output.stdout == "unlocked\n")
-                    #expect(!output.text.contains(SSHServer.passphrase))
-                    #expect(try await run(command, in: folder, requester: .agent(turn: 1)).code == 0)
-                    let shown = presenter.shown
-                    try #require(shown.count == 2)
-                    let prompt = shown[0]
-                    #expect(prompt.requester == .agent(turn: 1))
-                    #expect(prompt.program == .ssh)
-                    let destination = try #require(prompt.destination)
-                    #expect(destination.user == server.user)
-                    #expect(destination.host == "127.0.0.1")
-                    #expect(destination.port == Int(server.port))
-                    #expect(prompt.text.hasPrefix("Enter passphrase for key"), "\(prompt.text)")
-                    let fingerprint = try #require(prompt.newHostKey)
-                    #expect(fingerprint.hasPrefix("SHA256:"))
-                    #expect(prompt.warnings == [.thisDevice, .newHostKey(fingerprint)])
-                    #expect(shown[1].newHostKey == nil)
-                    #expect(presenter.secrets.allSatisfy { $0.isWiped })
-                }
-            }
-        }
-    }
-
-    /// The agent's ssh-keygen cannot ask for a passphrase: `-p -N ""` would strip the key's
-    /// protection with the passphrase the user types. Refused without a sheet; the key stays.
-    @Test func theAgentsSSHKeygenIsNeverAsked() async throws {
-        let server = try SSHServer()
-        let presenter = FakePromptPresenter(.answer(SSHServer.passphrase))
-        try await withPresenter(presenter) {
+        try await server.withKnownHosts(nil) { _ in
             try await withFolder { folder in
                 let key = try server.copyKey("locked", to: folder)
-                let before = try Data(contentsOf: URL(filePath: key))
-                let output = try await run("ssh-keygen -p -N '' -f \(key)", in: folder, requester: .agent(turn: 1))
-                #expect(output.code != 0)
-                #expect(output.stderr.contains("ssh-keygen passphrases are entered only in the user's own terminal"),
-                        "\(output.stderr)")
-                #expect(presenter.shown.isEmpty)
-                #expect(try Data(contentsOf: URL(filePath: key)) == before)
+                let ssh = "ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked"
+                try "\(SSHServer.passphrase)\n".write(to: folder.appending(path: "pass"), atomically: true, encoding: .utf8)
+                for line in ["sshpass -p '\(SSHServer.passphrase)' \(ssh)", "SSHPASS='\(SSHServer.passphrase)' \(ssh)",
+                             "sshpass -f pass \(ssh)", "export SSHPASS='\(SSHServer.passphrase)'; sshpass -e \(ssh)"] {
+                    let output = try await run(line, in: folder)
+                    #expect(output.code == 0, "\(line): \(output.text)")
+                    #expect(output.stdout == "unlocked\n", "\(line)")
+                    #expect(!output.stderr.contains("assphrase"), "\(line): \(output.stderr)")
+                }
+                let piped = try await run("sshpass -p '\(SSHServer.passphrase)' \(ssh) | tr a-z A-Z", in: folder)
+                #expect(piped.stdout == "UNLOCKED\n", "\(piped.text)")
+                let copy = try await run("sshpass -p '\(SSHServer.passphrase)' scp -i \(key) -P \(server.port) "
+                                         + "\(server.user)@127.0.0.1:\(server.dir)/remote.txt here.txt", in: folder)
+                #expect(copy.code == 0, "\(copy.text)")
+                let wrong = try await run("sshpass -p wrong \(ssh)", in: folder)
+                #expect(wrong.code == 255)
             }
         }
     }
 
-    /// The user's own ssh-keygen asks, and the sheet shows the line that asks.
-    @Test func theUsersSSHKeygenShowsItsCommand() async throws {
+    /// No SSHPASS and no keyboard: the run ends at once and says how to pass the answer,
+    /// instead of trying an empty passphrase or waiting for the time limit.
+    @Test func withoutSSHPASSTheRunSaysHowToPassIt() async throws {
         let server = try SSHServer()
-        let presenter = FakePromptPresenter(.answer(SSHServer.passphrase))
-        try await withPresenter(presenter) {
+        try await server.withKnownHosts(nil) { _ in
             try await withFolder { folder in
                 let key = try server.copyKey("locked", to: folder)
-                let command = "ssh-keygen -y -f \(key)"
-                let output = try await run(command, in: folder, requester: .user)
-                #expect(output.code == 0, "\(output.text)")
-                #expect(output.stdout.hasPrefix("ssh-ed25519 "))
-                let prompt = try #require(presenter.shown.first)
-                #expect(prompt.program == .keygen)
-                #expect(prompt.command == command)
-                #expect(prompt.destination == nil)
+                let started = Date()
+                let output = try await run("ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked", in: folder)
+                #expect(Date().timeIntervalSince(started) < 10)
+                #expect(output.code == 255, "\(output.text)")
+                #expect(output.stderr.contains("Set SSHPASS or use sshpass -p"), "\(output.stderr)")
+                #expect(try await run("echo next", in: folder).stdout == "next\n")
             }
         }
     }
 
-    /// Smoke test of ssh inside one dash line: the agent's ssh asks through the sheet and
-    /// pipes on, its ssh-keygen is refused in the same line, and an unattended line is
-    /// refused without a question.
-    @Test func sshAsksAndIsRefusedInsideADashLine() async throws {
+    /// At the terminal ssh reads the passphrase from the keyboard (the session's tty).
+    @Test func aTypedLineReadsThePassphraseFromTheKeyboard() async throws {
         let server = try SSHServer()
-        let presenter = FakePromptPresenter(.answer(SSHServer.passphrase))
-        try await withPresenter(presenter) {
-            try await server.withKnownHosts(nil) { _ in
-                try await withFolder { folder in
-                    let key = try server.copyKey("locked", to: folder)
-                    let ssh = "ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked"
-                    let line = "\(ssh) | tr a-z A-Z && ssh-keygen -p -N '' -f \(key) || echo refused"
-                    let agent = try await run(line, in: folder, requester: .agent(turn: 7))
-                    #expect(agent.stdout == "UNLOCKED\nrefused\n", "\(agent.text)")
-                    #expect(agent.stderr.contains("ssh-keygen passphrases are entered only"), "\(agent.stderr)")
-                    #expect(presenter.shown.count == 1)
-
-                    let unattended = try await run("\(ssh) || echo refused", in: folder)
-                    #expect(unattended.stdout == "refused\n", "\(unattended.text)")
-                    #expect(presenter.shown.count == 1)
+        try await server.withKnownHosts(nil) { _ in
+            try await withFolder { folder in
+                let key = try server.copyKey("locked", to: folder)
+                let input = ShellInput()
+                input.send(Array("\(SSHServer.passphrase)\r".utf8), toTTY: true)
+                let request = ShellRequest(command: "ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked",
+                                           cwd: folder, timeout: 30, input: input)
+                let screen = Screen()
+                let output = try await shell.run(request) { event in
+                    if case .output(let data) = event { screen.append(data) }
                 }
+                #expect(output.code == 0, "\(screen.text)")
+                #expect(screen.text.contains("unlocked"), "\(screen.text)")
+                #expect(!screen.text.contains(SSHServer.passphrase))
             }
         }
     }
 
-    /// Cancel in the sheet ends ssh at once, saying the user declined, and the shell stays
-    /// usable. After two declines the turn asks no more for that destination.
-    @Test func aCancelledPassphraseEndsSSH() async throws {
+    /// Stop while ssh waits for the keyboard: the run ends and the shell is fine.
+    @Test func stoppingAWaitingQuestionEndsTheRun() async throws {
         let server = try SSHServer()
-        let presenter = FakePromptPresenter(.cancel)
-        try await withPresenter(presenter) {
-            try await server.withKnownHosts(nil) { _ in
-                try await withFolder { folder in
-                    let key = try server.copyKey("locked", to: folder)
-                    let started = Date()
-                    let command = "ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked"
-                    let output = try await run(command, in: folder, requester: .agent(turn: 42))
-                    #expect(Date().timeIntervalSince(started) < 10)
-                    #expect(output.code == 255)
-                    #expect(output.stderr.contains("The user declined to answer"), "\(output.stderr)")
-                    #expect(presenter.shown.count == 1)
-                    #expect(try await run("echo next", in: folder).stdout == "next\n")
-                    _ = try await run(command, in: folder, requester: .agent(turn: 42))
-                    let flooded = try await run(command, in: folder, requester: .agent(turn: 42))
-                    #expect(flooded.code == 255)
-                    #expect(flooded.stderr.contains("The user declined to answer"), "\(flooded.stderr)")
-                    #expect(presenter.shown.count == 2)
-                }
+        try await server.withKnownHosts(nil) { _ in
+            try await withFolder { folder in
+                let key = try server.copyKey("locked", to: folder)
+                let request = ShellRequest(command: "ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked",
+                                           cwd: folder, timeout: 30, input: ShellInput())
+                let task = Task { [shell] in try await shell.run(request) { _ in } }
+                try await Task.sleep(for: .seconds(2))
+                task.cancel()
+                await #expect(throws: CancellationError.self) { try await task.value }
+                #expect(shell.taint.cause == nil)
+                #expect(try await run("echo next", in: folder).stdout == "next\n")
             }
         }
     }
 
-    /// The agent's command has a 1 s limit; the user takes longer to type. The limit waits.
-    @Test func theTimeLimitWaitsWhileTheUserTypes() async throws {
+    /// The command line overrides the app's defaults: `-o StrictHostKeyChecking=no` connects
+    /// to a host whose key changed (key login only, as OpenSSH allows) and to a new host
+    /// without recording it.
+    @Test func strictHostKeyCheckingNoIsTheUsersChoice() async throws {
         let server = try SSHServer()
-        let presenter = FakePromptPresenter(.answerAfter(SSHServer.passphrase, seconds: 2.5))
-        try await withPresenter(presenter) {
-            try await server.withKnownHosts(nil) { _ in
-                try await withFolder { folder in
-                    let key = try server.copyKey("locked", to: folder)
-                    let request = ShellRequest(command: "ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked",
-                                               cwd: folder, timeout: 1, requester: .agent(turn: 1))
-                    let output = try await shell.run(request)
-                    #expect(output.code == 0, "\(output.text)")
-                    #expect(output.stdout == "unlocked\n")
-                }
-            }
-        }
-    }
-
-    /// Stop while the sheet is open: the question closes, the run ends, the shell is fine.
-    @Test func stoppingAQuestionEndsTheRun() async throws {
-        let server = try SSHServer()
-        let presenter = FakePromptPresenter(.silent)
-        try await withPresenter(presenter) {
-            try await server.withKnownHosts(nil) { _ in
-                try await withFolder { folder in
-                    let key = try server.copyKey("locked", to: folder)
-                    let request = ShellRequest(command: "ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked",
-                                               cwd: folder, timeout: 30, requester: .agent(turn: 1))
-                    let task = Task { [shell] in try await shell.run(request) }
-                    try await presenter.waitUntilShown()
-                    task.cancel()
-                    await #expect(throws: CancellationError.self) { try await task.value }
-                    #expect(presenter.closed.count == 1)
-                    #expect(shell.taint.cause == nil)
-                    #expect(try await run("echo next", in: folder).stdout == "next\n")
-                }
-            }
-        }
-    }
-
-    /// A run nobody watches never asks: BatchMode, so the locked key cannot sign in.
-    @Test func anUnattendedRunNeverAsksForThePassphrase() async throws {
-        let server = try SSHServer()
-        let presenter = FakePromptPresenter(.answer(SSHServer.passphrase))
-        try await withPresenter(presenter) {
-            try await server.withKnownHosts(nil) { _ in
-                try await withFolder { folder in
-                    let key = try server.copyKey("locked", to: folder)
-                    let output = try await run("ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked",
-                                               in: folder)
-                    #expect(output.code == 255, "\(output.text)")
-                    #expect(output.stdout.isEmpty)
-                    #expect(!output.stderr.contains("assphrase"), "\(output.stderr)")
-                    #expect(presenter.shown.isEmpty)
-                }
+        let other = try String(contentsOfFile: "\(server.dir)/host2_ed25519.pub", encoding: .utf8)
+        let recorded = "[127.0.0.1]:\(server.port) " + other.split(separator: " ").prefix(2).joined(separator: " ") + "\n"
+        try await server.withKnownHosts(recorded) { known in
+            try await withFolder { folder in
+                let key = try server.copyKey("client", to: folder)
+                let changed = try await run("ssh -o StrictHostKeyChecking=no -i \(key) -p \(server.port) "
+                                            + "\(server.user)@127.0.0.1 echo remote-ok", in: folder)
+                #expect(changed.code == 0, "\(changed.text)")
+                #expect(changed.stdout == "remote-ok\n")
+                try FileManager.default.removeItem(at: known)
+                let fresh = try await run("ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i \(key) "
+                                          + "-p \(server.port) \(server.user)@127.0.0.1 echo remote-ok", in: folder)
+                #expect(fresh.code == 0, "\(fresh.text)")
+                #expect(!FileManager.default.fileExists(atPath: known.path(percentEncoded: false)))
             }
         }
     }
 
     // MARK: Helpers
 
-    private func run(_ command: String, in folder: URL, requester: ShellRequester = .unattended) async throws -> ShellOutput {
-        try await shell.run(ShellRequest(command: command, cwd: folder, timeout: 30, requester: requester))
-    }
-
-    /// Runs `body` with `presenter` answering ssh's questions instead of the app's sheet.
-    private func withPresenter(_ presenter: FakePromptPresenter, _ body: () async throws -> Void) async throws {
-        let broker = SSHPromptBroker.shared
-        let saved = broker.presenter
-        broker.presenter = presenter
-        defer { broker.presenter = saved }
-        try await body()
+    private func run(_ command: String, in folder: URL) async throws -> ShellOutput {
+        try await shell.run(ShellRequest(command: command, cwd: folder, timeout: 30))
     }
 
     private func withFolder(_ body: (URL) async throws -> Void) async throws {
@@ -310,6 +222,16 @@ struct SSHCommandTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         try await body(folder)
     }
+}
+
+/// What a typed line shows on the terminal (its result keeps no copy of the output).
+private final class Screen: @unchecked Sendable {
+    private let lock = NSLock()
+    private var data = Data()
+
+    var text: String { lock.withLock { String(decoding: data, as: UTF8.self) } }
+
+    func append(_ more: Data) { lock.withLock { data.append(more) } }
 }
 
 /// The SSH server a test run names in its environment.

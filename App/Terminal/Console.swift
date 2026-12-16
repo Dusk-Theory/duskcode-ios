@@ -72,15 +72,14 @@ final class Console {
     // MARK: Running
 
     /// Start a command unless one is running. With `request` it is the model's command and
-    /// runs in the request's project; otherwise in `root` (a code block). Neither gets
-    /// keyboard input, so a program that waits for it is refused with an explanation.
+    /// runs in the request's project; otherwise in `root` (a code block). Neither gets a
+    /// screen or keyboard input, so a full-screen program is refused with an explanation.
     /// `onFinish` gets nil when cancelled.
     func run(_ text: String, seconds: Int, request: Command? = nil, root: String = "",
              onFinish: ((Execution?) -> Void)? = nil) {
         let terminal = terminal
         let folder = request?.root ?? root
         let source: Source = request == nil ? .user : .agent
-        let requester: ShellRequester = request.map { $0.unattended ? .unattended : .agent(turn: $0.message) } ?? .user
         if let refusal = InteractiveCommand.refusal(text) {
             let message = Self.interactiveHint(refusal)
             let refused = Execution(command: text, output: message, root: folder, text: message)
@@ -88,18 +87,13 @@ final class Console {
             return
         }
         launch(text, source: source, folder: folder, request: request, onFinish: onFinish) { events in
-            try await terminal.execute(text, timeout: seconds, root: folder, requester: requester, events: events)
+            try await terminal.execute(text, timeout: seconds, root: folder, events: events)
         }
     }
 
-    /// Why a program that waits for the keyboard did not run, and the form that works.
+    /// Why a full-screen program did not run, and the form that works.
     private static func interactiveHint(_ refusal: InteractiveCommand.Refusal) -> String {
-        switch refusal.kind {
-        case .screen: uiString("interactive_hint", table: .terminal, refusal.program)
-        case .remoteShell: uiString("interactive_ssh", table: .terminal)
-        case .sftp: uiString("interactive_sftp", table: .terminal)
-        case .repl: uiString("interactive_repl", table: .terminal, refusal.program)
-        }
+        uiString("interactive_hint", table: .terminal, refusal.program)
     }
 
     /// Run a line typed at the prompt in the terminal's working folder, with colours and the
@@ -122,7 +116,7 @@ final class Console {
             defaults?.set(next, forKey: Self.folderKey)
         }) { events in
             try await terminal.execute(line, timeout: Self.typedTimeout, root: start, colors: true, input: input,
-                                       requester: .user, events: events)
+                                       events: events)
         }
     }
 

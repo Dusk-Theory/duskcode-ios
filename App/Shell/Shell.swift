@@ -18,23 +18,6 @@ struct ShellRequest: Sendable, Equatable {
     /// The terminal's keyboard, only for a line the user typed at the prompt; nil gives the
     /// command /dev/null as stdin and tty, so it can never wait for input.
     var input: ShellInput?
-    /// Who waits for the command: a question of ssh (a password) is shown to the user only
-    /// for `.user` and `.agent`. By default nobody is there, and nothing asks.
-    var requester: ShellRequester = .unattended
-}
-
-/// Who started a command, so who can answer it (`SSHPromptBroker`).
-enum ShellRequester: Sendable, Equatable {
-    /// The user: a typed line, a code block, the file check.
-    case user
-    /// The model, in turn `turn` (the user message it answers) that the user watches.
-    case agent(turn: Int64)
-    /// Nobody watches (a schedule, a shortcut, a test): never ask.
-    case unattended
-
-    var isAgent: Bool {
-        if case .agent = self { true } else { false }
-    }
 }
 
 /// Something a running command reports before it ends.

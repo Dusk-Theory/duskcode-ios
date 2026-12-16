@@ -37,17 +37,36 @@ struct NativeCommandsTests {
         }
     }
 
-    /// ssh-keygen asks for a passphrase only for the user's own line, in the app's sheet
-    /// (SSHCommandTests): a run nobody watches is refused even with a keyboard as its tty,
-    /// rather than reading an empty passphrase from it.
-    @Test func sshKeygenAsksNobodyForAnUnattendedRun() async throws {
+    /// ssh-keygen's passphrase comes from SSHPASS (sshpass); with neither it nor a keyboard
+    /// the run ends saying how to pass one, rather than making a key with an empty one.
+    @Test func sshKeygenTakesItsPassphraseFromSSHPASS() async throws {
         try await withFolder { folder in
+            let refused = try await run("ssh-keygen -q -t ed25519 -C none -f none", in: folder)
+            #expect(refused.code != 0)
+            #expect(refused.stderr.contains("Set SSHPASS or use sshpass -p"), "\(refused.stderr)")
+            #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "none").path(percentEncoded: false)))
+            let made = try await run("sshpass -p 'unit pass' ssh-keygen -q -t ed25519 -C locked -f locked", in: folder)
+            #expect(made.code == 0, "\(made.text)")
+            let wrong = try await run("SSHPASS=other ssh-keygen -y -f locked", in: folder)
+            #expect(wrong.code != 0)
+            let right = try await run("SSHPASS='unit pass' ssh-keygen -y -f locked", in: folder)
+            #expect(right.code == 0, "\(right.text)")
+            #expect(right.stdout.hasPrefix("ssh-ed25519 "))
+        }
+    }
+
+    /// At the terminal ssh-keygen reads the passphrase from the keyboard (the session's tty).
+    @Test func sshKeygenReadsThePassphraseFromTheKeyboard() async throws {
+        try await withFolder { folder in
+            // Keys typed before the program reads them wait in the tty's pipe.
             let input = ShellInput()
-            input.send(Array("\n\n".utf8))
-            let output = try await shell.run(ShellRequest(command: "ssh-keygen -t ed25519 -C typed -f typed", cwd: folder,
-                                                          timeout: 20, input: input)) { _ in }
-            #expect(output.code != 0)
-            #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "typed.pub").path(percentEncoded: false)))
+            input.send(Array("typed pass\rtyped pass\r".utf8), toTTY: true)
+            let request = ShellRequest(command: "ssh-keygen -q -t ed25519 -C typed -f typed", cwd: folder, timeout: 20,
+                                       input: input)
+            let output = try await shell.run(request) { _ in }
+            #expect(output.code == 0, "\(output.text)")
+            let check = try await run("sshpass -p 'typed pass' ssh-keygen -y -f typed", in: folder)
+            #expect(check.code == 0, "\(check.text)")
         }
     }
 
@@ -83,29 +102,21 @@ struct NativeCommandsTests {
         }
     }
 
-    /// A planted config or the command's own `-o` cannot turn host-key checking off: the
-    /// options SSHClients puts first win (`ssh -G` prints what a connection would use).
-    @Test func sshKeepsCheckingHostKeysWhateverTheConfigSays() async throws {
+    /// The app's defaults give way to the command line and to a config file (`ssh -G` prints
+    /// what a connection would use).
+    @Test func sshDefaultsGiveWayToTheCommandLineAndTheConfig() async throws {
         try await withFolder { folder in
-            let config = """
-                Host *
-                  StrictHostKeyChecking no
-                  UserKnownHostsFile /dev/null
-                  GlobalKnownHostsFile /dev/null
-                  VerifyHostKeyDNS yes
-                """
-            try config.write(to: folder.appending(path: "config"), atomically: true, encoding: .utf8)
-            for command in ["ssh -F config -G example.com",
-                            "ssh -F config -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -G example.com"] {
+            try "Host configured\n  StrictHostKeyChecking no\n".write(to: folder.appending(path: "config"), atomically: true,
+                                                                       encoding: .utf8)
+            for (command, expected) in [("ssh -F config -G example.com", "stricthostkeychecking accept-new"),
+                                        ("ssh -F config -o StrictHostKeyChecking=no -G example.com", "stricthostkeychecking false"),
+                                        ("ssh -F config -G configured", "stricthostkeychecking false"),
+                                        ("ssh -F config -o ConnectTimeout=3 -G example.com", "connecttimeout 3")] {
                 let output = try await run(command, in: folder)
                 #expect(output.code == 0, "\(output.text)")
                 let lines = Set(output.stdout.split(separator: "\n").map(String.init))
-                #expect(lines.contains("stricthostkeychecking accept-new"), "\(command)")
-                #expect(lines.contains("batchmode yes"), "\(command)")
-                #expect(lines.contains("verifyhostkeydns false"), "\(command)")
-                let user = lines.first { $0.hasPrefix("userknownhostsfile ") } ?? ""
-                #expect(user.contains("/.ssh/known_hosts "), "\(user)")
-                #expect(!output.stdout.contains("/dev/null"), "\(command)")
+                #expect(lines.contains(expected), "\(command)")
+                #expect(lines.contains("batchmode no"), "\(command)")
             }
         }
     }
@@ -120,24 +131,15 @@ struct NativeCommandsTests {
         }
     }
 
-    @Test func thePinnedOptionsComeRightAfterTheName() {
-        let words = SSHClients.arguments(["scp", "-o", "StrictHostKeyChecking=no", "a", "host:b"],
-                                         pinned: SSHClients.pinnedOptions)
-        #expect(words.first == "scp")
-        #expect(Array(words.dropFirst().prefix(SSHClients.pinnedOptions.count)) == SSHClients.pinnedOptions)
-        #expect(words.suffix(4) == ["-o", "StrictHostKeyChecking=no", "a", "host:b"])
-        #expect(SSHClients.pinnedOptions.contains("StrictHostKeyChecking=accept-new"))
-        #expect(SSHClients.options(for: .ssh, terminal: true, canAsk: true) == SSHClients.pinnedOptions)
-        #expect(SSHClients.options(for: .ssh, terminal: false, canAsk: false).suffix(5)
-            == ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-T"])
-        #expect(SSHClients.options(for: .scp, terminal: false, canAsk: false).suffix(4)
-            == ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15"])
-        #expect(!SSHClients.options(for: .sftp, terminal: false, canAsk: false).contains("-T"))
-        // Someone can answer: the agent's command may ask for a password (`SSHPromptBroker`).
-        #expect(SSHClients.options(for: .ssh, terminal: false, canAsk: true)
-            == SSHClients.pinnedOptions + ["-o", "ConnectTimeout=15", "-T"])
-        #expect(!SSHClients.options(for: .sftp, terminal: false, canAsk: true).contains("BatchMode=yes"))
-        #expect(SSHClients.arguments([String](), pinned: SSHClients.pinnedOptions).isEmpty)
+    @Test func theDefaultOptionsComeRightAfterTheNameAndOnlyWithoutATerminal() {
+        let words = SSHClients.arguments(["scp", "-o", "StrictHostKeyChecking=no", "a", "host:b"], pinned: ["-T"])
+        #expect(words == ["scp", "-T", "-o", "StrictHostKeyChecking=no", "a", "host:b"])
+        #expect(SSHClients.options(for: .ssh, terminal: true, words: ["host"]).isEmpty)
+        #expect(SSHClients.options(for: .ssh, terminal: false, words: ["host"]) == ["-o", "ConnectTimeout=15", "-T"])
+        #expect(SSHClients.options(for: .scp, terminal: false, words: ["a", "host:b"]) == ["-o", "ConnectTimeout=15"])
+        #expect(SSHClients.options(for: .ssh, terminal: false, words: ["-o", "ConnectTimeout=60", "host"]) == ["-T"])
+        #expect(SSHClients.options(for: .sftp, terminal: false, words: ["-oConnectTimeout=5", "host"]).isEmpty)
+        #expect(SSHClients.arguments([String](), pinned: ["-T"]).isEmpty)
     }
 
     // MARK: Lua

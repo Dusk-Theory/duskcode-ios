@@ -1,0 +1,42 @@
+#!/bin/sh
+# sshpass for Duskcode's built-in shell: runs a command with SSHPASS set. The app's ssh, scp,
+# sftp and ssh-keygen answer their password and passphrase prompts with SSHPASS, and "yes" to
+# ssh's own yes/no (scripts/native/patches/openssh-*-ios.patch), so no terminal is needed.
+#
+#   sshpass -p PASSWORD command ...   the password on the command line
+#   sshpass -e command ...            the password already in SSHPASS
+#   sshpass -f FILE command ...       the first line of FILE
+
+usage() {
+    echo "usage: sshpass [-p password | -e | -f file] command [arguments...]" >&2
+    exit "${1:-2}"
+}
+
+case $1 in
+    -p)
+        [ $# -ge 2 ] || usage
+        SSHPASS=$2
+        shift 2
+        ;;
+    -p?*)
+        SSHPASS=${1#-p}
+        shift
+        ;;
+    -e)
+        [ -n "${SSHPASS+set}" ] || { echo "sshpass: -e: SSHPASS is not set" >&2; exit 2; }
+        shift
+        ;;
+    -f)
+        [ $# -ge 2 ] || usage
+        file=$2
+        shift 2
+        [ -r "$file" ] || { echo "sshpass: cannot read $file" >&2; exit 2; }
+        IFS= read -r SSHPASS <"$file" || [ -n "$SSHPASS" ]
+        ;;
+    -h | --help) usage 0 ;;
+    *) usage ;;
+esac
+[ "$1" = "--" ] && shift
+[ $# -gt 0 ] || usage
+export SSHPASS
+"$@"

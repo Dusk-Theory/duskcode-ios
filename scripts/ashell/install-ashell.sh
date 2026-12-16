@@ -3,7 +3,8 @@
 # where a-Shell has them, so that its scripts and `pkg` packages find them through $APPDIR.
 #
 #   <App>.app/bin/    a-Shell's scripts (Packages/IOSSystem/AShell/bin: pkg, ssh-copy-id,
-#                     perl's tools) and an empty file per command of commandDictionary.plist:
+#                     perl's tools), the app's own (scripts/ashell/bin: sshpass) and an
+#                     empty file per command of commandDictionary.plist:
 #                     dash looks commands up in PATH, and ios_system runs the command named
 #                     like an empty file it is given
 #   <App>.app/Perl/   perl's library (PERL5LIB), from scripts/build-ashell.sh
@@ -28,7 +29,7 @@ mkdir -p "$app/bin"
         esac
         : >"$app/bin/$name"
     done
-for script in "$ashell"/bin/*; do
+for script in "$ashell"/bin/* "$SRCROOT"/scripts/ashell/bin/*; do
     install -m 755 "$script" "$app/bin/"
 done
 rsync -a --delete "$ashell/build/Perl/" "$app/Perl/"

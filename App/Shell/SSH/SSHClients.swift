@@ -1,22 +1,11 @@
 // The entry points of ssh, scp and sftp in the built-in shell: `commandDictionary.plist` names
-// them with the library "MAIN". Each puts the app's host-key options right after the command
-// name and calls the client in its framework.
-//
-// Every command and the model can write `~/.ssh/config`, and a command line can carry its own
-// `-o`. A planted `StrictHostKeyChecking no`, `UserKnownHostsFile /dev/null` or
-// `VerifyHostKeyDNS yes` would let a man in the middle answer for any host. OpenSSH keeps the
-// first value it gets for an option and reads the command line before any config file, so
-// the options put first decide. A host seen for the first time is trusted and recorded
-// (`accept-new`); a host whose key changed since is refused. scp and sftp pass their `-o`
-// options on, in order, to the ssh they start (`scripts/native/openssh/spawn_ssh.c`).
-//
-// A password, a key's passphrase or a keyboard-interactive answer is asked in a sheet of the
-// app (`SSHPromptBroker`, the patched read_passphrase()), never on the command's streams, so
-// the model's commands can log in with a password the user types. A run nobody watches
-// (`ShellRequester.unattended`) has nobody to ask: it never asks (`BatchMode`). Without a
-// terminal (a command of the model reads /dev/null as its tty, `ShellInput`) a run gives up on
-// an unreachable host after 15 s, and ssh requests no remote terminal unless the command line
-// says `-t`.
+// them with the library "MAIN". Each calls the client in its framework, with two defaults for
+// a run without a terminal (a command of the model reads /dev/null as its tty, `ShellInput`):
+// ssh requests no remote terminal unless the command line says `-t`, and an unreachable host
+// is given up after 15 s unless the command line sets its own ConnectTimeout. Everything else
+// is the user's: the command line and ~/.ssh/config decide as in any OpenSSH. The patched
+// clients default to `StrictHostKeyChecking accept-new` and take a password or passphrase from
+// SSHPASS (`sshpass`) or the terminal's keyboard (patches/openssh-*-ios.patch).
 import DuskCore
 import Foundation
 
@@ -30,31 +19,21 @@ enum SSHClients {
         var entry: String { "\(rawValue)_main" }
     }
 
-    /// The options every run starts with. The known-hosts files are OpenSSH's defaults
-    /// (`--sysconfdir=/var/empty/ssh`, build-native.sh): a config cannot point them at a file
-    /// it planted elsewhere either.
-    static let pinnedOptions = [
-        "-o", "StrictHostKeyChecking=accept-new",
-        "-o", "UserKnownHostsFile=~/.ssh/known_hosts ~/.ssh/known_hosts2",
-        "-o", "GlobalKnownHostsFile=/var/empty/ssh/ssh_known_hosts /var/empty/ssh/ssh_known_hosts2",
-        "-o", "VerifyHostKeyDNS=no",
-    ]
-
-    /// The options of a run without a terminal. ssh gets `-T`, which a later `-t` overrides;
-    /// scp has a `-T` of its own and sftp none.
-    static func noTerminalOptions(for client: Client) -> [String] {
-        let options = ["-o", "ConnectTimeout=15"]
-        return client == .ssh ? options + ["-T"] : options
+    /// The options a run of `client` starts with, given its own `words` (the command name
+    /// first). With a terminal: none.
+    static func options(for client: Client, terminal: Bool, words: [String]) -> [String] {
+        guard !terminal else { return [] }
+        let timeout = setsConnectTimeout(words) ? [] : ["-o", "ConnectTimeout=15"]
+        // ssh gets `-T`, which a later `-t` overrides; scp has a `-T` of its own and sftp none.
+        return client == .ssh ? timeout + ["-T"] : timeout
     }
 
-    /// The option of a run nobody can answer. It comes first, so the command line cannot turn
-    /// the questions back on.
-    static let unattendedOptions = ["-o", "BatchMode=yes"]
-
-    /// The options a run of `client` starts with: with a terminal or not, and whether the
-    /// user can be asked (`SSHPromptBroker.canAsk`).
-    static func options(for client: Client, terminal: Bool, canAsk: Bool) -> [String] {
-        pinnedOptions + (canAsk ? [] : unattendedOptions) + (terminal ? [] : noTerminalOptions(for: client))
+    /// The command line sets ConnectTimeout itself (`-o ConnectTimeout=5`, `-oConnectTimeout 5`).
+    static func setsConnectTimeout(_ words: [String]) -> Bool {
+        words.contains { word in
+            let lowered = word.lowercased()
+            return lowered.hasPrefix("connecttimeout") || lowered.hasPrefix("-oconnecttimeout")
+        }
     }
 
     /// `words` (the command name first) with `pinned` right after the name.
@@ -63,17 +42,18 @@ enum SSHClients {
         return [name] + pinned + words.dropFirst()
     }
 
-    /// Run `client` with the pinned options in front of `argv`.
+    /// Run `client` with its default options in front of `argv`.
     static func run(_ client: Client, _ argc: Int32, _ argv: Arguments?) -> Int32 {
         guard let main = entryPoint(of: client) else {
             AppLog.log(.error, .shell, "\(client.rawValue): \(client.entry) not found in the app bundle")
             return 127
         }
         let original = (0..<max(0, Int(argc))).map { argv?[$0] }
+        let given = original.dropFirst().map { $0.map { String(cString: $0) } ?? "" }
         // Fresh copies: a client may write into its arguments. A run that is cancelled
         // (ios_kill) never returns here and leaves these few bytes behind.
         let pinned: [UnsafeMutablePointer<CChar>?] = options(for: client, terminal: IOSSystemShell.commandHasTerminal(),
-                                                             canAsk: SSHPromptBroker.shared.canAsk).map { strdup($0) }
+                                                             words: given).map { strdup($0) }
         defer { pinned.forEach { free($0) } }
         let words = arguments(original, pinned: pinned) + [nil]
         return words.withUnsafeBufferPointer { buffer in
