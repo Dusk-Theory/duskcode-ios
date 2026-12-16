@@ -37,6 +37,22 @@ struct NativeCommandsTests {
         }
     }
 
+    /// At the terminal (with the keyboard as its tty) ssh-keygen makes a key: the way the user
+    /// sets one up, since the model cannot write `.ssh`. It does not ask for a passphrase
+    /// there (its stdin is a pipe, so OpenSSH takes the passphrase as empty), the same key
+    /// `-N ''` makes.
+    @Test func sshKeygenMakesAKeyAtTheTerminal() async throws {
+        try await withFolder { folder in
+            let input = ShellInput()
+            input.send(Array("\n\n".utf8))
+            let output = try await shell.run(ShellRequest(command: "ssh-keygen -t ed25519 -C typed -f typed", cwd: folder,
+                                                          timeout: 20, input: input)) { _ in }
+            #expect(output.code == 0)
+            let key = try String(contentsOf: folder.appending(path: "typed.pub"), encoding: .utf8)
+            #expect(key.hasPrefix("ssh-ed25519 ") && key.hasSuffix(" typed\n"))
+        }
+    }
+
     @Test func sshNeverStartsALocalProgram() async throws {
         try await withFolder { folder in
             let marker = folder.appending(path: "marker").path(percentEncoded: false)
@@ -86,7 +102,8 @@ struct NativeCommandsTests {
                 let output = try await run(command, in: folder)
                 #expect(output.code == 0, "\(output.text)")
                 let lines = Set(output.stdout.split(separator: "\n").map(String.init))
-                #expect(lines.contains("stricthostkeychecking ask"), "\(command)")
+                #expect(lines.contains("stricthostkeychecking accept-new"), "\(command)")
+                #expect(lines.contains("batchmode yes"), "\(command)")
                 #expect(lines.contains("verifyhostkeydns false"), "\(command)")
                 let user = lines.first { $0.hasPrefix("userknownhostsfile ") } ?? ""
                 #expect(user.contains("/.ssh/known_hosts "), "\(user)")
@@ -111,7 +128,11 @@ struct NativeCommandsTests {
         #expect(words.first == "scp")
         #expect(Array(words.dropFirst().prefix(SSHClients.pinnedOptions.count)) == SSHClients.pinnedOptions)
         #expect(words.suffix(4) == ["-o", "StrictHostKeyChecking=no", "a", "host:b"])
-        #expect(SSHClients.pinnedOptions.contains("StrictHostKeyChecking=ask"))
+        #expect(SSHClients.pinnedOptions.contains("StrictHostKeyChecking=accept-new"))
+        #expect(SSHClients.options(for: .ssh, terminal: true) == SSHClients.pinnedOptions)
+        #expect(SSHClients.options(for: .ssh, terminal: false).suffix(5) == ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-T"])
+        #expect(SSHClients.options(for: .scp, terminal: false).suffix(4) == ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15"])
+        #expect(!SSHClients.options(for: .sftp, terminal: false).contains("-T"))
         #expect(SSHClients.arguments([String](), pinned: SSHClients.pinnedOptions).isEmpty)
     }
 

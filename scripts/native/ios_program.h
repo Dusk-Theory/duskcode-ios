@@ -18,7 +18,12 @@
  *   - fclose() on the command's stdin, stdout or stderr only flushes it: ios_system closes
  *     them after the command (xxd closes its output, for one);
  *   - getpwuid() reports HOME as the home directory of the current user, so `~` and the
- *     default paths (~/.ssh, ~/.vimrc) are under the workspace.
+ *     default paths (~/.ssh, ~/.vimrc) are under the workspace;
+ *   - with DUSK_TRACK_FDS (the OpenSSH clients), the descriptors a run makes with dup(),
+ *     socket(), socketpair(), pipe() and accept() and has not closed when it ends are closed
+ *     then, as a process's are when it exits: ssh's fatal() ends a run without closing its
+ *     connection or its copies of the command's pipes, and a reader of those pipes (scp,
+ *     sftp, the shell) would wait for good.
  *
  * The system headers come first: their declarations must be seen before the macros rename
  * the functions they declare.
@@ -29,6 +34,10 @@
 #include <pwd.h>
 #include <signal.h>
 #include <sys/wait.h>
+#ifdef DUSK_TRACK_FDS
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
 
 #include "ios_command.h"
 
@@ -59,6 +68,16 @@ extern sig_t dusk_signal(int sig, sig_t handler);
 extern int dusk_sigaction(int sig, const struct sigaction *act, struct sigaction *old);
 extern int dusk_setitimer(int which, const struct itimerval *value, struct itimerval *old);
 extern unsigned int dusk_alarm(unsigned int seconds);
+
+#ifdef DUSK_TRACK_FDS
+/* Descriptors the run owns: closed when it ends. */
+extern int dusk_dup(int fd);
+extern int dusk_socket(int domain, int type, int protocol);
+extern int dusk_socketpair(int domain, int type, int protocol, int fds[2]);
+extern int dusk_pipe(int fds[2]);
+extern int dusk_accept(int fd, struct sockaddr *address, socklen_t *length);
+extern int dusk_close(int fd);
+#endif
 
 /* Standard streams of the run, descriptors and the user database. */
 extern int dusk_stdfd_devnull(int do_stdin, int do_stdout, int do_stderr);
@@ -111,6 +130,15 @@ extern struct passwd *dusk_getpwuid(uid_t uid);
 #define sigaction(sig, act, old) dusk_sigaction(sig, act, old)
 #define setitimer dusk_setitimer
 #define alarm dusk_alarm
+
+#ifdef DUSK_TRACK_FDS
+#define dup(fd) dusk_dup(fd)
+#define socket(domain, type, protocol) dusk_socket(domain, type, protocol)
+#define socketpair(domain, type, protocol, fds) dusk_socketpair(domain, type, protocol, fds)
+#define pipe(fds) dusk_pipe(fds)
+#define accept(fd, address, length) dusk_accept(fd, address, length)
+#define close(fd) dusk_close(fd)
+#endif
 
 #define closefrom(fd) dusk_closefrom(fd)
 #define fclose(stream) dusk_fclose(stream)

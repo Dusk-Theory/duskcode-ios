@@ -30,6 +30,13 @@
  * an entry point on a new thread with the given descriptors as its stdin and stdout, and
  * dusk_waitpid() and dusk_kill() (cancellation) work on the pid it returns. A run that
  * ends cancels the children it has not waited for.
+ *
+ * Descriptors a run owns (DUSK_TRACK_FDS in ios_program.h). A process's descriptors close
+ * when it exits; a run's would stay open in the app. The run records the device and inode
+ * of each descriptor it makes, forgets one it closes or hands to a child, and when it ends
+ * closes the rest that still refer to the same file: a number the run closed some other way
+ * and another thread reopened is left alone. A run that makes more than MAX_OWNED keeps
+ * the others open, as before.
  */
 #include <dlfcn.h>
 #include <errno.h>
@@ -46,6 +53,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/param.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -69,6 +78,7 @@ int DUSK_ENTRY(int argc, char **argv) __attribute__((visibility("default")));
 #define MAX_CHILDREN 4
 #define CHILD_STACK (4 * 1024 * 1024)
 #define FIRST_CHILD_PID 0x40000000
+#define MAX_OWNED 64
 
 static KEEP atomic_int next_child_pid = FIRST_CHILD_PID;
 
@@ -183,17 +193,26 @@ struct child {
     int wait_status;
 };
 
+struct owned {
+    int fd;
+    dev_t dev;
+    ino_t ino;
+};
+
 struct run {
     jmp_buf exit_jump;
     int status;
     FILE *in, *out, *err;       /* the thread's streams when the run started */
     FILE *devnull[3];           /* opened by dusk_stdfd_devnull */
     struct child *children[MAX_CHILDREN];
+    struct owned owned[MAX_OWNED];
+    int owned_count;
 };
 
 static __thread struct run *current;
 
 static void abandon_children(struct run *run);
+static void close_owned(struct run *run);
 
 static void finish(void *argument) {
     struct run *run = argument;
@@ -202,6 +221,7 @@ static void finish(void *argument) {
     if (thread_stderr != NULL)
         fflush(thread_stderr);
     abandon_children(run);
+    close_owned(run);
     thread_stdin = run->in;
     thread_stdout = run->out;
     thread_stderr = run->err;
@@ -280,6 +300,89 @@ FILE *dusk_popen(const char *command, const char *mode) {
     return NULL;
 }
 
+/* --- Descriptors the run owns ----------------------------------------------------------- */
+
+#ifdef DUSK_TRACK_FDS
+static void own(int fd) {
+    struct run *run = current;
+    struct stat status;
+    if (run == NULL || fd < 0 || run->owned_count == MAX_OWNED || fstat(fd, &status) != 0)
+        return;
+    run->owned[run->owned_count++] = (struct owned){.fd = fd, .dev = status.st_dev, .ino = status.st_ino};
+}
+
+static void forget(int fd) {
+    struct run *run = current;
+    for (int i = 0; run != NULL && i < run->owned_count;) {
+        if (run->owned[i].fd == fd)
+            run->owned[i] = run->owned[--run->owned_count];
+        else
+            i++;
+    }
+}
+
+static void close_owned(struct run *run) {
+    for (int i = 0; i < run->owned_count; i++) {
+        struct owned *owned = &run->owned[i];
+        struct stat status;
+        if (fstat(owned->fd, &status) == 0 && status.st_dev == owned->dev && status.st_ino == owned->ino)
+            close(owned->fd);
+    }
+    run->owned_count = 0;
+}
+
+int dusk_dup(int fd) {
+    int copy = dup(fd);
+    own(copy);
+    return copy;
+}
+
+int dusk_socket(int domain, int type, int protocol) {
+    int fd = socket(domain, type, protocol);
+    own(fd);
+    return fd;
+}
+
+int dusk_socketpair(int domain, int type, int protocol, int fds[2]) {
+    int result = socketpair(domain, type, protocol, fds);
+    if (result == 0) {
+        own(fds[0]);
+        own(fds[1]);
+    }
+    return result;
+}
+
+int dusk_pipe(int fds[2]) {
+    int result = pipe(fds);
+    if (result == 0) {
+        own(fds[0]);
+        own(fds[1]);
+    }
+    return result;
+}
+
+int dusk_accept(int fd, struct sockaddr *address, socklen_t *length) {
+    int accepted = accept(fd, address, length);
+    own(accepted);
+    return accepted;
+}
+
+int dusk_close(int fd) {
+    forget(fd);
+    return close(fd);
+}
+#else
+/* Without DUSK_TRACK_FDS nothing is recorded (and nothing calls fstat(), a required-reason
+ * API, for the program). */
+static void forget(int fd) {
+    (void)fd;
+}
+
+static void close_owned(struct run *run) {
+    (void)run;
+}
+#endif
+
 /* --- In-process children --------------------------------------------------------------- */
 
 static void free_child(struct child *child) {
@@ -351,6 +454,9 @@ static FILE *stream(int fd, const char *mode, bool duplicate) {
 
 pid_t dusk_spawn(int (*entry)(int, char **), char *const argv[], int in_fd, int out_fd) {
     struct run *run = current;
+    /* The child takes both descriptors over, whatever happens below. */
+    forget(in_fd);
+    forget(out_fd);
     int slot = -1;
     for (int i = 0; run != NULL && i < MAX_CHILDREN; i++)
         if (run->children[i] == NULL) {
@@ -571,8 +677,10 @@ int dusk_fclose(FILE *stream) {
         for (int i = 0; i < 3; i++)
             standard = standard || stream == run->devnull[i];
     }
-    if (!standard)
+    if (!standard) {
+        forget(fileno(stream));
         return fclose(stream);
+    }
     return stream == thread_stdin || (run != NULL && stream == run->in) ? 0 : fflush(stream);
 }
 

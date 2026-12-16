@@ -266,6 +266,17 @@ and the app ships them with vim (App/Resources/Licenses).
  * (patches/vim-*-ios.patch) makes read_cmd_fd, the descriptor vim reads its keys from,
  * the command's stdin instead of 0 and never closes or replaces 0.
  *
+ * The command's streams are pipes, never a terminal device, so isatty() would make vim warn
+ * "Output is not to a terminal" and wait 2 s on every start at the terminal. ios_isatty()
+ * answers as ios_system's own commands see it: a stream is a tty when it is the session's own
+ * (a line typed at the terminal), not a pipe or a redirection of the command line.
+ *
+ * vim bounds a regexp (syntax highlighting, 'redrawtime', search) with an interval timer and
+ * SIGALRM. The timer is process-wide and its signal would reach the app, so ios_program.c
+ * refuses setitimer() and vim reported E1286 at every redraw. Here vim's setitimer() succeeds
+ * without arming anything: the timeout never fires, as if 'redrawtime' were unlimited, and
+ * Ctrl-C still stops a slow regexp.
+ *
  * The system headers come first: their declarations must be seen before the macros rename
  * the functions they declare.
  */
@@ -274,7 +285,9 @@ and the app ships them with vim (App/Resources/Licenses).
 
 #include <fcntl.h>
 #include <sys/ioctl.h>
+#include <string.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <termios.h>
 
 #include "../ios_program.h"
@@ -289,9 +302,26 @@ static inline int dusk_fd(int fd) {
     }
 }
 
+extern int ios_isatty(int fd);
+
+/* A name for the terminal ios_isatty() reports; vim compares it with "/dev/console". */
+static inline char *dusk_ttyname(int fd) {
+    return ios_isatty(dusk_fd(fd)) ? "/dev/tty" : NULL;
+}
+
+/* An interval timer that is never armed (see above). */
+static inline int dusk_vim_setitimer(int which, const struct itimerval *value, struct itimerval *old) {
+    (void)which;
+    (void)value;
+    if (old != NULL) memset(old, 0, sizeof *old);
+    return 0;
+}
+
 #define read(fd, buffer, size) read(dusk_fd(fd), buffer, size)
-#define isatty(fd) isatty(dusk_fd(fd))
-#define ttyname(fd) ttyname(dusk_fd(fd))
+#define isatty(fd) ios_isatty(dusk_fd(fd))
+#define ttyname(fd) dusk_ttyname(fd)
+#undef setitimer
+#define setitimer dusk_vim_setitimer
 #define ioctl(fd, ...) ioctl(dusk_fd(fd), __VA_ARGS__)
 #define tcgetattr(fd, t) tcgetattr(dusk_fd(fd), t)
 #define tcsetattr(fd, action, t) tcsetattr(dusk_fd(fd), action, t)
@@ -357,7 +387,12 @@ dusk-objects: $(OBJ) objects/version.o
  *   - fclose() on the command's stdin, stdout or stderr only flushes it: ios_system closes
  *     them after the command (xxd closes its output, for one);
  *   - getpwuid() reports HOME as the home directory of the current user, so `~` and the
- *     default paths (~/.ssh, ~/.vimrc) are under the workspace.
+ *     default paths (~/.ssh, ~/.vimrc) are under the workspace;
+ *   - with DUSK_TRACK_FDS (the OpenSSH clients), the descriptors a run makes with dup(),
+ *     socket(), socketpair(), pipe() and accept() and has not closed when it ends are closed
+ *     then, as a process's are when it exits: ssh's fatal() ends a run without closing its
+ *     connection or its copies of the command's pipes, and a reader of those pipes (scp,
+ *     sftp, the shell) would wait for good.
  *
  * The system headers come first: their declarations must be seen before the macros rename
  * the functions they declare.
@@ -368,6 +403,10 @@ dusk-objects: $(OBJ) objects/version.o
 #include <pwd.h>
 #include <signal.h>
 #include <sys/wait.h>
+#ifdef DUSK_TRACK_FDS
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
 
 #include "ios_command.h"
 
@@ -398,6 +437,16 @@ extern sig_t dusk_signal(int sig, sig_t handler);
 extern int dusk_sigaction(int sig, const struct sigaction *act, struct sigaction *old);
 extern int dusk_setitimer(int which, const struct itimerval *value, struct itimerval *old);
 extern unsigned int dusk_alarm(unsigned int seconds);
+
+#ifdef DUSK_TRACK_FDS
+/* Descriptors the run owns: closed when it ends. */
+extern int dusk_dup(int fd);
+extern int dusk_socket(int domain, int type, int protocol);
+extern int dusk_socketpair(int domain, int type, int protocol, int fds[2]);
+extern int dusk_pipe(int fds[2]);
+extern int dusk_accept(int fd, struct sockaddr *address, socklen_t *length);
+extern int dusk_close(int fd);
+#endif
 
 /* Standard streams of the run, descriptors and the user database. */
 extern int dusk_stdfd_devnull(int do_stdin, int do_stdout, int do_stderr);
@@ -451,6 +500,15 @@ extern struct passwd *dusk_getpwuid(uid_t uid);
 #define setitimer dusk_setitimer
 #define alarm dusk_alarm
 
+#ifdef DUSK_TRACK_FDS
+#define dup(fd) dusk_dup(fd)
+#define socket(domain, type, protocol) dusk_socket(domain, type, protocol)
+#define socketpair(domain, type, protocol, fds) dusk_socketpair(domain, type, protocol, fds)
+#define pipe(fds) dusk_pipe(fds)
+#define accept(fd, address, length) dusk_accept(fd, address, length)
+#define close(fd) dusk_close(fd)
+#endif
+
 #define closefrom(fd) dusk_closefrom(fd)
 #define fclose(stream) dusk_fclose(stream)
 #define getpwuid dusk_getpwuid
@@ -491,6 +549,13 @@ extern struct passwd *dusk_getpwuid(uid_t uid);
  * an entry point on a new thread with the given descriptors as its stdin and stdout, and
  * dusk_waitpid() and dusk_kill() (cancellation) work on the pid it returns. A run that
  * ends cancels the children it has not waited for.
+ *
+ * Descriptors a run owns (DUSK_TRACK_FDS in ios_program.h). A process's descriptors close
+ * when it exits; a run's would stay open in the app. The run records the device and inode
+ * of each descriptor it makes, forgets one it closes or hands to a child, and when it ends
+ * closes the rest that still refer to the same file: a number the run closed some other way
+ * and another thread reopened is left alone. A run that makes more than MAX_OWNED keeps
+ * the others open, as before.
  */
 #include <dlfcn.h>
 #include <errno.h>
@@ -507,6 +572,8 @@ extern struct passwd *dusk_getpwuid(uid_t uid);
 #include <stdlib.h>
 #include <string.h>
 #include <sys/param.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -530,6 +597,7 @@ int DUSK_ENTRY(int argc, char **argv) __attribute__((visibility("default")));
 #define MAX_CHILDREN 4
 #define CHILD_STACK (4 * 1024 * 1024)
 #define FIRST_CHILD_PID 0x40000000
+#define MAX_OWNED 64
 
 static KEEP atomic_int next_child_pid = FIRST_CHILD_PID;
 
@@ -644,17 +712,26 @@ struct child {
     int wait_status;
 };
 
+struct owned {
+    int fd;
+    dev_t dev;
+    ino_t ino;
+};
+
 struct run {
     jmp_buf exit_jump;
     int status;
     FILE *in, *out, *err;       /* the thread's streams when the run started */
     FILE *devnull[3];           /* opened by dusk_stdfd_devnull */
     struct child *children[MAX_CHILDREN];
+    struct owned owned[MAX_OWNED];
+    int owned_count;
 };
 
 static __thread struct run *current;
 
 static void abandon_children(struct run *run);
+static void close_owned(struct run *run);
 
 static void finish(void *argument) {
     struct run *run = argument;
@@ -663,6 +740,7 @@ static void finish(void *argument) {
     if (thread_stderr != NULL)
         fflush(thread_stderr);
     abandon_children(run);
+    close_owned(run);
     thread_stdin = run->in;
     thread_stdout = run->out;
     thread_stderr = run->err;
@@ -741,6 +819,89 @@ FILE *dusk_popen(const char *command, const char *mode) {
     return NULL;
 }
 
+/* --- Descriptors the run owns ----------------------------------------------------------- */
+
+#ifdef DUSK_TRACK_FDS
+static void own(int fd) {
+    struct run *run = current;
+    struct stat status;
+    if (run == NULL || fd < 0 || run->owned_count == MAX_OWNED || fstat(fd, &status) != 0)
+        return;
+    run->owned[run->owned_count++] = (struct owned){.fd = fd, .dev = status.st_dev, .ino = status.st_ino};
+}
+
+static void forget(int fd) {
+    struct run *run = current;
+    for (int i = 0; run != NULL && i < run->owned_count;) {
+        if (run->owned[i].fd == fd)
+            run->owned[i] = run->owned[--run->owned_count];
+        else
+            i++;
+    }
+}
+
+static void close_owned(struct run *run) {
+    for (int i = 0; i < run->owned_count; i++) {
+        struct owned *owned = &run->owned[i];
+        struct stat status;
+        if (fstat(owned->fd, &status) == 0 && status.st_dev == owned->dev && status.st_ino == owned->ino)
+            close(owned->fd);
+    }
+    run->owned_count = 0;
+}
+
+int dusk_dup(int fd) {
+    int copy = dup(fd);
+    own(copy);
+    return copy;
+}
+
+int dusk_socket(int domain, int type, int protocol) {
+    int fd = socket(domain, type, protocol);
+    own(fd);
+    return fd;
+}
+
+int dusk_socketpair(int domain, int type, int protocol, int fds[2]) {
+    int result = socketpair(domain, type, protocol, fds);
+    if (result == 0) {
+        own(fds[0]);
+        own(fds[1]);
+    }
+    return result;
+}
+
+int dusk_pipe(int fds[2]) {
+    int result = pipe(fds);
+    if (result == 0) {
+        own(fds[0]);
+        own(fds[1]);
+    }
+    return result;
+}
+
+int dusk_accept(int fd, struct sockaddr *address, socklen_t *length) {
+    int accepted = accept(fd, address, length);
+    own(accepted);
+    return accepted;
+}
+
+int dusk_close(int fd) {
+    forget(fd);
+    return close(fd);
+}
+#else
+/* Without DUSK_TRACK_FDS nothing is recorded (and nothing calls fstat(), a required-reason
+ * API, for the program). */
+static void forget(int fd) {
+    (void)fd;
+}
+
+static void close_owned(struct run *run) {
+    (void)run;
+}
+#endif
+
 /* --- In-process children --------------------------------------------------------------- */
 
 static void free_child(struct child *child) {
@@ -812,6 +973,9 @@ static FILE *stream(int fd, const char *mode, bool duplicate) {
 
 pid_t dusk_spawn(int (*entry)(int, char **), char *const argv[], int in_fd, int out_fd) {
     struct run *run = current;
+    /* The child takes both descriptors over, whatever happens below. */
+    forget(in_fd);
+    forget(out_fd);
     int slot = -1;
     for (int i = 0; run != NULL && i < MAX_CHILDREN; i++)
         if (run->children[i] == NULL) {
@@ -1032,8 +1196,10 @@ int dusk_fclose(FILE *stream) {
         for (int i = 0; i < 3; i++)
             standard = standard || stream == run->devnull[i];
     }
-    if (!standard)
+    if (!standard) {
+        forget(fileno(stream));
         return fclose(stream);
+    }
     return stream == thread_stdin || (run != NULL && stream == run->in) ? 0 : fflush(stream);
 }
 

@@ -6,10 +6,14 @@
 // `-o`. A planted `StrictHostKeyChecking no`, `UserKnownHostsFile /dev/null` or
 // `VerifyHostKeyDNS yes` would let a man in the middle answer for any host. OpenSSH keeps the
 // first value it gets for an option and reads the command line before any config file, so
-// the options put first decide. An unknown host key is asked about on the terminal, never
-// accepted unasked; without a terminal (a command of the model reads /dev/null as its tty,
-// `ShellInput`) the answer is no and the connection fails. scp and sftp pass their `-o`
+// the options put first decide. A host seen for the first time is trusted and recorded
+// (`accept-new`); a host whose key changed since is refused. scp and sftp pass their `-o`
 // options on, in order, to the ssh they start (`scripts/native/openssh/spawn_ssh.c`).
+//
+// Without a terminal (a command of the model reads /dev/null as its tty, `ShellInput`) ssh
+// could only read empty answers: it would ask for each password three times and fail each.
+// Such a run never asks (`BatchMode`), gives up on an unreachable host after 15 s, and ssh
+// requests no remote terminal unless the command line says `-t`.
 import DuskCore
 import Foundation
 
@@ -27,11 +31,24 @@ enum SSHClients {
     /// (`--sysconfdir=/var/empty/ssh`, build-native.sh): a config cannot point them at a file
     /// it planted elsewhere either.
     static let pinnedOptions = [
-        "-o", "StrictHostKeyChecking=ask",
+        "-o", "StrictHostKeyChecking=accept-new",
         "-o", "UserKnownHostsFile=~/.ssh/known_hosts ~/.ssh/known_hosts2",
         "-o", "GlobalKnownHostsFile=/var/empty/ssh/ssh_known_hosts /var/empty/ssh/ssh_known_hosts2",
         "-o", "VerifyHostKeyDNS=no",
     ]
+
+    /// The options of a run without a terminal. They come first, so the command line cannot
+    /// turn the prompts back on. ssh also gets `-T`, which a later `-t` overrides; scp has
+    /// a `-T` of its own and sftp none.
+    static func unattendedOptions(for client: Client) -> [String] {
+        let options = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15"]
+        return client == .ssh ? options + ["-T"] : options
+    }
+
+    /// The options a run of `client` starts with.
+    static func options(for client: Client, terminal: Bool) -> [String] {
+        terminal ? pinnedOptions : pinnedOptions + unattendedOptions(for: client)
+    }
 
     /// `words` (the command name first) with `pinned` right after the name.
     static func arguments<Word>(_ words: [Word], pinned: [Word]) -> [Word] {
@@ -48,7 +65,7 @@ enum SSHClients {
         let original = (0..<max(0, Int(argc))).map { argv?[$0] }
         // Fresh copies: a client may write into its arguments. A run that is cancelled
         // (ios_kill) never returns here and leaves these few bytes behind.
-        let pinned: [UnsafeMutablePointer<CChar>?] = pinnedOptions.map { strdup($0) }
+        let pinned: [UnsafeMutablePointer<CChar>?] = options(for: client, terminal: IOSSystemShell.commandHasTerminal()).map { strdup($0) }
         defer { pinned.forEach { free($0) } }
         let words = arguments(original, pinned: pinned) + [nil]
         return words.withUnsafeBufferPointer { buffer in

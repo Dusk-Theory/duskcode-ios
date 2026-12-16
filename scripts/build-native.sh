@@ -748,7 +748,7 @@ build_openssh() {
             # shellcheck disable=SC2046 # object names, split on purpose
             (cd "$src" && make CC="$compiler" smult_curve25519_ref.o >"$src.build.log" 2>&1 &&
                 make -j"$JOBS" SSH_PROGRAM=ssh \
-                    CC="$compiler -include $NATIVE/ios_program.h -DDUSK_IOS -D__progname=dusk_progname -Dmain=dusk_program_main" \
+                    CC="$compiler -include $NATIVE/ios_program.h -DDUSK_IOS -DDUSK_TRACK_FDS -D__progname=dusk_progname -Dmain=dusk_program_main" \
                     libssh.a openbsd-compat/libopenbsd-compat.a \
                     $(for name in ssh scp sftp ssh_keygen; do openssh_objects "$name"; done | tr ' ' '\n' | sort -u) \
                     >>"$src.build.log" 2>&1) || die "build failed, see $src.build.log"
@@ -756,7 +756,7 @@ build_openssh() {
                 -o "$src/spawn_ssh.o" "$NATIVE/openssh/spawn_ssh.c" || die "compile failed: spawn_ssh.c"
             for name in ssh scp sftp ssh_keygen; do
                 cc "$sdk" "$arch" -c -O2 -fvisibility=hidden "-ffile-prefix-map=$WORK=." \
-                    -DDUSK_ENTRY="$(openssh_entry "$name")" \
+                    -DDUSK_ENTRY="$(openssh_entry "$name")" -DDUSK_TRACK_FDS \
                     -o "$src/ios_program-$name.o" "$NATIVE/ios_program.c" || die "compile failed: ios_program.c"
                 objs=$src/$name.objs
                 : >"$objs"
