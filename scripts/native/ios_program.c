@@ -74,6 +74,13 @@ extern char *ios_getenv(const char *name);
 int dusk_program_main(int argc, char **argv);
 int DUSK_ENTRY(int argc, char **argv) __attribute__((visibility("default")));
 
+/* The entry point's name, which no argument of a run can change: OpenSSH's
+ * read_passphrase() tells the app with it which client asks
+ * (patches/openssh-*-ios.patch). Read-only: the fresh-data restore never touches it. */
+#define DUSK_NAME_OF(entry) #entry
+#define DUSK_NAME(entry) DUSK_NAME_OF(entry)
+__attribute__((visibility("hidden"))) const char dusk_program_entry[] = DUSK_NAME(DUSK_ENTRY);
+
 #define KEEP __attribute__((section("__DATA,__dusk_keep")))
 #define MAX_CHILDREN 4
 #define CHILD_STACK (4 * 1024 * 1024)
