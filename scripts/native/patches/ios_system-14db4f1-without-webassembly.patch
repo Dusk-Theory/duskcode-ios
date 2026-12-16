@@ -1,0 +1,454 @@
+Duskcode: no WebAssembly. The app builds no WebAssembly runtime into the shell framework
+(neither wasm3 nor the JavaScriptCore `wasm` command), so ios_system no longer looks for
+name.wasm or name.wasm3 in PATH, no longer runs a file that starts with the WebAssembly
+signature through `wasm`, and never puts `wasm` in front of a #! interpreter.
+
+--- a/ios_system.m
++++ b/ios_system.m
+@@ -2230,7 +2230,7 @@
+ 
+ // For COMMAND_LOG_ARGS: length of the command's first word with the blanks before it,
+ // or 0 unless that word, without a leading backslash, is a known command or names a file
+-// in a $PATH directory, as wasm commands in ~/Documents/bin do.
++// in a $PATH directory, as commands in ~/Documents/bin do.
+ static int commandLogLength(const char* command) {
+     int start = 0;
+     if (command == NULL) return 0;
+@@ -2243,10 +2243,8 @@
+     if (commandList[commandName] != nil) return length;
+     for (NSString* path in directoriesInPath) {
+         NSString* file = [path stringByAppendingPathComponent:commandName];
+-        for (NSString* suffix in @[@"", @".wasm", @".wasm3"]) {
+-            BOOL isDir = NO;
+-            if ([NSFileManager.defaultManager fileExistsAtPath:[file stringByAppendingString:suffix] isDirectory:&isDir] && !isDir) return length;
+-        }
++        BOOL isDir = NO;
++        if ([NSFileManager.defaultManager fileExistsAtPath:file isDirectory:&isDir] && !isDir) return length;
+     }
+     return 0;
+ }
+@@ -4409,59 +4407,8 @@
+ }
+ 
+ NSString* beforeScriptCommandName(NSString* scriptName) {
+-    // scans the PATH for a binary that has the name script and non-null size,
+-    // checks whether it has wasm signature, if so insert "wasm" before script name.
+-    BOOL isDir = false;
+-    // NSFileManager *fileManager = [[NSFileManager alloc] init];
+-    directoriesInPath = [fullCommandPath componentsSeparatedByString:@":"];
+-    for (NSString* path in directoriesInPath) {
+-        // If we don't have access to the path component, there's no point in continuing:
+-        if (![NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&isDir]) continue;
+-        if (!isDir) continue; // same in the (unlikely) event the path component is not a directory
+-        // search for 3 possibilities: name, name.wasm3 and name.wasm
+-        NSString* locationName;
+-        NSString* locationNameBasis = [path stringByAppendingPathComponent:scriptName];
+-        bool fileFound = [NSFileManager.defaultManager fileExistsAtPath:locationNameBasis isDirectory:&isDir];
+-        fileFound = fileFound && !isDir;
+-        if (fileFound) locationName = locationNameBasis;
+-        if (!fileFound) {
+-            locationName = [locationNameBasis stringByAppendingString:@".wasm3"];
+-            fileFound = [NSFileManager.defaultManager fileExistsAtPath:locationName isDirectory:&isDir];
+-            fileFound = fileFound && !isDir;
+-        }
+-        if (!fileFound) {
+-            locationName = [locationNameBasis stringByAppendingString:@".wasm"];
+-            fileFound = [NSFileManager.defaultManager fileExistsAtPath:locationName isDirectory:&isDir];
+-            fileFound = fileFound && !isDir;
+-        }
+-        if (!fileFound) continue;
+-        // isExecutableFileAtPath replies "NO" even if file has x-bit set.
+-        // if (![fileManager  isExecutableFileAtPath:cmdname]) continue;
+-        struct stat sb;
+-        // Files inside the Application Bundle will always have "x" removed. Don't check.
+-        if (!([path containsString: [[NSBundle mainBundle] resourcePath]]) // Not inside the App Bundle
+-            && !((stat(locationName.UTF8String, &sb) == 0))) // file exists, is not a directory
+-            continue;
+-        // At this point the file exists, is a file.
+-        if (!isRealCommand(locationName.UTF8String)) // if it's one of our fake commands, search is over.
+-            return NULL;
+-        NSData *data = commandFileStart(locationName);
+-        NSString *fileContent = [[NSString alloc]initWithData:data encoding:NSUTF8StringEncoding];
+-        if ((fileContent == nil) && (data.length > 0)) {
+-            // Conversion to string failed with UTF8. Try with Ascii as a backup:
+-            fileContent =  [[NSString alloc]initWithData:data encoding:NSASCIIStringEncoding];
+-        }
+-        NSString* signature;
+-        // Detect WebAssembly file signature: '\0asm' (begins with 0, so not a string)
+-        // Compare bytes: four bytes can decode to fewer than four characters.
+-        if ((data.length >= 4) && (memcmp(data.bytes, "\0asm", 4) == 0)) {
+-            signature = @"asm";
+-        }
+-        if ([signature isEqualToString:@"asm"]) {
+-            return [@"wasm " stringByAppendingString:locationName];
+-        }
+-    }
+-    // We didn't find anything, no change to scriptName
++    // Duskcode: the app has no WebAssembly runtime, so a #! interpreter is never run
++    // through one: no change to scriptName.
+     return NULL;
+ }
+ 
+@@ -5294,7 +5241,7 @@
+                     if (!isDir) continue; // same in the (unlikely) event the path component is not a directory
+                     NSString* locationName;
+                     if (!cmdIsAFile) {
+-                        // search for 4 possibilities: name, name.bc, name.ll and name.wasm
++                        // search for name, name.bc and name.ll
+                         NSString* locationNameBasis = [path stringByAppendingPathComponent:commandName];
+                         bool fileFound = [NSFileManager.defaultManager fileExistsAtPath:locationNameBasis isDirectory:&isDir];
+                         fileFound = fileFound && !isDir;
+@@ -5310,17 +5257,7 @@
+                                 fileFound = [NSFileManager.defaultManager fileExistsAtPath:locationName isDirectory:&isDir];
+                                 fileFound = fileFound && !isDir;
+                             }
+-                        }
+-                        if (!fileFound) {
+-                            locationName = [locationNameBasis stringByAppendingString:@".wasm3"];
+-                            fileFound = [NSFileManager.defaultManager fileExistsAtPath:locationName isDirectory:&isDir];
+-                            fileFound = fileFound && !isDir;
+                         }
+-                        if (!fileFound) {
+-                            locationName = [locationNameBasis stringByAppendingString:@".wasm"];
+-                            fileFound = [NSFileManager.defaultManager fileExistsAtPath:locationName isDirectory:&isDir];
+-                            fileFound = fileFound && !isDir;
+-                        }
+                         if (!fileFound) continue;
+                         // isExecutableFileAtPath replies "NO" even if file has x-bit set.
+                         // if (![fileManager  isExecutableFileAtPath:cmdname]) continue;
+@@ -5341,27 +5278,6 @@
+                         argv[1] = realloc(argv[1], locationName.length + 1);
+                         strcpy(argv[1], locationName.UTF8String);
+                         argv[0] = strdup("lli"); // this argument is new
+-                        break;
+-                    } else if ([locationName hasSuffix:@".wasm"]) {
+-                        // insert wasm in front of argument list:
+-                        argc += 1;
+-                        argv = (char **)realloc(argv, sizeof(char*) * (argc + 1));
+-                        // Move everything one step up
+-                        for (int i = argc-1; i >= 1; i--) { argv[i] = argv[i-1]; }
+-                        argv[1] = realloc(argv[1], locationName.length + 1);
+-                        strcpy(argv[1], locationName.UTF8String);
+-                        argv[0] = strdup("wasm"); // this argument is new
+-                        break;
+-                    } else if ([locationName hasSuffix:@".wasm3"]) {
+-                        // insert wasm3 in front of argument list:
+-                        // wasm3 is a WebAssembly interpreter that is faster than wasm, but does not handle exceptions or setjmp.
+-                        argc += 1;
+-                        argv = (char **)realloc(argv, sizeof(char*) * (argc + 1));
+-                        // Move everything one step up
+-                        for (int i = argc-1; i >= 1; i--) { argv[i] = argv[i-1]; }
+-                        argv[1] = realloc(argv[1], locationName.length + 1);
+-                        strcpy(argv[1], locationName.UTF8String);
+-                        argv[0] = strdup("wasm3"); // this argument is new
+                         break;
+                     } else {
+                         if (isRealCommand(locationName.UTF8String)) {
+@@ -5441,27 +5357,6 @@
+                                     for (int i = 0; i < numComponents; i++) {
+                                         argv[i] = strdup(components[i].UTF8String); // creates new pointers
+                                     }
+-                                    break;
+-                                }
+-                            } else {
+-                                // Detect WebAssembly file signature: '\0asm' (begins with 0, so not a string)
+-                                // Compare bytes: four bytes can decode to fewer than four characters.
+-                                if ((data.length >= 4) && (memcmp(data.bytes, "\0asm", 4) == 0)) {
+-                                    firstLine = @"asm";
+-                                }
+-                                if ([firstLine isEqualToString:@"asm"]) {
+-                                    // WebAssembly file, identified by signature:
+-                                    // Same code as above, but single command:
+-                                    argc += 1;
+-                                    argv = (char **)realloc(argv, sizeof(char*) * (argc + 1));
+-                                    // Move everything numComponents step up
+-                                    for (int i = argc; i >= 1; i--) { argv[i] = argv[i-1]; }
+-                                    // Change the location of the file (from "command" to "/actual/full/path/command"):
+-                                    // This pointer existed before
+-                                    argv[1] = realloc(argv[1], locationName.length + 1);
+-                                    strcpy(argv[1], locationName.UTF8String);
+-                                    // Copy all arguments without change (except the first):
+-                                    argv[0] = strdup("wasm"); // creates new pointer
+                                     break;
+                                 }
+                             }
+--- a/ios_system.xcodeproj/project.pbxproj
++++ b/ios_system.xcodeproj/project.pbxproj
+@@ -452,22 +452,6 @@
+ 		2254792D2B73814B005041FF /* config.h in Headers */ = {isa = PBXBuildFile; fileRef = D28514A525B20351003405B4 /* config.h */; };
+ 		225782911FDB4D390050F312 /* curl_config.h in Headers */ = {isa = PBXBuildFile; fileRef = 2257811A1FDB4D380050F312 /* curl_config.h */; };
+ 		225E1B6F2067F39F005AC151 /* tar.h in Headers */ = {isa = PBXBuildFile; fileRef = 225E1B6D2067F39F005AC151 /* tar.h */; settings = {ATTRIBUTES = (Public, ); }; };
+-		225E4F152C56989C00D5E1A9 /* wasm3.c in Sources */ = {isa = PBXBuildFile; fileRef = 225E4F142C56989C00D5E1A9 /* wasm3.c */; settings = {COMPILER_FLAGS = "-Dd_m3HasWASI -Iwasm3/source"; }; };
+-		225E4F252C569AB400D5E1A9 /* m3_compile.c in Sources */ = {isa = PBXBuildFile; fileRef = 225E4F162C569AB200D5E1A9 /* m3_compile.c */; settings = {COMPILER_FLAGS = "-Dd_m3HasWASI"; }; };
+-		225E4F262C569AB400D5E1A9 /* m3_parse.c in Sources */ = {isa = PBXBuildFile; fileRef = 225E4F172C569AB200D5E1A9 /* m3_parse.c */; settings = {COMPILER_FLAGS = "-Dd_m3HasWASI"; }; };
+-		225E4F272C569AB400D5E1A9 /* m3_api_tracer.c in Sources */ = {isa = PBXBuildFile; fileRef = 225E4F182C569AB200D5E1A9 /* m3_api_tracer.c */; settings = {COMPILER_FLAGS = "-Dd_m3HasWASI"; }; };
+-		225E4F282C569AB400D5E1A9 /* m3_exec.c in Sources */ = {isa = PBXBuildFile; fileRef = 225E4F192C569AB300D5E1A9 /* m3_exec.c */; settings = {COMPILER_FLAGS = "-Dd_m3HasWASI"; }; };
+-		225E4F292C569AB400D5E1A9 /* m3_bind.c in Sources */ = {isa = PBXBuildFile; fileRef = 225E4F1A2C569AB300D5E1A9 /* m3_bind.c */; settings = {COMPILER_FLAGS = "-Dd_m3HasWASI"; }; };
+-		225E4F2A2C569AB400D5E1A9 /* m3_info.c in Sources */ = {isa = PBXBuildFile; fileRef = 225E4F1B2C569AB300D5E1A9 /* m3_info.c */; settings = {COMPILER_FLAGS = "-Dd_m3HasWASI"; }; };
+-		225E4F2B2C569AB400D5E1A9 /* m3_function.c in Sources */ = {isa = PBXBuildFile; fileRef = 225E4F1C2C569AB300D5E1A9 /* m3_function.c */; settings = {COMPILER_FLAGS = "-Dd_m3HasWASI"; }; };
+-		225E4F2C2C569AB400D5E1A9 /* m3_module.c in Sources */ = {isa = PBXBuildFile; fileRef = 225E4F1D2C569AB300D5E1A9 /* m3_module.c */; settings = {COMPILER_FLAGS = "-Dd_m3HasWASI"; }; };
+-		225E4F2D2C569AB400D5E1A9 /* m3_code.c in Sources */ = {isa = PBXBuildFile; fileRef = 225E4F1E2C569AB300D5E1A9 /* m3_code.c */; settings = {COMPILER_FLAGS = "-Dd_m3HasWASI"; }; };
+-		225E4F2E2C569AB400D5E1A9 /* m3_env.c in Sources */ = {isa = PBXBuildFile; fileRef = 225E4F1F2C569AB300D5E1A9 /* m3_env.c */; settings = {COMPILER_FLAGS = "-Dd_m3HasWASI"; }; };
+-		225E4F2F2C569AB400D5E1A9 /* m3_core.c in Sources */ = {isa = PBXBuildFile; fileRef = 225E4F202C569AB300D5E1A9 /* m3_core.c */; settings = {COMPILER_FLAGS = "-Dd_m3HasWASI"; }; };
+-		225E4F302C569AB400D5E1A9 /* m3_api_wasi.c in Sources */ = {isa = PBXBuildFile; fileRef = 225E4F212C569AB300D5E1A9 /* m3_api_wasi.c */; settings = {COMPILER_FLAGS = "-Dd_m3HasWASI"; }; };
+-		225E4F312C569AB400D5E1A9 /* m3_api_meta_wasi.c in Sources */ = {isa = PBXBuildFile; fileRef = 225E4F222C569AB400D5E1A9 /* m3_api_meta_wasi.c */; settings = {COMPILER_FLAGS = "-Dd_m3HasWASI"; }; };
+-		225E4F322C569AB400D5E1A9 /* m3_api_uvwasi.c in Sources */ = {isa = PBXBuildFile; fileRef = 225E4F232C569AB400D5E1A9 /* m3_api_uvwasi.c */; settings = {COMPILER_FLAGS = "-Dd_m3HasWASI"; }; };
+-		225E4F332C569AB400D5E1A9 /* m3_api_libc.c in Sources */ = {isa = PBXBuildFile; fileRef = 225E4F242C569AB400D5E1A9 /* m3_api_libc.c */; settings = {COMPILER_FLAGS = "-Dd_m3HasWASI"; }; };
+ 		225F06102016751900466685 /* getopt_long.c in Sources */ = {isa = PBXBuildFile; fileRef = 225F060F2016751800466685 /* getopt_long.c */; };
+ 		2261379421F0E59E0097B3A0 /* explicit_bzero.c in Sources */ = {isa = PBXBuildFile; fileRef = 2261379221F0E59D0097B3A0 /* explicit_bzero.c */; };
+ 		2261379621F0E5C40097B3A0 /* bsd-setres_id.c in Sources */ = {isa = PBXBuildFile; fileRef = 2261379521F0E5C40097B3A0 /* bsd-setres_id.c */; };
+@@ -3982,34 +3966,25 @@
+ 			isa = PBXSourcesBuildPhase;
+ 			buildActionMask = 2147483647;
+ 			files = (
+-				225E4F302C569AB400D5E1A9 /* m3_api_wasi.c in Sources */,
+ 				22C505872098ADD800FDDFA9 /* ls.c in Sources */,
+ 				227633AC29B0A61B00DBF1C6 /* util.c in Sources */,
+ 				222CC4DC218CBF2300D3A11C /* strnsubst.c in Sources */,
+ 				22F6A11E2068395B00E618F9 /* fmt.c in Sources */,
+-				225E4F292C569AB400D5E1A9 /* m3_bind.c in Sources */,
+ 				22F6A1212068395B00E618F9 /* w.c in Sources */,
+ 				227633A229B0A60500DBF1C6 /* gfmt.c in Sources */,
+ 				227633A829B0A60E00DBF1C6 /* print.c in Sources */,
+ 				22C505882098ADD800FDDFA9 /* misc.c in Sources */,
+-				225E4F2C2C569AB400D5E1A9 /* m3_module.c in Sources */,
+-				225E4F282C569AB400D5E1A9 /* m3_exec.c in Sources */,
+-				225E4F332C569AB400D5E1A9 /* m3_api_libc.c in Sources */,
+ 				227633A729B0A60E00DBF1C6 /* key.c in Sources */,
+-				225E4F2E2C569AB400D5E1A9 /* m3_env.c in Sources */,
+-				225E4F2B2C569AB400D5E1A9 /* m3_function.c in Sources */,
+ 				227633A029B0A5FE00DBF1C6 /* cchar.c in Sources */,
+ 				22F6A11A2068394B00E618F9 /* id.c in Sources */,
+ 				22D0BD3E297A7CE2006907FC /* jsc.swift in Sources */,
+ 				22C5058A2098ADD800FDDFA9 /* function.c in Sources */,
+ 				22F6A11F2068395B00E618F9 /* pr_time.c in Sources */,
+ 				22C5058B2098ADD800FDDFA9 /* operator.c in Sources */,
+-				225E4F152C56989C00D5E1A9 /* wasm3.c in Sources */,
+ 				224DF7532B7956FF00F13C58 /* basename.c in Sources */,
+ 				22C5058C2098ADD800FDDFA9 /* main.c in Sources */,
+ 				22F6A1202068395B00E618F9 /* proc_compare.c in Sources */,
+ 				22480B9F2DE739F200BF9F3F /* realpath.c in Sources */,
+-				225E4F252C569AB400D5E1A9 /* m3_compile.c in Sources */,
+ 				224DF7512B7945E600F13C58 /* dirname.c in Sources */,
+ 				22F6A11B2068394E00E618F9 /* printenv.c in Sources */,
+ 				224B48F4279491FE00D310A8 /* source.swift in Sources */,
+@@ -4017,24 +3992,17 @@
+ 				22F6A11C2068395200E618F9 /* pwd.c in Sources */,
+ 				227633A629B0A60E00DBF1C6 /* modes.c in Sources */,
+ 				22C505862098ADD800FDDFA9 /* find.c in Sources */,
+-				225E4F262C569AB400D5E1A9 /* m3_parse.c in Sources */,
+ 				227633AA29B0A61500DBF1C6 /* stty.c in Sources */,
+-				225E4F2F2C569AB400D5E1A9 /* m3_core.c in Sources */,
+-				225E4F2A2C569AB400D5E1A9 /* m3_info.c in Sources */,
+-				225E4F312C569AB400D5E1A9 /* m3_api_meta_wasi.c in Sources */,
+ 				22F6A1172068394200E618F9 /* vary.c in Sources */,
+ 				22C505852098ADD800FDDFA9 /* y.tab.c in Sources */,
+-				225E4F2D2C569AB400D5E1A9 /* m3_code.c in Sources */,
+ 				22F6A1182068394700E618F9 /* env.c in Sources */,
+ 				22F6A1162068394200E618F9 /* date.c in Sources */,
+-				225E4F272C569AB400D5E1A9 /* m3_api_tracer.c in Sources */,
+ 				22F6A1142068393900E618F9 /* tee.c in Sources */,
+ 				22D99CC325AB5C83007F56C9 /* sleep.c in Sources */,
+ 				22F6A11D2068395600E618F9 /* uname.c in Sources */,
+ 				222CC4DF218CBF2900D3A11C /* xargs.c in Sources */,
+ 				22F6A1192068394700E618F9 /* envopts.c in Sources */,
+ 				22C505892098ADD800FDDFA9 /* option.c in Sources */,
+-				225E4F322C569AB400D5E1A9 /* m3_api_uvwasi.c in Sources */,
+ 			);
+ 			runOnlyForDeploymentPostprocessing = 0;
+ 		};
+--- a/shell_cmds_ios/jsc.swift
++++ b/shell_cmds_ios/jsc.swift
+@@ -366,192 +366,8 @@
+     }
+     catch {
+         fputs("Error executing JavaScript  file: " + command + ": \(error.localizedDescription) \n", thread_stderr)
+-        fflush(thread_stderr)
+-    }
+-    return 0
+-}
+-
+-
+-
+-// As of April 14, 2023, JavaScriptCore does not support WebAssembly (new WebAssembly -> Can't find variable: WebAssembly).
+-// execute webAssembly:
+-@_cdecl("wasm")
+-public func wasm(argc: Int32, argv: UnsafeMutablePointer<UnsafeMutablePointer<Int8>?>?) -> Int32 {
+-    guard let args = convertCArguments(argc: argc, argv: argv) else {
+-        fputs("Error: could not convert arguments\n", thread_stdout)
+-        fputs("Usage: wasm file.wasm\nExecutes webAssembly files using JavaScriptCore and WASI.", thread_stdout)
+-        return 0
+-    }
+-    
+-    let context = JSContext()!
+-    TimerJS.registerInto(jsContext: context) // for setTimeOut
+-    
+-    context.exceptionHandler = { context, exception in
+-        let line = exception!.objectForKeyedSubscript("line").toString()
+-        let column = exception!.objectForKeyedSubscript("column").toString()
+-        let stacktrace = exception!.objectForKeyedSubscript("stack").toString()
+-        let unknown = "<unknown>"
+-        fputs("jsc: Error ", thread_stderr)
+-        if let currentFilename = context?.evaluateScript("if (typeof __filename !== 'undefined') { __filename }") {
+-            if (!currentFilename.isUndefined) {
+-                let file = currentFilename.toString()
+-                fputs("in file " + (file ?? unknown) + " ", thread_stderr)
+-            }
+-        }
+-        fputs("at line " + (line ?? unknown), thread_stderr)
+-        fputs(", column: " + (column ?? unknown) + ": ", thread_stderr)
+-        fputs(exception!.toString() + "\n", thread_stderr)
+-        if (stacktrace != nil) {
+-            fputs("jsc: Full stack: " + stacktrace! + "\n", thread_stderr)
+-        }
+-    }
+-    // create basic variables
+-    context.evaluateScript(
+-        "const global = (() => this)();\n" +
+-        "global.jsc = { };\n" +
+-        "global.document = { baseURI: \"/\" };\n" +
+-        "self = this;\n")
+-    
+-    let gateway = context.objectForKeyedSubscript("jsc" as NSString)
+-    // Key functions: print, println, console.log:
+-    let print: @convention(block) (String) -> Void = { string in
+-        fputs(string, thread_stdout)
+-    }
+-    context.setObject(print, forKeyedSubscript: "print" as NSString)
+-    let println: @convention(block) (String) -> Void = { string in
+-        fputs(string + "\n", thread_stdout)
+-    }
+-    context.setObject(println, forKeyedSubscript: "println" as NSString)
+-    // console.log
+-    context.evaluateScript("var console = { log: function(message) { _consoleLog(message) } }")
+-    let consoleLog: @convention(block) (String) -> Void = { message in
+-        fputs("console.log: " + message + "\n", thread_stderr)
+-    }
+-    context.setObject(consoleLog, forKeyedSubscript: "_consoleLog" as NSString)
+-    // Add URL type using url-polyfill
+-    guard let urlUrl = Bundle.main.url(forResource: "url-polyfill", withExtension: "js") else {
+-        return -1
+-    }
+-    guard let urlData = try? Data(contentsOf: urlUrl) else {
+-        NSLog("could not read file url-polyfill.js")
+-        return -1
+-    }
+-    let urlContent = String(decoding: urlData, as: UTF8.self)
+-    context.evaluateScript(urlContent) // Now we have URL type
+-    
+-    context.evaluateScript("var location = new URL(\"" + Bundle.main.bundlePath + "/wasm.html\");")
+-    
+-    let readFile: @convention(block) (String) -> String = { string in
+-        do {
+-            let contentOfFile = try String(contentsOf: URL(fileURLWithPath: string), encoding: String.Encoding.utf8)
+-            return contentOfFile
+-        }
+-        catch {
+-            context.exception = JSValue(newErrorFromMessage: error.localizedDescription, in: context)
+-        }
+-        return ""
+-    }
+-    gateway?.setObject(readFile, forKeyedSubscript: "readFile" as NSString)
+-    
+-    // Load require:
+-    guard let requireUrl = Bundle.main.url(forResource: "require_jscore", withExtension: "js") else {
+-        return -1
+-    }
+-    guard let data = try? Data(contentsOf: requireUrl) else {
+-        NSLog("could not read file require_jscore.js")
+-        return -1
+-    }
+-    let content = String(decoding: data, as: UTF8.self)
+-    context.evaluateScript(content) // Now we should have require()
+-    
+-    // Extra things for WebAssembly:
+-    // We also need performance.now (returns float in milliseconds):
+-    let performance_now: @convention(block) () -> Double = {
+-        return Date().timeIntervalSince1970 * 1000.0
+-    }
+-    context.setObject(performance_now, forKeyedSubscript: "_performance_now" as NSString)
+-    context.evaluateScript("performance = {now: _performance_now };\n")
+-    
+-    // a-Shell WASI-libc communicates with the system using prompt("libc\n..."). Replacement here:
+-    let prompt: @convention(block) (String) -> String = { string in
+-        let arguments = string.components(separatedBy: "\n")
+-        let title = arguments[0]
+-        fputs(string, thread_stdout)
+-        fputs("\n", thread_stdout)
+-        fflush(thread_stdout)
+         fflush(thread_stderr)
+-        return ""
+     }
+-    context.setObject(prompt, forKeyedSubscript: "prompt" as NSString)
+-    
+-    guard let wasmUrl = Bundle.main.url(forResource: "wasm", withExtension: "js") else {
+-        return -1
+-    }
+-    guard let wasmData = try? Data(contentsOf: wasmUrl) else {
+-        NSLog("could not read file wasm.js")
+-        return -1
+-    }
+-    let wasmContent = String(decoding: wasmData, as: UTF8.self)
+-    context.evaluateScript(wasmContent) // Now we should have executeWebAssembly()
+-    
+-    // Parse the arguments:
+-    // let fileName = FileManager().currentDirectoryPath + "/" + command
+-    let command = args[1]
+-    var argumentString = "["
+-    for c in 1...args.count-1 {
+-        // replace quotes and backslashes in arguments:
+-        let sanitizedArgument = args[c] .replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+-        argumentString = argumentString + " \"" +  sanitizedArgument + "\","
+-    }
+-    argumentString = argumentString + "]"
+-    // async functions don't work in WKWebView (so, no fetch, no WebAssembly.instantiateStreaming)
+-    // Instead, we load the file in swift and send the base64 version to JS
+-    let currentDirectory = FileManager().currentDirectoryPath
+-    let fileName = command.hasPrefix("/") ? command : currentDirectory + "/" + command
+-    guard let buffer = NSData(contentsOf: URL(fileURLWithPath: fileName)) else {
+-        fputs("wasm: file \(command) not found\n", thread_stderr)
+-        return -1
+-    }
+-    var environmentAsJSDictionary = "{"
+-    if let localEnvironment = environmentAsArray() {
+-        for variable in localEnvironment {
+-            if let envVar = variable as? String {
+-                // Let's not carry environment variables with quotes:
+-                if (envVar.contains("\"")) {
+-                    continue
+-                }
+-                let components = envVar.components(separatedBy:"=")
+-                if (components.count <= 1) {
+-                    continue
+-                }
+-                let name = components[0]
+-                var value = envVar
+-                if (value.count > name.count + 1) {
+-                    value.removeFirst(name.count + 1)
+-                } else {
+-                    continue
+-                }
+-                value = value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\n", with: "\\n")
+-                // NSLog("envVar: \(envVar) name: \(name) value: \(value)")
+-                environmentAsJSDictionary += "\"" + name + "\"" + ":" + "\"" + value + "\",\n"
+-            }
+-        }
+-    }
+-    environmentAsJSDictionary += "}"
+-    let base64string = buffer.base64EncodedString()
+-    let javascript = "executeWebAssembly(\"\(base64string)\", " + argumentString + ", \"" + currentDirectory + "\", \(ios_isatty(STDIN_FILENO)), " + environmentAsJSDictionary + ")"
+-    
+-    // actual wasm execution:
+-    if let result = context.evaluateScript(javascript) {
+-        if (!result.isUndefined) {
+-            // Do I need these?
+-            let string = result.toString()
+-            fputs(string, thread_stdout)
+-            fputs("\n", thread_stdout)
+-            fflush(thread_stdout)
+-            fflush(thread_stderr)
+-        }
+-    }
+     return 0
+ }
+ 

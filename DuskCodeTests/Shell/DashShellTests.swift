@@ -103,29 +103,32 @@ struct DashShellTests {
         }
     }
 
-    /// The JS-free WebAssembly path a-Shell has: wasm3, built into the shell framework. A
-    /// module with its .wasm suffix runs by path, through `wasm` and through `wasm3`.
-    @Test func webAssemblyRuns() async throws {
+    /// The app runs no WebAssembly: there is no wasm or wasm3 command, and a module is not
+    /// run by path or through its signature.
+    @Test func webAssemblyDoesNotRun() async throws {
         try await withFolder { folder in
             try #require(Data(base64Encoded: Self.wasiModule)).write(to: folder.appending(path: "hello.wasm"))
-            for line in ["wasm3 hello.wasm", "wasm hello.wasm", "./hello.wasm", "./hello.wasm | tr a-z A-Z"] {
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.appending(path: "hello.wasm").path())
+            for line in ["wasm3 hello.wasm", "wasm hello.wasm", "./hello.wasm"] {
                 let ran = try await run(line, in: folder)
-                #expect(ran.stdout == (line.contains("tr") ? "WASM OK\n" : "wasm ok\n"), "\(line): \(ran.text)")
-                if !line.contains("|") { #expect(ran.code == 3, "\(line): proc_exit(3)") }
+                #expect(!ran.stdout.contains("wasm ok"), "\(line): \(ran.text)")
+                #expect(ran.code != 0 && ran.code != 3, "\(line): \(ran.text)")
             }
+            #expect(try await run("echo next", in: folder).stdout == "next\n")
         }
     }
 
-    /// a-Shell's packages are mostly WebAssembly: `cut` is one.
-    @Test func pkgInstallsAWebAssemblyPackage() async throws {
+    /// pkg's packages that are scripts still install and run: checkbashisms is a Perl script.
+    @Test func pkgInstallsAScriptPackage() async throws {
         try await withFolder { folder in
-            let installed = try await run("pkg install cut", in: folder)
+            let installed = try await run("pkg install checkbashisms", in: folder)
             // Offline, pkg finds no package: the rest is not checked then.
             guard installed.stdout.contains("Done") else { return }
-            let cut = try await run("echo a:b | cut -d: -f2", in: folder)
-            _ = try await run("pkg remove cut", in: folder)
-            #expect(cut.stdout == "b\n", "\(cut.text)")
-            #expect(cut.code == 0)
+            try "#!/bin/sh\nif [[ -n x ]]; then echo y; fi\n".write(to: folder.appending(path: "b.sh"), atomically: true, encoding: .utf8)
+            let checked = try await run("checkbashisms b.sh", in: folder)
+            _ = try await run("pkg remove checkbashisms", in: folder)
+            #expect(checked.stderr.contains("possible bashism"), "\(checked.text)")
+            #expect(checked.code == 1, "\(checked.text)")
         }
     }
 

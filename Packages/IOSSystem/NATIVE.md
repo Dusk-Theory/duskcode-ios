@@ -15,7 +15,7 @@ rebuilds some components after a full build in the same work directory.
 | `curl_ios` | curl tool as `curl_main` + static libcurl | curl 8.24.0 | source |
 | `tar` | bsdtar as `tar_main` + static libarchive | libarchive 3.8.11 | source |
 | `ios_system` | command runner, built-in commands | ios_system main, commit `14db4f1` (2026-12-15) | source, with patches |
-| `files`, `shell`, `text`, `awk` | BSD file, shell, text and awk commands; `shell` also has the wasm3 WebAssembly interpreter | the same commit; wasm3 `0e791b3` | source, with patches |
+| `files`, `shell`, `text`, `awk` | BSD file, shell, text and awk commands | the same commit | source, with patches |
 | `ssh`, `scp`, `sftp`, `ssh_keygen` | one OpenSSH client each (libssh and openbsd-compat linked in; scp and sftp link `ssh`) | OpenSSH 10.6p2 | source |
 | `lua`, `luac` | Lua interpreter (with the Lua library) and compiler | Lua 5.4.9 | source |
 | `vim`, `xxd` | Vim (`huge` features without interpreters, GUI or channels) and xxd | Vim 9.2.1523 | source |
@@ -68,7 +68,6 @@ dropped: the app does not build for Catalyst.
 | curl 8.24.0 | `https://curl.se/download/curl-8.24.0.tar.xz` | `fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174` | PGP, Daniel Stenberg `27EDEAF22F3ABCEB50DB9A125CC908FDB71E12C2` |
 | libarchive 3.8.11 | `https://github.com/libarchive/libarchive/releases/download/v3.8.11/libarchive-3.8.11.tar.xz` | `a3dc0872b1b39da34dc18ef1b944f0f11ffd37425d70ae04be679279f1cf43d2` | PGP, Martin Matuška `659C84C0E23EA1FA97E0B58CC040B508D63D2B36` |
 | ios_system `14db4f1ad30a6ef80ef0131aaaea5b58b1e67bd4` | `https://codeload.github.com/holzschu/ios_system/tar.gz/<commit>` | `508d10f6c064d0ef9d801590a95f836dd31939c4f9292b2b69ddd3d918c123bc` | none upstream; the hash pins the content |
-| wasm3 `0e791b31dd4335cc8928bec6a74a9c39edcdefad` (ios_system's submodule) | `https://codeload.github.com/holzschu/wasm3/tar.gz/<commit>` | `d10f8ab177f4968d05fe180f8968e83e231e7e3cb476308b26c53c3e27ec5eca` | none upstream |
 | dash_iOS `9da628f21ab26c32dd2f9cb795f467bcbe0cd048` | `https://codeload.github.com/holzschu/dash_iOS/tar.gz/<commit>` | `757cd617518198861591717c055f5a8bcf672fb84854a4ac266d756c15ad9a5f` | none upstream |
 | automake 1.19 (dash's `compile`, `depcomp`, `install-sh`, `missing` only) | `https://ftp.gnu.org/gnu/automake/automake-1.19.tar.xz` | `e3e2c2e3abf37898138db5b6c1d1dc35c9160c5978be7947d2c741705251d445` | not checked; GNU signs it, but only four helper scripts of the build are used |
 | OpenSSH 10.6p2 | `https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.6p2.tar.gz` | `9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b` | PGP, Damien Miller `7168B983815A5EEF59A4ADFD2A3F414E736060BA` |
@@ -86,7 +85,7 @@ Lua 5.4.9 is the current release; 5.4.8, the version first planned, was supersed
 Vim's build date is the tag's commit time (`SOURCE_DATE_EPOCH`) and the compiler line it
 prints names no build-machine path, so two builds of the same pins give the same `:version`.
 
-GitHub generates the libssh2, Vim, ios_system, wasm3 and dash_iOS archives on request and does not promise that its bytes
+GitHub generates the libssh2, Vim, ios_system and dash_iOS archives on request and does not promise that its bytes
 stay the same. If they ever change, the hash no longer matches and the build stops; it never
 builds unverified content. To recover, check the new archive's contents against the commit
 (for example against a `git archive` of a verified clone) and update the pinned hash.
@@ -214,7 +213,7 @@ that is not listed there does not exist for the app, even when its code is in a 
 | ios_system (built in) | `cd`, `true`, `type` |
 | `dash` | `dash`, `sh` (every `sh` is dash, see The shell) |
 | `files` | `base64`, `chflags`, `chmod`, `cksum`, `compress`, `cp`, `du`, `gunzip`, `gzip`, `link`, `ln`, `ls`, `mkdir`, `mv`, `readlink`, `rm`, `rmdir`, `stat`, `sum`, `touch`, `uncompress`, `unlink` |
-| `shell` | `basename`, `date`, `dirname`, `echo`, `env`, `export`, `find`, `printenv`, `pwd`, `realpath`, `setenv`, `sleep`, `tee`, `uname`, `unsetenv`, `whoami`, `xargs`, `wasm`, `wasm3` (both the wasm3 interpreter) |
+| `shell` | `basename`, `date`, `dirname`, `echo`, `env`, `export`, `find`, `printenv`, `pwd`, `realpath`, `setenv`, `sleep`, `tee`, `uname`, `unsetenv`, `whoami`, `xargs` |
 | `text` | `cat`, `diff`, `ed`, `egrep`, `fgrep`, `grep`, `head`, `md5`, `say`, `sed`, `sort`, `tail`, `tr`, `uniq`, `wc` |
 | `files` (as in a-Shell) | `less`, `more` |
 | `network_ios` | `dig`, `host`, `ifconfig`, `nc`, `nslookup`, `ping`, `ping6`, `telnet`, `whois` |
@@ -233,11 +232,9 @@ that is not listed there does not exist for the app, even when its code is in a 
 of its own that started dash through a nested `ios_system()` call; its cleanup closed the
 caller's output, so the second `sh -c` of `xargs -n 1` wrote nowhere.
 
-`wasm` and `wasm3` run WebAssembly with wasm3, an interpreter inside the `shell` framework:
-no WebView and no JIT. ios_system runs a file whose name ends in `.wasm` or that starts with
-the WebAssembly signature through it, so most of a-Shell's packages work: `pkg install cut`,
-then `cut`. a-Shell's own `wasm` runs modules in a WKWebView instead (JavaScript, with WASI
-in JS); a module wasm3 cannot run fails with wasm3's error.
+The app runs no WebAssembly: the `shell` framework is built without wasm3 and without the
+JavaScriptCore `wasm` command, and ios_system does not run `.wasm` files or files with the
+WebAssembly signature (`patches/ios_system-14db4f1-without-webassembly.patch`).
 
 `ssh`, `scp` and `sftp` are listed with the library `MAIN`: their entry points are
 `dusk_ssh_main`, `dusk_scp_main` and `dusk_sftp_main` in the app

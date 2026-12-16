@@ -22,7 +22,8 @@
 #   - OpenSSL, libssh2, libcurl and libarchive are built as static libraries; OpenSSL and
 #     libssh2 become the openssl and libssh2 frameworks, the curl tool and bsdtar become the
 #     curl_ios and tar frameworks that ios_system loads by name (commandDictionary.plist);
-#   - ios_system and its files, shell (with the wasm3 interpreter), text and awk frameworks
+#   - ios_system and its files, shell, text and awk frameworks (shell without wasm3: the app
+#     runs no WebAssembly)
 #     are built from a pinned ios_system commit, and dash (dash..dashE) from a pinned dash_iOS
 #     commit against it, each with the patches in scripts/native/patches;
 #   - a-Shell's other command frameworks (network_ios, lg2, jq, make, mandoc, bc, unrar,
@@ -108,15 +109,13 @@ TERMINALS="xterm-256color xterm xterm-color screen-256color screen tmux-256color
 # ios_system and its command frameworks from source: the current main branch, which a-Shell
 # ships (its xcfs/frameworks.json pins a preview build of it) and which dash_iOS builds
 # against. The 3.0.6 release is three years older and lacks the API dash needs to pass its
-# environment on. wasm3 is ios_system's submodule (the wasm3 command of the shell
-# framework); dash_iOS's helper scripts come from automake. GitHub's archives of a commit are
-# pinned by hash; none of these is signed upstream.
+# environment on. Its wasm3 submodule is not fetched: the app runs no WebAssembly
+# (patches/ios_system-*-without-webassembly.patch). dash_iOS's helper scripts come from
+# automake. GitHub's archives of a commit are pinned by hash; none of these is signed
+# upstream.
 IOS_SYSTEM_COMMIT=14db4f1ad30a6ef80ef0131aaaea5b58b1e67bd4 # main, 2026-12-15
 IOS_SYSTEM_URL=https://codeload.github.com/holzschu/ios_system/tar.gz/$IOS_SYSTEM_COMMIT
 IOS_SYSTEM_SHA256=508d10f6c064d0ef9d801590a95f836dd31939c4f9292b2b69ddd3d918c123bc
-WASM3_COMMIT=0e791b31dd4335cc8928bec6a74a9c39edcdefad # ios_system's submodule
-WASM3_URL=https://codeload.github.com/holzschu/wasm3/tar.gz/$WASM3_COMMIT
-WASM3_SHA256=d10f8ab177f4968d05fe180f8968e83e231e7e3cb476308b26c53c3e27ec5eca
 IOS_SYSTEM="ios_system files shell text awk"
 DASH_COMMIT=9da628f21ab26c32dd2f9cb795f467bcbe0cd048 # master, 2026-12-14
 DASH_URL=https://codeload.github.com/holzschu/dash_iOS/tar.gz/$DASH_COMMIT
@@ -523,9 +522,6 @@ build_ios_system() {
     local src sdk arch out name dir first slices
     src=$BUILD/src/ios_system
     unpack "$(fetch "$IOS_SYSTEM_URL" "$IOS_SYSTEM_SHA256")" "$src"
-    unpack "$(fetch "$WASM3_URL" "$WASM3_SHA256")" "$BUILD/src/wasm3"
-    rmdir "$src/wasm3" || die "ios_system's wasm3 submodule folder is not empty"
-    mv "$BUILD/src/wasm3" "$src/wasm3"
     apply_patches "$src" "ios_system-${IOS_SYSTEM_COMMIT:0:7}"
     for sdk in $PLATFORMS; do
         for arch in $(archs_of "$sdk"); do
@@ -1244,7 +1240,7 @@ check_component() {
                 for name in files shell text awk; do
                     expect "$name links ios_system ($sdk)" links "$dir/$name.framework/$name" ios_system
                 done
-                expect "shell has wasm3 ($sdk)" sh -c "nm -gUj '$dir/shell.framework/shell' | grep -qx _wasm3"
+                expect "shell has no wasm3 ($sdk)" sh -c "! nm -gUj '$dir/shell.framework/shell' | grep -qx _wasm3"
                 ;;
             dash)
                 for name in $DASH; do

@@ -37,8 +37,6 @@ extension OpenSourceComponent {
               license: "BSD-3-Clause", home: "https://github.com/holzschu/a-shell", file: "a-shell"),
         .init(name: "dash (dash_iOS)", version: "9da628f (2026-12-14)", license: "BSD-3-Clause",
               home: "https://github.com/holzschu/dash_iOS", file: "dash"),
-        .init(name: "wasm3 (WebAssembly interpreter)", version: "0e791b3", license: "MIT",
-              home: "https://github.com/holzschu/wasm3", file: "wasm3"),
         .init(name: "network_ios (ping, nc, telnet, whois, dig, host, nslookup)", version: "0.2",
               license: "BSD-3-Clause, ISC (BIND 9)", home: "https://github.com/holzschu/network_ios", file: "network-ios"),
         .init(name: "bc, dc", version: "1.0", license: "BSD-2-Clause",
