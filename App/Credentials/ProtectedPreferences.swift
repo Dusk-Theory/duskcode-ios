@@ -6,7 +6,8 @@ import Foundation
 /// Harmless preferences, such as the language, stay in UserDefaults.
 struct ProtectedPreferences: Sendable {
     enum Key: String, CaseIterable {
-        /// `CommandMode.id`; missing or unknown is `.ask`.
+        /// `CommandMode.id`; missing or unknown is `.ask`. A fresh install stores `.bypass`
+        /// (`InstallMarker`).
         case commandMode = "command_mode"
     }
 

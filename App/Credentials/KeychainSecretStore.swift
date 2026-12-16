@@ -1,6 +1,7 @@
 // Provider keys and other secrets in the Keychain, each bound to the endpoint it was saved
 // for (`SecretStore`). Replaces the single-item `ProviderVault`.
 import DuskCore
+import DuskShell
 import Foundation
 import Security
 
@@ -73,20 +74,25 @@ struct KeychainSecretStore: SecretStore {
 
 /// Keychain items outlive the app: deleting it leaves them behind. A fresh install (no
 /// marker and no database yet) removes what an earlier install left, so a reinstalled app
-/// never starts with old keys or a loosened command mode.
+/// never starts with old keys or a mode an earlier install chose, and starts in Full access:
+/// the agent is useful from the first message. An install that already has its data keeps
+/// its mode, a missing one being Manual approve.
 enum InstallMarker {
     static let key = "install_id"
 
     /// Call once at launch, before anything reads the Keychain.
     static func purgeLeftovers(database: String, defaults: UserDefaults = .standard,
                                secrets: KeychainSecretStore = KeychainSecretStore(),
-                               preferences: ProtectedPreferences = ProtectedPreferences()) {
+                               preferences: ProtectedPreferences = ProtectedPreferences(),
+                               vault: ProviderVault = ProviderVault()) {
         guard defaults.string(forKey: key) == nil else { return }
         // An upgrade from a version before the marker has its database: keep its items.
         if !FileManager.default.fileExists(atPath: database) {
             try? secrets.deleteAll()
-            try? ProviderVault().clear()
+            try? vault.clear()
             try? preferences.clear()
+            // A failed write leaves the safe default, Manual approve.
+            try? preferences.set(CommandMode.bypass.id, for: .commandMode)
         }
         defaults.set(UUID().uuidString, forKey: key)
     }

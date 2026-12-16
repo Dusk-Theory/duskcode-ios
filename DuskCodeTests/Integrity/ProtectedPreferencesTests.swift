@@ -48,6 +48,39 @@ struct ProtectedPreferencesTests {
         #expect(gate().mode == .bypass)
     }
 
+    /// A fresh install starts in Full access; an install with its data keeps the mode it has,
+    /// a missing one being Manual approve, and a later launch changes nothing.
+    @Test func aFreshInstallStartsInFullAccess() throws {
+        defer { try? preferences.clear() }
+        let suite = "duskcode.install.test.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let folder = FileManager.default.temporaryDirectory.appending(path: "install-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let database = folder.appending(path: "dusk.db").path(percentEncoded: false)
+        let secrets = KeychainSecretStore(service: "duskcode.secret.test.\(UUID().uuidString)")
+        let vault = ProviderVault(service: "duskcode.provider.test.\(UUID().uuidString)")
+        func launch() {
+            InstallMarker.purgeLeftovers(database: database, defaults: defaults, secrets: secrets, preferences: preferences,
+                                         vault: vault)
+        }
+
+        try preferences.set(CommandMode.run.id, for: .commandMode)
+        launch()
+        #expect(gate().mode == .bypass, "a reinstall drops the old choice and starts in Full access")
+        gate().choose(Snapshot(active: 1), .ask)
+        launch()
+        #expect(gate().mode == .ask, "a later launch keeps the user's choice")
+
+        // An upgrade: the database is there, the marker is not.
+        defaults.removeObject(forKey: InstallMarker.key)
+        try preferences.set(nil, for: .commandMode)
+        FileManager.default.createFile(atPath: database, contents: Data())
+        launch()
+        #expect(gate().mode == .ask)
+    }
+
     /// The a-Shell Shortcut's name an earlier version kept in the Keychain goes at launch;
     /// the command mode stays.
     @Test func retiredItemsLeaveTheKeychain() throws {
