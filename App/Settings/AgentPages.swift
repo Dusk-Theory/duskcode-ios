@@ -26,7 +26,7 @@ struct ModelsPage: View {
                 Text(uiString("provider_forget_hint", table: .settings))
             }
             .task {
-                if connect { editing = ProviderProfile.preset(.openai) }
+                if connect { editing = ProviderProfile.blank }
             }
     }
 
@@ -46,7 +46,7 @@ struct ModelsPage: View {
                     Button(uiString("edit", table: .settings)) { editing = profile }
                 }
             }
-            Button(uiString("add_provider", table: .settings)) { editing = ProviderProfile.preset(.openai) }
+            Button(uiString("add_provider", table: .settings)) { editing = ProviderProfile.blank }
         } header: {
             Text(SettingRow.providers.title)
         } footer: {

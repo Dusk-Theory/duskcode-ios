@@ -4,7 +4,7 @@ import Testing
 @testable import DuskCore
 
 private func profile(_ name: String, _ endpoint: String, model: String = "m") -> ProviderProfile {
-    ProviderProfile(name: name, kind: .custom, endpoint: endpoint, model: model)
+    ProviderProfile(name: name, endpoint: endpoint, model: model)
 }
 
 @Test func twoProfilesSwitchAndEachKeyStaysWithItsEndpoint() async throws {
@@ -32,8 +32,9 @@ private func profile(_ name: String, _ endpoint: String, model: String = "m") ->
 
 @Test func httpIsOnlyForLocalProfilesOnLocalHosts() async throws {
     let f = try await Fixture()
-    var lan = ProviderProfile.preset(.ollama)
-    lan.endpoint = "http://192.168.1.20:11434/v1"
+    var lan = profile("LAN", "http://192.168.1.20:11434/v1")
+    lan.keyless = true
+    lan.local = true
     lan.model = "llama"
     #expect(try await f.engine.execute(.saveProvider(profile: lan, key: nil)).remote)
     var outside = lan
@@ -62,4 +63,24 @@ private func profile(_ name: String, _ endpoint: String, model: String = "m") ->
     #expect(!sent.settings.sendEffort && sent.settings.autoLimit == 128_000)
     policy.effort = "extreme"
     #expect(await code { try await f.engine.execute(.context(chat: state.active, policy: policy)) } == "dusk.invalid_policy")
+}
+
+@Test func profilesSavedWithAPresetKindStillRead() throws {
+    let stored = #"""
+    {"profiles":[
+      {"id":"a","name":"OpenAI","kind":"openai","endpoint":"https://api.openai.com/v1","model":"gpt"},
+      {"id":"b","name":"Ollama","kind":"ollama","endpoint":"http://localhost:11434/v1","model":"llama","keyless":true,"local":true},
+      {"id":"c","name":"Mine","kind":"someday","endpoint":"https://x.test/v1"}
+    ],"provider":"a","endpoint":"https://api.openai.com/v1","remoteModel":"gpt"}
+    """#
+    let settings = try JSONDecoder().decode(Settings.self, from: Data(stored.utf8))
+    #expect(settings.profiles.map(\.id) == ["a", "b", "c"] && settings.activeProfile?.name == "OpenAI")
+    #expect(settings.profiles[1].keyless && settings.profiles[1].local && settings.profiles[2].model.isEmpty)
+    let written = String(decoding: try JSONEncoder().encode(settings.profiles[0]), as: UTF8.self)
+    #expect(!written.contains("kind") && written.contains("api.openai.com"))
+}
+
+@Test func aNewProfileIsBlank() {
+    let blank = ProviderProfile.blank
+    #expect(blank.name.isEmpty && blank.endpoint.isEmpty && blank.id.isEmpty && !blank.keyless && !blank.local)
 }

@@ -98,7 +98,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
     /// English words people look for the row by, besides its localized title.
     public var keywords: String {
         switch self {
-        case .providers: "provider openai openrouter deepseek groq mistral lm studio ollama endpoint server connect"
+        case .providers: "provider custom api openai compatible endpoint server local connect"
         case .defaultModel: "model default"
         case .effort: "effort reasoning thinking"
         case .stream: "stream streaming"

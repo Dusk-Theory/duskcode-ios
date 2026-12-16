@@ -34,7 +34,7 @@ struct ProviderKeys: Sendable {
         guard let key = try secrets.secret(Self.single, endpoint: endpoint)
             ?? ProviderVault().adopt(endpoint: endpoint, into: secrets, name: Self.single) else { return nil }
         let profile = ProviderProfile(id: UUID().uuidString.lowercased(), name: URLComponents(string: endpoint)?.host ?? "Custom",
-                                      kind: .custom, endpoint: endpoint, model: settings.remoteModel, keyless: key.isEmpty)
+                                      endpoint: endpoint, model: settings.remoteModel, keyless: key.isEmpty)
         let state = try await engine.execute(.saveProvider(profile: profile, key: key.isEmpty ? nil : key))
         if !key.isEmpty { try save(key, for: profile) }
         try secrets.delete(Self.single)

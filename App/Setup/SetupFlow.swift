@@ -47,7 +47,7 @@ struct SetupFlow: View {
             if phase == .active { system = await SetupFacts.read(vm.state) }
         }
         .sheet(isPresented: $connecting) {
-            if let s = vm.state { ProviderForm(s: s, vm: vm, profile: .preset(.openai)) }
+            if let s = vm.state { ProviderForm(s: s, vm: vm, profile: .blank) }
         }
     }
 

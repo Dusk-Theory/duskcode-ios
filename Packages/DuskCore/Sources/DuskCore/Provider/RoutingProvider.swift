@@ -1,7 +1,7 @@
 import Foundation
 
 /// A `ChatProvider` that hands each call to the provider of the request's wire format.
-/// Today every kind speaks Chat Completions ("openai-chat"); the table is where native
+/// Today every provider speaks Chat Completions ("openai-chat"); the table is where native
 /// wires plug in.
 public struct RoutingProvider: ChatProvider {
     public static let openAIChat = "openai-chat"

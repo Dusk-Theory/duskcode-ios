@@ -1,5 +1,6 @@
-// Connect or edit a provider: a preset, the endpoint and key, a Check that lists the
-// server's models before anything is saved, then consent to send chats to that host.
+// Connect or edit a provider: any OpenAI-compatible server by its name, endpoint and key, a
+// Check that lists the server's models before anything is saved, then consent to send
+// chats to that host.
 // The key lives in this view's state only and is gone when the sheet closes.
 import DuskCore
 import SwiftUI
@@ -39,16 +40,6 @@ struct ProviderForm: View {
     var body: some View {
         NavigationStack {
             DuskForm {
-                if isNew {
-                    Section {
-                        Picker(uiString("preset", table: .settings), selection: Binding(get: { profile.kind }, set: { apply($0) })) {
-                            ForEach(ProviderKind.allCases, id: \.self) { kind in
-                                Text(kind == .custom ? uiString("custom_provider", table: .settings) : kind.name).tag(kind)
-                            }
-                        }
-                        .haptic(.select, trigger: profile.kind)
-                    }
-                }
                 Section {
                     TextField(uiString("provider_name", table: .settings), text: $profile.name)
                     TextField("https://…/v1", text: $profile.endpoint)
@@ -61,9 +52,7 @@ struct ProviderForm: View {
                             .privacySensitive()
                     }
                     Toggle(uiString("keyless", table: .settings), isOn: $profile.keyless)
-                    if profile.kind.local || profile.kind == .custom {
-                        Toggle(uiString("local_http", table: .settings), isOn: $profile.local)
-                    }
+                    Toggle(uiString("local_http", table: .settings), isOn: $profile.local)
                 } footer: {
                     Text(uiString(profile.local ? "local_hint" : "key_stored", table: .settings))
                 }
@@ -123,15 +112,6 @@ struct ProviderForm: View {
                 if hidden { profile.hidden.removeAll { $0 == model.id } } else { profile.hidden.append(model.id) }
             }
         }
-    }
-
-    /// A preset fills the endpoint, the name and whether a key is needed.
-    private func apply(_ kind: ProviderKind) {
-        var next = ProviderProfile.preset(kind)
-        next.id = profile.id
-        profile = next
-        found = []
-        status = ""
     }
 
     private func check() {

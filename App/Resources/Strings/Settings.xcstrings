@@ -530,23 +530,6 @@
         }
       }
     },
-    "custom_provider" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Custom provider"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Свой провайдер"
-          }
-        }
-      }
-    },
     "default_access" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1784,23 +1767,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Система"
-          }
-        }
-      }
-    },
-    "preset" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preset"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Шаблон"
           }
         }
       }

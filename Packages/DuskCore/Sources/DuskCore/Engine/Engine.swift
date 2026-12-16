@@ -108,11 +108,7 @@ public actor Engine {
             let tokens = O200kTokenCounter()
             let mcp = MCPHub()
             let catalog = (library.map { tools.with(library: $0) } ?? tools).with(source: mcp)
-            let provider = RoutingProvider(fallback: OpenAIProvider(tokens: tokens, planner: DefaultContextPlanner(tokens: tokens)),
-                                           wire: { settings in
-                                               settings.profiles.first { $0.endpoint == settings.endpoint }?.kind.wire
-                                                   ?? RoutingProvider.openAIChat
-                                           })
+            let provider = RoutingProvider(fallback: OpenAIProvider(tokens: tokens, planner: DefaultContextPlanner(tokens: tokens)))
             return Dependencies(
                 openStore: { try SQLiteStore(path: $0, sealer: sealer()) },
                 provider: provider,
