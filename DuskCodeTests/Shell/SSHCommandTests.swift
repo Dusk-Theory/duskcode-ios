@@ -177,6 +177,31 @@ struct SSHCommandTests {
         }
     }
 
+    /// Smoke test of ssh inside one dash line: the agent's ssh asks through the sheet and
+    /// pipes on, its ssh-keygen is refused in the same line, and an unattended line is
+    /// refused without a question.
+    @Test func sshAsksAndIsRefusedInsideADashLine() async throws {
+        let server = try SSHServer()
+        let presenter = FakePromptPresenter(.answer(SSHServer.passphrase))
+        try await withPresenter(presenter) {
+            try await server.withKnownHosts(nil) { _ in
+                try await withFolder { folder in
+                    let key = try server.copyKey("locked", to: folder)
+                    let ssh = "ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked"
+                    let line = "\(ssh) | tr a-z A-Z && ssh-keygen -p -N '' -f \(key) || echo refused"
+                    let agent = try await run(line, in: folder, requester: .agent(turn: 7))
+                    #expect(agent.stdout == "UNLOCKED\nrefused\n", "\(agent.text)")
+                    #expect(agent.stderr.contains("ssh-keygen passphrases are entered only"), "\(agent.stderr)")
+                    #expect(presenter.shown.count == 1)
+
+                    let unattended = try await run("\(ssh) || echo refused", in: folder)
+                    #expect(unattended.stdout == "refused\n", "\(unattended.text)")
+                    #expect(presenter.shown.count == 1)
+                }
+            }
+        }
+    }
+
     /// Cancel in the sheet ends ssh at once, saying the user declined, and the shell stays
     /// usable. After two declines the turn asks no more for that destination.
     @Test func aCancelledPassphraseEndsSSH() async throws {

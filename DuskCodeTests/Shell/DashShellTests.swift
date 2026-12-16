@@ -129,6 +129,42 @@ struct DashShellTests {
         }
     }
 
+    /// Smoke test of one dash line: `export` reaches pkg and the command it installs, pkg
+    /// installs from a local catalog (PKG_SERVER, no network) into ~/Documents/bin, the
+    /// command then runs by name, and a script of the working folder only as `./x`.
+    @Test func oneLineExportsInstallsAndRunsByPath() async throws {
+        let name = "dusksmoke\(UUID().uuidString.prefix(8).lowercased())"
+        let documents = URL.documentsDirectory
+        defer {
+            try? FileManager.default.removeItem(at: documents.appending(path: "bin/\(name)"))
+            try? FileManager.default.removeItem(at: documents.appending(path: ".pkg/\(name)"))
+        }
+        try await withFolder { folder in
+            let catalog = folder.appending(path: "catalog", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: catalog.appending(path: "packages"), withIntermediateDirectories: true)
+            try "\(name)\n".write(to: catalog.appending(path: "list"), atomically: true, encoding: .utf8)
+            try """
+                mkdir -p ~/Documents/bin ~/Documents/.pkg
+                printf '#!/bin/sh\\necho "installed:$DUSK_SMOKE"\\n' > ~/Documents/bin/\(name)
+                chmod +x ~/Documents/bin/\(name)
+                echo "rm -f ~/Documents/bin/\(name)" > ~/Documents/.pkg/\(name)
+
+                """.write(to: catalog.appending(path: "packages/\(name)"), atomically: true, encoding: .utf8)
+            try "#!/bin/sh\necho \"local:$DUSK_SMOKE\"\n".write(to: folder.appending(path: "x"), atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.appending(path: "x").path())
+
+            let line = "export DUSK_SMOKE=ok PKG_SERVER=file://\(catalog.path(percentEncoded: false)) && "
+                + "pkg install \(name) && \(name) && ./x && pkg list && x; echo \"bare x: $?\""
+            let ran = try await run(line, in: folder)
+            let lines = ran.stdout.split(separator: "\n").map(String.init)
+            #expect(lines.contains("Done"), "\(ran.text)")
+            #expect(lines.contains("installed:ok"), "\(ran.text)")
+            #expect(lines.contains("local:ok"), "\(ran.text)")
+            #expect(lines.contains(name), "pkg list: \(ran.text)")
+            #expect(lines.last == "bare x: 127", "\(ran.text)")
+        }
+    }
+
     /// make and xargs start `sh -c` themselves; their output reaches the line.
     @Test func makeAndXargsKeepTheirOutput() async throws {
         try await withFolder { folder in
