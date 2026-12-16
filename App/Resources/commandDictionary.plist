@@ -2,6 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>apropos</key>
+	<array>
+		<string>mandoc.framework/mandoc</string>
+		<string>main</string>
+		<string></string>
+		<string>no</string>
+	</array>
 	<key>awk</key>
 	<array>
 		<string>awk.framework/awk</string>
@@ -21,6 +28,13 @@
 		<string>shell.framework/shell</string>
 		<string>basename_main</string>
 		<string>as:</string>
+		<string>no</string>
+	</array>
+	<key>bc</key>
+	<array>
+		<string>bc_ios.framework/bc_ios</string>
+		<string>bcdc_main</string>
+		<string>e:f:hilqsvVwx</string>
 		<string>no</string>
 	</array>
 	<key>cat</key>
@@ -79,11 +93,25 @@
 		<string>2346aAbBcCdDeEfgGhHiIjJkKlLmMnNoOpPqQrRsStTuUvVwxXYyz#</string>
 		<string>file</string>
 	</array>
+	<key>dash</key>
+	<array>
+		<string>dash.framework/dash</string>
+		<string>main</string>
+		<string>efIimnsxvVECabu</string>
+		<string>no</string>
+	</array>
 	<key>date</key>
 	<array>
 		<string>shell.framework/shell</string>
 		<string>date_main</string>
 		<string>d:f:jnRr:t:uv:</string>
+		<string>no</string>
+	</array>
+	<key>dc</key>
+	<array>
+		<string>bc_ios.framework/bc_ios</string>
+		<string>bcdc_main</string>
+		<string>e:f:hilqsvVwx</string>
 		<string>no</string>
 	</array>
 	<key>diff</key>
@@ -92,6 +120,13 @@
 		<string>diff_main</string>
 		<string>0123456789aBbC:cdD:efHhI:iL:lnNPpqrS:sTtU:uwX:x:</string>
 		<string>file</string>
+	</array>
+	<key>dig</key>
+	<array>
+		<string>network_ios.framework/network_ios</string>
+		<string>dig_main</string>
+		<string></string>
+		<string>no</string>
 	</array>
 	<key>dirname</key>
 	<array>
@@ -184,6 +219,41 @@
 		<string>n:c:</string>
 		<string>file</string>
 	</array>
+	<key>host</key>
+	<array>
+		<string>network_ios.framework/network_ios</string>
+		<string>host_main</string>
+		<string>46ac:dilnm:rst:vVwCDN:R:TW:</string>
+		<string>no</string>
+	</array>
+	<key>ifconfig</key>
+	<array>
+		<string>network_ios.framework/network_ios</string>
+		<string>ifconfig_main</string>
+		<string>abdlmruv</string>
+		<string>no</string>
+	</array>
+	<key>jq</key>
+	<array>
+		<string>jq.framework/jq</string>
+		<string>main</string>
+		<string>cnesrRCMS</string>
+		<string>file</string>
+	</array>
+	<key>less</key>
+	<array>
+		<string>files.framework/files</string>
+		<string>less_main</string>
+		<string></string>
+		<string>no</string>
+	</array>
+	<key>lg2</key>
+	<array>
+		<string>lg2.framework/lg2</string>
+		<string>main</string>
+		<string></string>
+		<string>directory</string>
+	</array>
 	<key>link</key>
 	<array>
 		<string>files.framework/files</string>
@@ -219,6 +289,34 @@
 		<string>lpsvo:</string>
 		<string>file</string>
 	</array>
+	<key>make</key>
+	<array>
+		<string>make.framework/make</string>
+		<string>main</string>
+		<string>BC:D:I:J:NST:V:WXd:ef:ij:km:nqrstv:w</string>
+		<string>file</string>
+	</array>
+	<key>man</key>
+	<array>
+		<string>mandoc.framework/mandoc</string>
+		<string>main</string>
+		<string></string>
+		<string>no</string>
+	</array>
+	<key>mandoc</key>
+	<array>
+		<string>mandoc.framework/mandoc</string>
+		<string>main</string>
+		<string></string>
+		<string>no</string>
+	</array>
+	<key>mandocdb</key>
+	<array>
+		<string>mandoc.framework/mandoc</string>
+		<string>main</string>
+		<string></string>
+		<string>no</string>
+	</array>
 	<key>md5</key>
 	<array>
 		<string>text.framework/text</string>
@@ -233,12 +331,61 @@
 		<string>m:pv</string>
 		<string>directory</string>
 	</array>
+	<key>more</key>
+	<array>
+		<string>files.framework/files</string>
+		<string>less_main</string>
+		<string></string>
+		<string>no</string>
+	</array>
 	<key>mv</key>
 	<array>
 		<string>files.framework/files</string>
 		<string>mv_main</string>
 		<string>finv</string>
 		<string>file</string>
+	</array>
+	<key>nc</key>
+	<array>
+		<string>network_ios.framework/network_ios</string>
+		<string>netcat_main</string>
+		<string>46AacDCb:dEhi:jFG:H:I:J:K:L:klMnN:Oop:rSs:T:tUuvw:X:x:z</string>
+		<string>no</string>
+	</array>
+	<key>nslookup</key>
+	<array>
+		<string>network_ios.framework/network_ios</string>
+		<string>nslookup_main</string>
+		<string></string>
+		<string>no</string>
+	</array>
+	<key>perl</key>
+	<array>
+		<string>perl.framework/perl</string>
+		<string>main</string>
+		<string></string>
+		<string>file</string>
+	</array>
+	<key>perl5</key>
+	<array>
+		<string>perl.framework/perl</string>
+		<string>main</string>
+		<string></string>
+		<string>none</string>
+	</array>
+	<key>ping</key>
+	<array>
+		<string>network_ios.framework/network_ios</string>
+		<string>ping_main</string>
+		<string>AaB:b:Cc:DdfG:g:h:I:i:k:K:Ll:M:m:noP:p:QqRrS:s:T:t:vW:z:</string>
+		<string>no</string>
+	</array>
+	<key>ping6</key>
+	<array>
+		<string>network_ios.framework/network_ios</string>
+		<string>ping6_main</string>
+		<string>a:b:B:Cc:DdfHG:g:h:I:i:k:K:l:mnNop:qrRS:s:tvwWz:</string>
+		<string>no</string>
 	</array>
 	<key>printenv</key>
 	<array>
@@ -333,8 +480,8 @@
 	</array>
 	<key>sh</key>
 	<array>
-		<string>SELF</string>
-		<string>sh_main</string>
+		<string>MAIN</string>
+		<string>dusk_sh_main</string>
 		<string>c:h:</string>
 		<string>file</string>
 	</array>
@@ -401,6 +548,13 @@
 		<string>ai</string>
 		<string>file</string>
 	</array>
+	<key>telnet</key>
+	<array>
+		<string>network_ios.framework/network_ios</string>
+		<string>telnet_main</string>
+		<string>468EKLNS:X:acde:fFk:l:n:rs:uxy</string>
+		<string>no</string>
+	</array>
 	<key>touch</key>
 	<array>
 		<string>files.framework/files</string>
@@ -457,6 +611,13 @@
 		<string></string>
 		<string>file</string>
 	</array>
+	<key>unrar</key>
+	<array>
+		<string>unrar.framework/unrar</string>
+		<string>main</string>
+		<string></string>
+		<string>directory</string>
+	</array>
 	<key>unsetenv</key>
 	<array>
 		<string>shell.framework/shell</string>
@@ -492,11 +653,25 @@
 		<string>dhiflM:N:nsuw</string>
 		<string>file</string>
 	</array>
+	<key>whatis</key>
+	<array>
+		<string>mandoc.framework/mandoc</string>
+		<string>main</string>
+		<string></string>
+		<string>no</string>
+	</array>
 	<key>whoami</key>
 	<array>
 		<string>shell.framework/shell</string>
 		<string>id_main</string>
 		<string></string>
+		<string>no</string>
+	</array>
+	<key>whois</key>
+	<array>
+		<string>network_ios.framework/network_ios</string>
+		<string>whois_main</string>
+		<string>aAbc:fgh:iIklmp:PQrRS</string>
 		<string>no</string>
 	</array>
 	<key>xargs</key>

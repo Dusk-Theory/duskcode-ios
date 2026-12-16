@@ -1,53 +1,24 @@
-// The built-in environment: ios_system in-process (`import IOSSystem`).
-// One serial queue, cwd set before every command (it is process-global), stdout/stderr
-// through pipes drained on other threads (`OutputDrain`), exit code from ios_system() or
-// ios_getCommandStatus(), timeout and stop through ios_kill(), `sideLoading = false`. stdin
-// and the tty are /dev/null, except for a line the user typed at the terminal prompt: that
-// one reads the terminal's keyboard (`ShellInput`) and sees the terminal's size.
-// ios_system has no shell, so the list operators, `sh FILE`, `sh -c` and a few builtins come
-// from `ShellScript` (Script/CommandList.swift).
+// The built-in environment: ios_system in-process (`import IOSSystem`) with dash, a-Shell's
+// shell. Every line, typed at the terminal or asked for by the model, runs as `dash -c LINE`
+// through ios_system on one serial queue: lists, pipes, `$()`, functions, `if`/`for`, scripts
+// with positional parameters; dash starts each command through ios_system again. `sh -c` is
+// dash too (`dusk_sh_main`); ios_system gives `sh FILE` and `#!/bin/sh` scripts to dash. Output
+// goes through pipes drained on other threads (`OutputDrain`), stop and time limit through
+// ios_kill(). stdin and the tty are /dev/null, except for a line typed at the terminal prompt,
+// which reads the keyboard (`ShellInput`). The UI keeps the directory the line ended in.
 //
-// Every command runs in the app process, so one request must not change what later ones
-// do. Before and after each request the environment, umask and C locale go back to the
-// state captured after setup (`ProcessBaseline`): an `export` lasts for its own request
-// only. PATH is empty, so only commands of `commandDictionary.plist` run, never a file
-// planted in Documents or Library. `alias` is not listed: ios_system keeps aliases for the
-// whole process. What stays shared between requests (the ios_system session, signal
-// handlers, open descriptors, files) is listed in Packages/IOSSystem/NATIVE.md. A command
-// that cannot be stopped would undo all of that from the background: after one, the shell
-// refuses every command until the app restarts (`ShellTaint`). A stopped command whose
-// thread has not returned 5 s later is one (`ShellRun`'s watchdog): its request is answered
-// then, so the queue never hangs unseen.
+// One request must not change what later ones do: before and after each, the environment,
+// umask and C locale return to the state captured after setup (`ProcessBaseline`). PATH is
+// a-Shell's: ~/Documents/bin, ~/Library/bin, then the app's bin (`pkg`, an empty file per
+// listed command so that dash finds it). `alias` is not listed: ios_system keeps aliases for
+// the whole process. What stays shared (session, signal handlers, descriptors, files) is in
+// Packages/IOSSystem/NATIVE.md. A command that cannot be stopped (its thread still runs 5 s
+// after a stop, `ShellRun`'s watchdog) taints the shell until the app restarts (`ShellTaint`).
+import DuskShell
 import Foundation
 import IOSSystem
 
 final class IOSSystemShell: Shell, @unchecked Sendable {
-    /// Documents/workspace: HOME of the built-in shell and the root of its projects. It is
-    /// visible in Files, so the user reaches the same folders there.
-    static var workspace: URL {
-        URL.documentsDirectory.appending(path: "workspace", directoryHint: .isDirectory)
-    }
-
-    /// Every command the shell runs: `commandDictionary.plist` and the builtins (completion).
-    static let commands: Set<String> = {
-        let url = Bundle.main.url(forResource: "commandDictionary", withExtension: "plist")
-        let names = url.flatMap { NSDictionary(contentsOf: $0) as? [String: Any] }.map { Set($0.keys) } ?? []
-        return names.union(Builtins.names)
-    }()
-
-    /// Variables that ios_system's initializeEnvironment() points at Documents or Library, for
-    /// a-Shell's layout. Every command and the Files app can write there, so a planted file
-    /// would decide what curl trusts (a CA file in SSL_CERT_FILE, SSL_CERT_DIR or
-    /// CURL_CA_BUNDLE replaces the iOS trust store), which config and known_hosts it reads
-    /// (CURL_HOME, XDG_CONFIG_HOME, SSH_HOME, CURLOPT_SSH_KNOWNHOSTS) and which locale data
-    /// libc parses (PATH_LOCALE). Without them curl verifies against the iOS trust store and
-    /// finds `.ssh/known_hosts` under HOME, the workspace, and libc uses the system locales.
-    /// They are left out of the baseline, so an `export` cannot carry one over either.
-    private static let documentsOverrides = [
-        "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "CURL_HOME", "XDG_CONFIG_HOME",
-        "SSH_HOME", "CURLOPT_SSH_KNOWNHOSTS", "PATH_LOCALE",
-    ]
-
     /// ios_system keys its sessions by pointer: one for the lifetime of the process. A fresh
     /// session per request would isolate nothing more: aliases are process-wide in
     /// ios_system, the working directory is set before every command, and what else a session
@@ -81,6 +52,8 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
     private let lock = NSLock()
     private var current: ShellRun?
     private var currentInput: ShellInput?
+    /// ios_system's pid of the running line's dash; 0 when none.
+    private var linePid: pid_t = 0
     /// Set once a command could not be stopped; from then on every request is refused.
     let taint: ShellTaint
     /// How long a stopped command may keep its thread before the shell gives it up.
@@ -117,11 +90,13 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         // Stops the questions of this request only (`SSHPromptBroker`).
         let prompts = SSHPromptBroker.Ticket()
         let run = ShellRun(limit: request.outputLimit, keeps: request.input == nil, events: events,
-                           kill: {
+                           kill: { [weak self] in
+                               let shell = self
                                // A client waiting for the user's answer would not see ios_kill().
                                SSHPromptBroker.shared.cancel(prompts)
                                Self.sessionThread.async {
                                    _ = ios_kill()
+                                   shell?.stopLine()
                                    // Python commands ignore the thread cancel; they stop on this.
                                    PythonCommands.interrupt()
                                }
@@ -151,6 +126,7 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
                     lock.withLock {
                         current = nil
                         currentInput = nil
+                        linePid = 0
                     }
                     reply.resume(run.reason == .cancelled ? .failure(CancellationError()) : .success(output))
                 }
@@ -195,28 +171,13 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         if let baseline { return baseline }
         // Only the frameworks the app bundles; never load code from Documents.
         sideLoading = false
+        // a-Shell's layout: APPDIR the bundle, HOME the app container, so that `pkg` and its
+        // packages find ~/Documents/bin, ~/Documents/.pkg and ~/Library/man.
         initializeEnvironment()
-        let home = Self.workspace.path(percentEncoded: false)
-        try? FileManager.default.createDirectory(at: Self.workspace, withIntermediateDirectories: true)
-        setenv("HOME", home, 1)
-        setenv("TMPDIR", FileManager.default.temporaryDirectory.path(percentEncoded: false), 1)
-        setenv("LC_CTYPE", "UTF-8", 1)
-        for name in Self.documentsOverrides { unsetenv(name) }
+        // Only perl.framework is bundled, not a-Shell's perlA, perlB…
+        numPerlInterpreters = 1
+        setLayout()
         PythonCommands.prepareEnvironment()
-        // vim's runtime and the terminal descriptions curses reads come from the app bundle
-        // (scripts/build-native.sh, Frameworks/share), which no command can write to.
-        let share = Bundle.main.bundleURL.appending(path: "share", directoryHint: .isDirectory)
-        let runtime = share.appending(path: "vim", directoryHint: .isDirectory).path(percentEncoded: false)
-        setenv("VIM", runtime, 1)
-        setenv("VIMRUNTIME", runtime, 1)
-        setenv("TERMINFO", share.appending(path: "terminfo", directoryHint: .isDirectory).path(percentEncoded: false), 1)
-        // initializeEnvironment() puts Documents/bin and Library/bin first in PATH, and
-        // ios_system runs a file it finds in PATH in place of the listed command of that name
-        // (a "#! awk -f" script named `ls`). With any existing folder in PATH it also runs a
-        // file of that name in the working directory. Listed commands are found by name, not
-        // through PATH, and the app bundle has no bin folder: PATH stays empty. ios_system
-        // reads PATH with getenv() and needs it set.
-        setenv("PATH", "", 1)
         let captured = ProcessBaseline.capture()
         baseline = captured
         return captured
@@ -237,7 +198,7 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
             setenv("COLORTERM", "truecolor", 1)
         }
         let home = Self.workspace
-        var cwd = (request.cwd ?? home).standardizedFileURL
+        let cwd = (request.cwd ?? home).standardizedFileURL
 
         var outPipe: [Int32] = [-1, -1]
         var errPipe: [Int32] = [-1, -1]
@@ -286,8 +247,7 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         SSHPromptBroker.shared.begin(request.requester, ticket: prompts, deadline: deadline, command: request.command)
         run.begin()
 
-        let streams = LineStreams(stdin: stdinFile, stdout: stdoutFile, stderr: stderrFile)
-        let status = runList(request.command, cwd: &cwd, depth: 0, run, streams, typed: request.input != nil)
+        let (status, ended) = runLine(request.command, cwd: cwd, stderr: stderrFile)
 
         SSHPromptBroker.shared.end(prompts)
         run.end()
@@ -310,26 +270,72 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         Self.prepare().restore()
 
         var output = run.output(status: status, elapsed: Self.milliseconds(since: start))
-        output.folder = WorkingFolder.relative(cwd, in: home)
+        output.folder = WorkingFolder.relative(ended ?? cwd, in: home)
         return output
     }
 
-    /// Runs one command of a list through ios_system, in `cwd`, on the line's streams.
-    func runCommand(_ text: String, cwd: URL, _ streams: LineStreams) -> Int32 {
-        // The working directory is process-global: set it again before each command.
-        FileManager.default.changeCurrentDirectoryPath(cwd.path(percentEncoded: false))
+    /// Runs `line` in dash, in `cwd`, on the streams set for the request. Returns its status
+    /// and the folder dash ended in (`dashScript`), nil when the line did not say.
+    private func runLine(_ line: String, cwd: URL, stderr: UnsafeMutablePointer<FILE>) -> (Int32, URL?) {
+        let record = FileManager.default.temporaryDirectory.appending(path: "duskcode-cwd-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: record) }
+        guard let command = Self.dashCommand(["-c", Self.dashScript(line, recordingTo: record)]) else {
+            fputs("sh: the line contains a character the shell cannot be given (NUL or 0x1E)\n", stderr)
+            return (2, nil)
+        }
+        let path = cwd.path(percentEncoded: false)
+        FileManager.default.changeCurrentDirectoryPath(path)
         ios_setDirectoryURL(cwd)
-        setenv("PWD", cwd.path(percentEncoded: false), 1)
-        thread_stdin = streams.stdin
-        thread_stdout = streams.stdout
-        thread_stderr = streams.stderr
+        // dash's `pwd` prints PWD as it is: no trailing slash, as a shell has it.
+        setenv("PWD", path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path, 1)
+        let leaks = DashRuntime.Leaks()
+        let status = Self.runInDash(command) { pid in lock.withLock { linePid = pid } }
+        leaks.close()
+        let ended = try? String(contentsOf: record, encoding: .utf8)
+        return (status, ended.map { URL(filePath: $0, directoryHint: .isDirectory) })
+    }
+
+    /// `dash ARG…` as ios_system reads it: each argument between record separators (0x1E),
+    /// which ios_system passes on as written (no quote removal, no `$`, `~` or glob
+    /// expansion), and with one in the line it reads no redirection or pipe either: dash
+    /// alone parses the line. nil when an argument holds a separator or a NUL.
+    static func dashCommand(_ arguments: [String]) -> String? {
+        let separator = "\u{1E}"
+        guard !arguments.contains(where: { $0.contains(separator) || $0.contains("\0") }) else { return nil }
+        return (["dash"] + arguments.map { separator + $0 + separator }).joined(separator: " ")
+    }
+
+    /// Runs `command` (a `dashCommand`) through ios_system on the calling thread's streams and
+    /// waits for it, as dash itself waits for the commands it starts. `started` gets the
+    /// command's ios_system pid.
+    static func runInDash(_ command: String, started: (pid_t) -> Void = { _ in }) -> Int32 {
         let pid = ios_fork()
-        var code = ios_system(text)
-        fflush(streams.stdout)
-        fflush(streams.stderr)
+        started(pid)
+        var code = ios_system(command)
+        fflush(thread_stdout)
+        fflush(thread_stderr)
         ios_waitpid(pid)
         if code == 0 { code = ios_getCommandStatus() }
-        return code
+        // A shell's status is 0...255. More is a wait status passed on as is (ios_system's
+        // `env` returns one for the command it ran): its exit status is the second byte.
+        return code > 255 ? (code >> 8) & 0xFF : code
+    }
+
+    /// Stop, Ctrl-C or the time limit. ios_kill() reaches only a command ios_system started
+    /// as the session's root, never one dash started. So every dash loaded unwinds as `return`
+    /// would (`evalskip`, read on dash's own thread), and the commands the line started are
+    /// cancelled, as ios_kill() cancels a root command. dash itself is never cancelled: it
+    /// returns once its command has.
+    private func stopLine() {
+        let first = lock.withLock { linePid }
+        guard first > 0 else { return }
+        DashRuntime.skipRunningLines()
+        let last = ios_currentPid()
+        guard last > first else { return }
+        for pid in (first + 1)...last {
+            guard let thread = ios_getThreadId(pid), Int(bitPattern: thread) > 0 else { continue }
+            pthread_cancel(thread)
+        }
     }
 
     /// Whether the command running now can ask the user anything: its tty (`ios_settty`,
@@ -368,8 +374,16 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         ShellOutput(stdout: "", stderr: message, text: uiString("execution_error", table: .terminal, message), code: nil,
                     elapsed: Self.milliseconds(since: start))
     }
+}
 
-    static func milliseconds(since start: DispatchTime) -> Int64 {
-        Int64((DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000)
+/// `sh -c …`. ios_system gives `sh FILE` to dash but runs `sh -c` with its own small sh
+/// (`sh_main`); commandDictionary.plist points `sh` here instead, so every sh is dash.
+@_cdecl("dusk_sh_main")
+public func duskShMain(_ argc: Int32, _ argv: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?) -> Int32 {
+    let arguments = (1..<max(1, Int(argc))).compactMap { argv?[$0].map { String(cString: $0) } }
+    guard let command = IOSSystemShell.dashCommand(arguments) else {
+        fputs("sh: an argument holds a character the shell cannot be given (NUL or 0x1E)\n", thread_stderr)
+        return 2
     }
+    return IOSSystemShell.runInDash(command)
 }
