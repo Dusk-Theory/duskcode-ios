@@ -113,36 +113,3 @@ private func word(_ text: String, bare: Bool = true) -> ScriptWord {
         #expect(texts("\"a b") == ["a b"])
     }
 }
-
-@Suite struct PipeDetection {
-    @Test func findsOnlyUnquotedPipes() {
-        #expect(ShellScript.hasPipe("a | b"))
-        #expect(ShellScript.hasPipe("a|b"))
-        #expect(!ShellScript.hasPipe("a 'b|c'"))
-        #expect(!ShellScript.hasPipe("a \"b|c\""))
-        #expect(!ShellScript.hasPipe("a \\| b"))
-        #expect(!ShellScript.hasPipe("a \"x\\\"|\""))
-        #expect(!ShellScript.hasPipe("echo"))
-    }
-}
-
-/// `sh FILE` and `sh -c TEXT` run a list of their own; anything else stays with ios_system.
-@Suite struct Subshells {
-    private func subshell(_ text: String) -> Subshell? {
-        ShellScript.subshell(ShellScript.words(text, home: "/home", pwd: "/work", status: 0))
-    }
-
-    @Test func findsAScriptFileOrCommandText() {
-        #expect(subshell("sh script.sh") == .file("script.sh"))
-        #expect(subshell("sh 'my script.sh' arg") == .file("my script.sh"))
-        #expect(subshell("sh -c 'echo a; echo b'") == .text("echo a; echo b"))
-        #expect(subshell("sh -c 'echo a' name arg") == .text("echo a"))
-    }
-
-    @Test func leavesEverythingElseAlone() {
-        for text in ["sh", "sh -c", "sh -x script.sh", "sh script.sh > out", "sh script.sh 2>&1", "sh < script.sh",
-                     "'sh' script.sh", "bash script.sh", "echo sh script.sh"] {
-            #expect(subshell(text) == nil, "\(text)")
-        }
-    }
-}

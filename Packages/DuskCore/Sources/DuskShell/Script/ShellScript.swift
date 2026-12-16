@@ -1,8 +1,6 @@
-// The command line of the built-in environment. ios_system runs one simple command at a
-// time (with pipes and redirections) but has no shell: no lists, `exit`, `test` or
-// `printf`. This file splits a command line into the list sh would run (`;`, newlines,
-// `&&`, `||`) and into words; Builtins.swift provides the few builtins that only a shell
-// can have. Everything else goes to ios_system unchanged.
+// A lexical reading of a command line for the checks in front of the shell (AccessPolicy,
+// InteractiveCommand): the list sh would run (`;`, newlines, `&&`, `||`) and its words. It
+// runs nothing and decides nothing about execution: dash runs every line (IOSSystemShell).
 //
 // The parser reads Unicode scalars, not Characters, as sh reads bytes: a quote or an operator
 // followed by a combining mark is one Character to Swift, and reading Characters would
@@ -27,13 +25,6 @@ public struct ScriptWord: Equatable, Sendable {
     public internal(set) var text: String
     /// No part of the word was quoted or escaped.
     public internal(set) var bare: Bool
-}
-
-/// What `sh` runs as a list of its own: a script file (a path as written, relative to the
-/// working directory) or the text of `sh -c`.
-public enum Subshell: Equatable, Sendable {
-    case file(String)
-    case text(String)
 }
 
 /// The list and word rules of the built-in environment's command line.
@@ -184,35 +175,5 @@ public enum ShellScript {
         }
         if started { words.append(ScriptWord(text: String(word), bare: bare)) }
         return words
-    }
-
-    /// `sh FILE [ARG…]` or `sh -c TEXT [NAME ARG…]` as the words of one simple command: what
-    /// the built-in shell runs as a list of its own (ios_system has no `sh` for a file).
-    /// nil for anything else: other options, redirections (`>`, `<`, `2>&1`), or a quoted
-    /// `sh`. The arguments after the file or text are not passed on: there are no
-    /// positional parameters.
-    public static func subshell(_ words: [ScriptWord]) -> Subshell? {
-        guard words.count >= 2, words[0].bare, words[0].text == "sh" else { return nil }
-        let redirects = words.contains { word in
-            word.bare && (word.text.contains("<") || word.text.contains(">"))
-        }
-        guard !redirects else { return nil }
-        if words[1].bare, words[1].text == "-c" {
-            return words.count >= 3 ? .text(words[2].text) : nil
-        }
-        return words[1].text.hasPrefix("-") ? nil : .file(words[1].text)
-    }
-
-    /// Whether a simple command contains an unquoted pipe; builtins do not take part in
-    /// pipelines, so such a step always goes to ios_system.
-    public static func hasPipe(_ text: String) -> Bool {
-        var quote: Unicode.Scalar?
-        var escaped = false
-        for c in text.unicodeScalars {
-            if escaped { escaped = false; continue }
-            if let q = quote { if c == q { quote = nil } else if c == "\\" && q == "\"" { escaped = true }; continue }
-            if c == "\\" { escaped = true } else if c == "'" || c == "\"" { quote = c } else if c == "|" { return true }
-        }
-        return false
     }
 }
