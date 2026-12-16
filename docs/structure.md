@@ -70,7 +70,7 @@ swift-markdown, поэтому собирается и тестируется н
 ```text
 App/                                       1
   About/                                   2
-  Activity/                                3
+  Activity/                                5
   Artifacts/                               2
   Attachments/                             4
   Background/                              1
@@ -102,7 +102,7 @@ App/                                       1
     Screen/                                6
   Transcript/                              8
   UI/                                      0
-    Feel/                                  5
+    Feel/                                  7
     Theme/                                 4
     Widgets/                               8
   Workspace/                               9
@@ -112,8 +112,12 @@ App/                                       1
 - `About/` — страница «Лицензии открытого ПО» в настройках: всё встроенное в приложение ПО
   с версией и лицензией, полный текст лицензии из `Resources/Licenses/`. Не здесь: сборка
   этих компонентов (`scripts/build-native.sh`, `Packages/IOSSystem/NATIVE.md`).
-- `Activity/` — что агент сделал за ход: строка «Работал N» с шагами и файлами под ответом
-  и изменённые файлы шага и всего чата (`Page.changes`). Не здесь: построение diff (ядро, `Changes/`).
+- `Activity/` — что агент сделал за ход: пока ход идёт — заметки модели и группы шагов под
+  заголовком «что делает последний вызов» (`TurnPartsList`) и живая строка внизу
+  (`LiveRow`: слова · время · токены · шаг); когда пишется ответ — всё сворачивается в
+  строку «Работал N · токены» (`TurnActivity`), которая раскрывается обратно. Изменённые
+  файлы шага и всего чата (`Page.changes`). Не здесь: что считать заметкой и ответом, фразы
+  инструментов (ядро, `Thread/TurnParts`, `Tools/ToolPhrase`), построение diff (`Changes/`).
 - `Artifacts/` — лист «Артефакты»: файлы папки чата и проекта сеткой с фильтром по виду,
   QuickLook, «Поделиться», «Показать в Файлах», удаление с подтверждением; HTML показывается
   без JavaScript и без загрузок из сети (`HTMLPreview`). Не здесь: обход папок и удаление
@@ -259,6 +263,9 @@ App/                                       1
   Вступление холодного запуска (`Intro`, около секунды, один раз за процесс: знак проявляется,
   приветствие пишет себя от руки, интерфейс поднимается на место; таблица времени в файле) и
   рукописный текст (`HandwrittenText`: контуры глифов из CoreText, обведённые по `progress`).
+  Смена слов в строке (`SwapText` и чистое состояние `SwapState`: 200 мс, старое уходит
+  вверх, новое поднимается, ширина плавно меняется, новое перехватывает идущую смену) и
+  свет, бегущий по слову «Думаю» (`ShimmerText`, цикл 2300 мс); под Reduce Motion без движения.
 - `Workspace/` — корневой экран: шапка, меню чата, история чатов с папками и временными
   чатами (выдвижная слева или боковая панель),
   `Page` (перечень листов), `Sheet` (их содержимое), клавиатура.
@@ -304,8 +311,8 @@ Packages/DuskCore/Sources/DuskCore/        1
   Text/                                    6
     Syntax/                                2
   Theme/                                   2
-  Thread/                                  5
-  Tools/                                   8
+  Thread/                                  6
+  Tools/                                  10
     Files/                                 5
   Web/                                     9
 ```
@@ -457,8 +464,9 @@ Packages/DuskCore/Sources/DuskCore/        1
 - `Theme/` — каталог тем семейства Dusk (`ThemeCatalog`) с цветами `Theme` и проверкой
   контраста; выбор темы по режиму системы. Не здесь: применение (приложение, `UI/Theme/`).
 - `Thread/` — то, что видит интерфейс: `Snapshot`, `TurnProgress`, `EngineUpdate`, `Chat`,
-  `Message`; правила JSON всех этих типов — в шапке `Snapshot.swift`. Не здесь: как
-  состояние строится (`Engine/`).
+  `Message`; правила JSON всех этих типов — в шапке `Snapshot.swift`. Ход как заметки и
+  группы шагов (`TurnParts`: заметка открывает группу, текст становится ответом длиннее
+  одной строки, слова живой строки). Не здесь: как состояние строится (`Engine/`).
 - `Web/` — `WebClient`: GET только https на 443 к публичным адресам (`PublicAddress`, порт
   net/public.rs), имя разрешается один раз и соединение идёт на проверенный адрес с SNI
   (`WebConnection`, защита от DNS rebinding), до 3 перенаправлений с повторной проверкой,
@@ -470,7 +478,9 @@ Packages/DuskCore/Sources/DuskCore/        1
   `ToolSchema` и строгая проверка вызова `ToolCall.parse`, `ToolContext` для запуска,
   `ToolGate` (классы доступа read / write / network / shell против режима доступа и
   инструмент против режима чата `ChatMode`),
-  `Command`, которого ждёт ход, и `ActivityStep` с `Report`. Не здесь: отправка `tools`
+  `Command`, которого ждёт ход, и `ActivityStep` с `Report`; необязательное `description`
+  вызова для того, кто смотрит (`CallDescription`: одна строка, ключи скрыты, инструмент его
+  не видит) и фразы инструментов (`ToolPhrase`: ключи таблицы Activity). Не здесь: отправка `tools`
   провайдеру (`Provider/`), ожидание и запуск в ходе (`Engine/Turn/Engine+Tools.swift`),
   выполнение команд терминала (приложение, `Shell/`).
   `Tools/Files/` — файловые инструменты (`read_file`, `list_dir`, `search_files`,
@@ -522,7 +532,7 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
   Config/                                  2
   Connectors/                              2
   Context/                                 1
-  Engine/                                  9
+  Engine/                                 10
   Greeting/                                1
   Images/                                  2
   Logs/                                    2
@@ -538,8 +548,8 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
   Tasks/                                   1
   Text/                                    4
   Theme/                                   1
-  Thread/                                  2
-  Tools/                                   2
+  Thread/                                  3
+  Tools/                                   3
   Web/                                     3
 ```
 

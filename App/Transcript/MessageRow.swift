@@ -1,5 +1,5 @@
 // One row of the transcript: the user's bubble with its time and status, or the answer under
-// its "Worked for" row; and the answer being written (`vm.turnStarted`).
+// its "Worked for" row; and the turn being worked (`vm.turnStarted`).
 import DuskCore
 import SwiftUI
 
@@ -17,11 +17,12 @@ struct MessageRow: View {
                     .messageMenu(message, s: s, vm: vm)
                     .swipeToQuote { vm.quote(message.content) }
                 if !item.steps.isEmpty {
-                    TurnActivity(steps: item.steps)
+                    TurnActivity(parts: TurnParts(steps: item.steps).parts, s: s, vm: vm)
                     StepImages(steps: item.steps, s: s)
                 }
             } else {
-                TurnActivity(steps: item.steps, elapsed: message.elapsed, detail: message.detail)
+                TurnActivity(parts: TurnParts(steps: item.steps).parts, s: s, vm: vm,
+                             elapsed: message.elapsed, detail: message.detail)
                     .swipeToQuote { vm.quote(message.content) }
                 StepImages(steps: item.steps, s: s)
                 ResponseText(raw: message.content, s: s, vm: vm)
@@ -88,21 +89,44 @@ private struct Bubble: View {
     }
 }
 
-/// The answer being written: its live "Worked for" row, then the text as it grows.
+/// The turn being worked: its notes and groups of steps as they come, the text being
+/// written, and the live row. Once that text reads as the answer (`TurnParts.folded`)
+/// everything before it folds into the "Worked for" row, which still opens to it.
 struct LiveAnswer: View {
     let s: Snapshot
     let vm: ChatViewModel
 
     var body: some View {
         let question = s.messages.last { $0.role == "user" }
-        let command = s.command.flatMap { $0.message == question?.id ? $0 : nil }
+        let steps = question?.actions ?? []
+        let ours = { (command: Command?) in command.flatMap { $0.message == question?.id ? $0 : nil } }
+        let command = ours(s.command) ?? ours(s.running)
+        let live = TurnParts(steps: steps, current: command, writing: s.partial)
+        let current = command.map { LiveStep(command: $0, status: status($0)) }
         let started = vm.turnStarted ?? Date(timeIntervalSinceNow: -Double(s.elapsed) / 1000)
-        TurnActivity(steps: question?.actions ?? [], started: started, liveTokens: s.usage.live,
-                     current: command.map { LiveStep(command: $0, status: status($0)) })
-        if !s.partial.isEmpty { ResponseText(raw: s.partial, s: s, vm: vm, streaming: true) }
+        VStack(alignment: .leading, spacing: 0) {
+            if live.folded {
+                TurnActivity(parts: live.parts, s: s, vm: vm, started: started, spent: s.spent, current: current)
+                    .transition(.opacity)
+            } else if !live.parts.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    TurnPartsList(parts: live.parts, s: s, vm: vm, current: current)
+                    if let current { LiveCommand(step: current) }
+                }
+                .transition(.asymmetric(insertion: .opacity, removal: .opacity.combined(with: .scale(scale: 0.97, anchor: .top))))
+            }
+            StepImages(steps: steps, s: s)
+            if !live.writing.isEmpty {
+                ResponseText(raw: live.writing, s: s, vm: vm, streaming: true)
+                    .padding(.vertical, live.folded ? 2 : 6)
+            }
+            LiveRow(words: live.words(thought: s.thought), started: started, spent: s.spent, step: steps.count + 1)
+        }
+        .motion(Motion.smooth, value: live.folded)
     }
 
     private func status(_ command: Command) -> String {
+        if s.running?.id == command.id { return uiString("running", table: .common) }
         if vm.console.reviewed?.id == command.id { return uiString("review_pending", table: .activity) }
         return vm.console.runningTool ? uiString("running", table: .common) : uiString("waiting_command", table: .activity)
     }

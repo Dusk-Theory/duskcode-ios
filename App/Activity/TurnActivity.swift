@@ -1,35 +1,41 @@
-// The "Worked for …" row above an answer: a summary for the whole turn (time, steps,
-// tokens, the files it changed), opening to every step. While the turn runs it ticks and
-// shows the step in flight.
+// The "Worked for …" row above an answer: the whole turn folded into one line (time and
+// tokens, the files it changed), opening to the notes and groups of steps in the order
+// they came. While the answer of a running turn is written the row ticks.
 import DuskCore
 import SwiftUI
 
-/// The step the running turn waits on, as the activity row shows it.
+/// The call the running turn waits on or runs, as the activity rows show it.
 struct LiveStep {
     let command: Command
     let status: String
 }
 
 struct TurnActivity: View {
-    let steps: [ActivityStep]
+    let parts: [TurnPart]
+    let s: Snapshot
+    let vm: ChatViewModel
     /// Milliseconds the finished turn took; nil for old rows and while running.
     var elapsed: Int64?
     /// The answer's detail tag, for its token count and the line under the row.
     var detail = ""
-    /// Set while the turn runs: when it started, its tool tokens and the step in flight.
+    /// Set while the turn runs: when it started, the tokens it used and the call in flight.
     var started: Date?
-    var liveTokens = 0
+    var spent: Int?
     var current: LiveStep?
 
     @Environment(\.zoom) private var zoom
     @State private var open = false
-    @State private var visible = 12
 
     private var running: Bool { started != nil }
-    private var files: [FileDiff] { steps.compactMap(\.report.changes).flatMap(\.files) }
+    private var steps: [ActivityStep] {
+        parts.flatMap { part -> [ActivityStep] in
+            if case let .steps(steps) = part { return steps }
+            return []
+        }
+    }
 
     var body: some View {
-        let files = files
+        let files = steps.compactMap(\.report.changes).flatMap(\.files)
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 Haptics.play(.tap)
@@ -49,24 +55,17 @@ struct TurnActivity: View {
 
     private var header: some View {
         HStack(spacing: 6) {
-            if running {
-                ProgressView().controlSize(.small).tint(Dusk.iris)
-                    .frame(width: 26, height: 26)
-            }
             TimelineView(.periodic(from: .now, by: running ? 1 : 3600)) { context in
-                let title = title(at: context.date)
-                Text(title)
+                Text(title(at: context.date))
                     .font(Dusk.text(13 * zoom, .medium))
                     .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .motion(Motion.snappy, value: title)
-                    .foregroundStyle(running ? Dusk.iris : Dusk.secondary)
+                    .foregroundStyle(Dusk.secondary)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 0)
             Glyph("caret_right", size: 13 * zoom, color: Dusk.muted)
                 .rotationEffect(.degrees(open ? 90 : 0))
+            Spacer(minLength: 0)
         }
         .frame(minHeight: 44)
         .contentShape(Rectangle())
@@ -75,22 +74,20 @@ struct TurnActivity: View {
     private func title(at now: Date) -> String {
         var parts: [String] = []
         if let started {
-            parts.append(uiString("working_for", table: .activity, duration(Int64(max(0, now.timeIntervalSince(started)) * 1000))))
+            parts.append(uiString("worked_for", table: .activity, clock(Int64(max(0, now.timeIntervalSince(started)) * 1000))))
         } else if let elapsed {
-            parts.append(uiString("worked_for", table: .activity, duration(elapsed)))
+            parts.append(uiString("worked_for", table: .activity, clock(elapsed)))
         } else {
             parts.append(uiString("worked", table: .activity))
+            if !steps.isEmpty { parts.append(uiPlural("step_count", count: steps.count, table: .activity)) }
         }
-        let count = steps.count + (current == nil ? 0 : 1)
-        if count > 0 { parts.append(uiPlural("step_count", count: count, table: .activity)) }
-        if let tokens = running ? (liveTokens > 0 ? liveTokens : nil) : answerTokens(detail) {
+        if let tokens = running ? spent : answerTokens(detail) {
             parts.append(uiString("token_count", table: .activity, shortCount(tokens)))
         }
         return parts.joined(separator: " · ")
     }
 
     @ViewBuilder private var details: some View {
-        let shown = max(steps.count - visible, 0)..<steps.count
         VStack(alignment: .leading, spacing: 0) {
             if !detail.isEmpty {
                 Text(messageDetail(detail))
@@ -99,14 +96,10 @@ struct TurnActivity: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
             }
-            if !shown.isEmpty, shown.lowerBound > 0 {
-                SheetLink(uiString("older_steps", table: .activity, shown.lowerBound)) { visible += 12 }
-            }
-            ForEach(shown, id: \.self) { index in
-                StepRow(index: index + 1, step: steps[index])
-            }
-            if let current { LiveCommand(step: current).padding(.horizontal, 12).padding(.bottom, 8) }
-            if steps.count + (current == nil ? 0 : 1) > 3 {
+            TurnPartsList(parts: parts, s: s, vm: vm, current: current)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+            if parts.count > 3 {
                 SheetRule()
                 Button {
                     Haptics.play(.tap)
@@ -169,7 +162,7 @@ private struct FileChips: View {
 }
 
 /// The command the turn waits on: its status and first lines.
-private struct LiveCommand: View {
+struct LiveCommand: View {
     let step: LiveStep
 
     @Environment(\.zoom) private var zoom
@@ -196,20 +189,33 @@ private struct LiveCommand: View {
     }
 }
 
-/// Tokens of an answer from its detail tag: the reported output of `dusk.meter`, else the
-/// counted tokens of `dusk.stats`.
+/// Tokens of an answer from its detail tag: what the turn used by the server's report
+/// (`dusk.meter`, input and output), else the counted tokens of `dusk.stats`.
 func answerTokens(_ detail: String) -> Int? {
     let parts = detail.split(separator: ":", maxSplits: 3, omittingEmptySubsequences: false)
-    if detail.hasPrefix("dusk.meter:"), parts.count == 4 { return Int(parts[2]) }
+    if detail.hasPrefix("dusk.meter:"), parts.count == 4, let input = Int(parts[1]), let output = Int(parts[2]) {
+        let (sum, overflow) = input.addingReportingOverflow(output)
+        return overflow ? .max : sum
+    }
     if detail.hasPrefix("dusk.stats:"), parts.count == 4 { return Int(parts[2]) }
     return nil
 }
 
-/// 950, 12.3k, 1.2M.
+/// 950, 12.3k, 223.4k, 10.6M.
 func shortCount(_ value: Int) -> String {
     switch value {
     case ..<1_000: "\(value)"
     case ..<1_000_000: String(format: "%.1fk", Double(value) / 1_000).replacingOccurrences(of: ".0k", with: "k")
     default: String(format: "%.1fM", Double(value) / 1_000_000).replacingOccurrences(of: ".0M", with: "M")
     }
+}
+
+/// "9s", "3m 04s", "1h 05m": the part after the first keeps two digits, so the text is as
+/// wide at every second of a minute and what follows it does not step sideways.
+func clock(_ ms: Int64) -> String {
+    let seconds = max(0, ms) / 1000
+    let padded = { (value: Int64) in value < 10 ? "0\(value)" : "\(value)" }
+    if seconds < 60 { return uiString("clock_seconds", table: .activity, "\(seconds)") }
+    if seconds < 3600 { return uiString("clock_minutes", table: .activity, "\(seconds / 60)", padded(seconds % 60)) }
+    return uiString("clock_hours", table: .activity, "\(seconds / 3600)", padded(seconds / 60 % 60))
 }
