@@ -188,25 +188,49 @@ Questions go to the user, never through the command's streams. The patched
 `read_passphrase()` (`patches/openssh-*-ios.patch`), which every password, key passphrase,
 keyboard-interactive answer and yes/no of the clients goes through, first calls
 `dusk_ssh_prompt` in the app (`App/Shell/SSH/SSHPromptBridge.swift`, found with
-`dlsym(dlopen(NULL))`). The app shows the question in a sheet of its own window
-(`SSHPromptSheet`): whose command asks (the agent's or the user's), the destination
-(`user@host[:port]`, set by `ssh.c`), and the question as one line of plain text, with
-control and format characters removed and at most 300 characters, since a
-keyboard-interactive server writes it. The client's thread waits (`SSHPromptBroker`) with
-thread cancellation disabled, so the answer is copied into its stack buffer, which
-`read_passphrase()` wipes with `explicit_bzero` after `xstrdup`; the app's copy is
-`SecretBytes`, wiped with `memset_s`. The command's own time limit stands still while the
-sheet is open (`ShellDeadline`); the question has its own of 120 s. Cancel in the sheet ends
-the client with "The user declined to answer; no answer was sent."; after two declines of
-one destination in a turn of the agent (or one command of the user) the client gets that
-answer at once, without a sheet. The question's time limit or a stop of the run
-(`IOSSystemShell` cancels the question before `ios_kill()`) ends it with "The question was
-cancelled; no answer was sent." Without `dusk_ssh_prompt` the client asks nothing and ends
-too ("Cannot ask the user"): it never falls back to the tty and an empty password. The
-symbol is exported from the app's executable in Release (`nm -gU`). A request nobody watches
+`dlsym(dlopen(NULL))`). With the question the client hands over facts the server cannot
+write: its framework's entry point (`dusk_program_entry`, `ios_program.c`; no argument or
+alias changes it), the user, host and port apart and the numeric address ssh reached
+(`ssh.c`), the fingerprint of a host key `accept-new` trusted in this very run
+(`sshconnect.c`), and whether the question is ssh's own yes/no (`confirm()`,
+`ask_permission()`). The app shows it in a sheet of its own window (`SSHPromptSheet`): whose
+command asks, the question as one line of plain text (control and format characters removed,
+at most two combining marks per letter, 300 Unicode scalars, without the `(user@host)` ssh
+puts in, whose host may be a HostKeyAlias), then the host whole on a line of its own (a label
+in another script as punycode, hidden characters as `\u{…}`), the port and the user (cut to
+64). Warnings name a user with "@", an unusual host name, the agent's ssh to this device
+(loopback by name or by address, where a program of the agent may listen) and a host key
+trusted only now, with its fingerprint. The answer goes into a secure field the user may
+reveal; only ssh's own yes/no is a plain field.
+
+ssh-keygen asks only for the user's own line, and the sheet shows that line: for the agent's
+or an unattended run it ends with "ssh-keygen passphrases are entered only in the user's own
+terminal.", since the passphrase the user types for the agent's `ssh-keygen -p -N ""` would
+strip a key of its protection.
+
+The client's thread waits (`SSHPromptBroker`) with thread cancellation disabled, so the
+answer is copied into its stack buffer, which `read_passphrase()` wipes with
+`explicit_bzero` after `xstrdup`; the app's copy is `SecretBytes`, wiped with `memset_s`.
+What the app cannot wipe: the text field keeps the answer in Swift `String`s, and SwiftUI
+and UIKit copy it into buffers of their own (the field's storage, the text input system).
+The sheet empties its field on Send and when it closes, and the copies are freed with it,
+but their bytes stay in freed memory until reused; a native field cannot do better.
+
+The command's own time limit stands still while the sheet is open (`ShellDeadline`); the
+question has its own of 120 s. Cancel in the sheet ends the client with "The user declined to
+answer; no answer was sent."; after two declines of one destination, or four of any, in a
+turn of the agent (or one command of the user) the client gets that answer at once, without
+a sheet. A sheet that cannot be shown (no scene) is no decline. The question's time limit or
+a stop of the run ends it with "The question was cancelled; no answer was sent.": the
+request's kill cancels its own questions only (`SSHPromptBroker.Ticket`), before
+`ios_kill()`, and an answer that arrives as the run stops is wiped, not delivered. Without
+`dusk_ssh_prompt` the client asks nothing and ends too ("Cannot ask the user"): it never
+falls back to the tty and an empty password. A Release build strips the executable's
+exports; `STRIPFLAGS` keeps the ones ios_system and OpenSSH look up
+(`scripts/native/app-exports.txt`; check an archive with `nm -gU`). A request nobody watches
 (`ShellRequester.unattended`: the default of `ShellRequest`, used for schedules, shortcuts
 and tests) is never asked: its clients get `-o BatchMode=yes` first, and a question that
-comes anyway (ssh-keygen) is answered as upstream does, from the tty `/dev/null`.
+comes anyway is answered as upstream does, from the tty `/dev/null`.
 
 Commands the app no longer lists:
 

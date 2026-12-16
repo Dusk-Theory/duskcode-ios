@@ -103,7 +103,9 @@ struct SSHCommandTests {
     }
 
     /// The agent's command, without a terminal, unlocks a key with the passphrase the user
-    /// types in the app's sheet (here a stand-in): it goes into ssh and nowhere else.
+    /// types in the app's sheet (here a stand-in): it goes into ssh and nowhere else. The
+    /// sheet learns from ssh that the host key was trusted only now, and that the host is
+    /// this device; the next connection knows the key.
     @Test func theAgentsCommandUnlocksAKeyWithThePassphraseTheUserTypes() async throws {
         let server = try SSHServer()
         let presenter = FakePromptPresenter(.answer(SSHServer.passphrase))
@@ -111,19 +113,66 @@ struct SSHCommandTests {
             try await server.withKnownHosts(nil) { _ in
                 try await withFolder { folder in
                     let key = try server.copyKey("locked", to: folder)
-                    let output = try await run("ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked",
-                                               in: folder, requester: .agent(turn: 1))
+                    let command = "ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked"
+                    let output = try await run(command, in: folder, requester: .agent(turn: 1))
                     #expect(output.code == 0, "\(output.text)")
                     #expect(output.stdout == "unlocked\n")
                     #expect(!output.text.contains(SSHServer.passphrase))
-                    let prompt = try #require(presenter.shown.first)
-                    #expect(presenter.shown.count == 1)
+                    #expect(try await run(command, in: folder, requester: .agent(turn: 1)).code == 0)
+                    let shown = presenter.shown
+                    try #require(shown.count == 2)
+                    let prompt = shown[0]
                     #expect(prompt.requester == .agent(turn: 1))
-                    #expect(prompt.program == "ssh")
-                    #expect(prompt.destination == "\(server.user)@127.0.0.1:\(server.port)")
+                    #expect(prompt.program == .ssh)
+                    let destination = try #require(prompt.destination)
+                    #expect(destination.user == server.user)
+                    #expect(destination.host == "127.0.0.1")
+                    #expect(destination.port == Int(server.port))
                     #expect(prompt.text.hasPrefix("Enter passphrase for key"), "\(prompt.text)")
-                    #expect(try #require(presenter.secrets.first).isWiped)
+                    let fingerprint = try #require(prompt.newHostKey)
+                    #expect(fingerprint.hasPrefix("SHA256:"))
+                    #expect(prompt.warnings == [.thisDevice, .newHostKey(fingerprint)])
+                    #expect(shown[1].newHostKey == nil)
+                    #expect(presenter.secrets.allSatisfy { $0.isWiped })
                 }
+            }
+        }
+    }
+
+    /// The agent's ssh-keygen cannot ask for a passphrase: `-p -N ""` would strip the key's
+    /// protection with the passphrase the user types. Refused without a sheet; the key stays.
+    @Test func theAgentsSSHKeygenIsNeverAsked() async throws {
+        let server = try SSHServer()
+        let presenter = FakePromptPresenter(.answer(SSHServer.passphrase))
+        try await withPresenter(presenter) {
+            try await withFolder { folder in
+                let key = try server.copyKey("locked", to: folder)
+                let before = try Data(contentsOf: URL(filePath: key))
+                let output = try await run("ssh-keygen -p -N '' -f \(key)", in: folder, requester: .agent(turn: 1))
+                #expect(output.code != 0)
+                #expect(output.stderr.contains("ssh-keygen passphrases are entered only in the user's own terminal"),
+                        "\(output.stderr)")
+                #expect(presenter.shown.isEmpty)
+                #expect(try Data(contentsOf: URL(filePath: key)) == before)
+            }
+        }
+    }
+
+    /// The user's own ssh-keygen asks, and the sheet shows the line that asks.
+    @Test func theUsersSSHKeygenShowsItsCommand() async throws {
+        let server = try SSHServer()
+        let presenter = FakePromptPresenter(.answer(SSHServer.passphrase))
+        try await withPresenter(presenter) {
+            try await withFolder { folder in
+                let key = try server.copyKey("locked", to: folder)
+                let command = "ssh-keygen -y -f \(key)"
+                let output = try await run(command, in: folder, requester: .user)
+                #expect(output.code == 0, "\(output.text)")
+                #expect(output.stdout.hasPrefix("ssh-ed25519 "))
+                let prompt = try #require(presenter.shown.first)
+                #expect(prompt.program == .keygen)
+                #expect(prompt.command == command)
+                #expect(prompt.destination == nil)
             }
         }
     }

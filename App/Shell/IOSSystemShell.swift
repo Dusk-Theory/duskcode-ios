@@ -114,10 +114,12 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         // A typed line's output goes to the screen only: no copy kept, no output limit, so an
         // editor or a long session is not stopped by what it draws.
         let reply = ShellReply(taint: taint, events: events)
+        // Stops the questions of this request only (`SSHPromptBroker`).
+        let prompts = SSHPromptBroker.Ticket()
         let run = ShellRun(limit: request.outputLimit, keeps: request.input == nil, events: events,
                            kill: {
                                // A client waiting for the user's answer would not see ios_kill().
-                               SSHPromptBroker.shared.cancel()
+                               SSHPromptBroker.shared.cancel(prompts)
                                Self.sessionThread.async {
                                    _ = ios_kill()
                                    // Python commands ignore the thread cancel; they stop on this.
@@ -145,7 +147,7 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
                         current = run
                         currentInput = request.input
                     }
-                    let output = execute(request, run)
+                    let output = execute(request, run, prompts)
                     lock.withLock {
                         current = nil
                         currentInput = nil
@@ -220,7 +222,7 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         return captured
     }
 
-    private func execute(_ request: ShellRequest, _ run: ShellRun) -> ShellOutput {
+    private func execute(_ request: ShellRequest, _ run: ShellRun, _ prompts: SSHPromptBroker.Ticket) -> ShellOutput {
         let start = DispatchTime.now()
         Self.prepare().restore()
         if request.colors {
@@ -281,13 +283,13 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         let deadline = ShellDeadline(seconds: max(1, request.timeout)) { run.stop(.timeout) }
         // Before the run can be stopped: a stop cancels the questions of this request, and
         // the time limit stands still while one is open.
-        SSHPromptBroker.shared.begin(request.requester, deadline: deadline)
+        SSHPromptBroker.shared.begin(request.requester, ticket: prompts, deadline: deadline, command: request.command)
         run.begin()
 
         let streams = LineStreams(stdin: stdinFile, stdout: stdoutFile, stderr: stderrFile)
         let status = runList(request.command, cwd: &cwd, depth: 0, run, streams, typed: request.input != nil)
 
-        SSHPromptBroker.shared.end()
+        SSHPromptBroker.shared.end(prompts)
         run.end()
         // Closing the write ends lets the readers see EOF once everything is drained.
         fflush(stdoutFile)

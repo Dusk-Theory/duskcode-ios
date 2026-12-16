@@ -37,19 +37,17 @@ struct NativeCommandsTests {
         }
     }
 
-    /// At the terminal (with the keyboard as its tty) ssh-keygen makes a key: the way the user
-    /// sets one up, since the model cannot write `.ssh`. It does not ask for a passphrase
-    /// there (its stdin is a pipe, so OpenSSH takes the passphrase as empty), the same key
-    /// `-N ''` makes.
-    @Test func sshKeygenMakesAKeyAtTheTerminal() async throws {
+    /// ssh-keygen asks for a passphrase only for the user's own line, in the app's sheet
+    /// (SSHCommandTests): a run nobody watches is refused even with a keyboard as its tty,
+    /// rather than reading an empty passphrase from it.
+    @Test func sshKeygenAsksNobodyForAnUnattendedRun() async throws {
         try await withFolder { folder in
             let input = ShellInput()
             input.send(Array("\n\n".utf8))
             let output = try await shell.run(ShellRequest(command: "ssh-keygen -t ed25519 -C typed -f typed", cwd: folder,
                                                           timeout: 20, input: input)) { _ in }
-            #expect(output.code == 0)
-            let key = try String(contentsOf: folder.appending(path: "typed.pub"), encoding: .utf8)
-            #expect(key.hasPrefix("ssh-ed25519 ") && key.hasSuffix(" typed\n"))
+            #expect(output.code != 0)
+            #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "typed.pub").path(percentEncoded: false)))
         }
     }
 

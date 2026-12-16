@@ -1,8 +1,10 @@
 // The sheet of an ssh question (`SSHPromptBroker`). It says whose command asks (the agent's
-// or the user's own) and where the client connects, shows the question as plain text, and
-// takes the answer in a secure field (a plain one for a yes/no or an echo prompt). Send hands
-// the answer on as `SecretBytes` and clears the field; Cancel ends the question, and ssh with
-// it.
+// or the user's own), shows the question as plain text and where ssh connects: the host on
+// a line of its own, whole, apart from the user and the port. Warnings come first when the
+// user name has an "@", the host name is in another script, the agent's ssh connects to
+// this device, or the host key was trusted only now. The answer goes into a secure field
+// that a button may reveal; only ssh's own yes/no is a plain field. Send hands the answer
+// on as `SecretBytes` and clears the field; Cancel ends the question, and ssh with it.
 //
 // The sheet lives in a window of its own above the app (`SSHPromptWindow`): a question can
 // come while another sheet or the full-screen terminal is up, which a sheet of the workspace
@@ -16,6 +18,7 @@ struct SSHPromptSheet: View {
     let finish: (SSHPromptReply) -> Void
 
     @State private var answer = ""
+    @State private var revealed = false
     @State private var done = false
     @FocusState private var focused: Bool
 
@@ -24,26 +27,34 @@ struct SSHPromptSheet: View {
             DuskForm {
                 Section {
                     Text(verbatim: asker).font(Dusk.text(15)).foregroundStyle(Dusk.secondary)
+                    if let command = prompt.command {
+                        Text(verbatim: command).font(Dusk.mono(14)).textSelection(.enabled)
+                    }
                     Text(verbatim: prompt.text).font(Dusk.mono(15)).textSelection(.enabled)
-                    if let destination = prompt.destination {
-                        Text(verbatim: uiString("ssh_prompt_destination", table: .terminal, destination))
-                            .font(Dusk.text(14)).foregroundStyle(Dusk.mint)
+                }
+                if let destination = prompt.destination {
+                    SSHPromptDestinationSection(destination: destination)
+                }
+                ForEach(Array(prompt.warnings.enumerated()), id: \.offset) { _, warning in
+                    SSHPromptWarningRow(warning: warning)
+                }
+                Section {
+                    HStack {
+                        field
+                            .font(Dusk.mono(16))
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .submitLabel(.send)
+                            .focused($focused)
+                            .onSubmit(send)
+                        if !prompt.confirm { revealButton }
                     }
                 } footer: {
                     Text(verbatim: uiString(prompt.requester.isAgent ? "ssh_prompt_agent_private" : "ssh_prompt_private",
                                             table: .terminal))
                 }
-                Section {
-                    field
-                        .font(Dusk.mono(16))
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.send)
-                        .focused($focused)
-                        .onSubmit(send)
-                }
             }
-            .navigationTitle(Text(verbatim: uiString("ssh_prompt_title", table: .terminal, prompt.program)))
+            .navigationTitle(Text(verbatim: uiString("ssh_prompt_title", table: .terminal, prompt.program.rawValue)))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -63,17 +74,30 @@ struct SSHPromptSheet: View {
         .onDisappear { answer = "" }
     }
 
+    /// A secure field unless the user reveals it; a plain one for ssh's own yes/no.
     @ViewBuilder private var field: some View {
         let label = uiString("ssh_prompt_answer", table: .terminal)
-        if prompt.echo {
+        if prompt.confirm || revealed {
             TextField(label, text: $answer)
         } else {
             SecureField(label, text: $answer)
         }
     }
 
+    private var revealButton: some View {
+        Button {
+            revealed.toggle()
+            focused = true
+        } label: {
+            Image(systemName: revealed ? "eye.slash" : "eye").foregroundStyle(Dusk.secondary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(uiString(revealed ? "ssh_prompt_hide" : "ssh_prompt_show", table: .terminal))
+    }
+
     private var asker: String {
-        uiString(prompt.requester.isAgent ? "ssh_prompt_agent" : "ssh_prompt_user", table: .terminal, prompt.program)
+        uiString(prompt.requester.isAgent ? "ssh_prompt_agent" : "ssh_prompt_user", table: .terminal,
+                 prompt.program.rawValue)
     }
 
     private func send() {
@@ -89,6 +113,63 @@ struct SSHPromptSheet: View {
         }
         done = true
         finish(reply)
+    }
+}
+
+/// Host, port and user, each on a line of its own; only the user may be cut.
+private struct SSHPromptDestinationSection: View {
+    let destination: SSHDestination
+
+    var body: some View {
+        Section {
+            row("ssh_prompt_host", destination.host, wraps: true)
+            if destination.port != 22 { row("ssh_prompt_port", String(destination.port), wraps: false) }
+            row("ssh_prompt_user_name", destination.user, wraps: false)
+        } header: {
+            Text(verbatim: uiString("ssh_prompt_where", table: .terminal))
+        }
+    }
+
+    private func row(_ key: String, _ value: String, wraps: Bool) -> some View {
+        LabeledContent {
+            Text(verbatim: value)
+                .font(Dusk.mono(15))
+                .foregroundStyle(Dusk.mint)
+                .lineLimit(wraps ? nil : 1)
+                .truncationMode(.tail)
+                .fixedSize(horizontal: false, vertical: wraps)
+                .textSelection(.enabled)
+        } label: {
+            Text(verbatim: uiString(key, table: .terminal)).font(Dusk.text(14)).foregroundStyle(Dusk.secondary)
+        }
+    }
+}
+
+private struct SSHPromptWarningRow: View {
+    let warning: SSHPrompt.Warning
+
+    var body: some View {
+        Section {
+            Label {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(verbatim: uiString(key, table: .terminal)).font(Dusk.text(14))
+                    if case .newHostKey(let fingerprint) = warning {
+                        Text(verbatim: fingerprint).font(Dusk.mono(13)).textSelection(.enabled)
+                    }
+                }
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Dusk.warning)
+            }
+        }
+    }
+
+    private var key: String {
+        switch warning {
+        case .userHasAt: "ssh_prompt_warn_user_at"
+        case .unusualHost: "ssh_prompt_warn_unusual_host"
+        case .thisDevice: "ssh_prompt_warn_this_device"
+        case .newHostKey: "ssh_prompt_warn_new_host_key"
+        }
     }
 }
 
@@ -111,7 +192,8 @@ final class SSHPromptWindow: SSHPromptPresenter, @unchecked Sendable {
     @MainActor private func present(_ prompt: SSHPrompt, reply: @escaping @Sendable (SSHPromptReply) -> Void) {
         if let shown { dismiss(shown) }
         guard let scene = Self.scene() else {
-            reply(.cancel)
+            // Nobody saw it, so nobody said no: not a decline.
+            reply(.unshown)
             return
         }
         let window = UIWindow(windowScene: scene)
@@ -130,7 +212,7 @@ final class SSHPromptWindow: SSHPromptPresenter, @unchecked Sendable {
         root.present(sheet, animated: true)
         self.window = window
         shown = prompt.id
-        AppLog.log(.info, .shell, "\(prompt.program) asks the user (\(prompt.requester.isAgent ? "agent" : "user") command)")
+        AppLog.log(.info, .shell, "\(prompt.program.rawValue) asks the user (\(prompt.requester.isAgent ? "agent" : "user") command)")
     }
 
     @MainActor private func dismiss(_ id: UUID) {
