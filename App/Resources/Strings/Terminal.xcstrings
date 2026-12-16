@@ -502,13 +502,64 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ waits for keyboard input, so it runs only when typed at the terminal prompt."
+            "value" : "%1$@ needs a screen and a keyboard, so it runs only when typed at the terminal prompt. Use a command that prints and exits instead, such as cat, sed -n or grep."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ ждёт ввода с клавиатуры, поэтому запускается только из строки терминала."
+            "value" : "%1$@ нужны экран и клавиатура, поэтому он запускается только из строки терминала. Используйте команду, которая печатает результат и завершается, например cat, sed -n или grep."
+          }
+        }
+      }
+    },
+    "interactive_repl" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ without arguments waits for keyboard input. Pass a script file or the code itself as an argument instead."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ без аргументов ждёт ввода с клавиатуры. Передайте файл скрипта или сам код аргументом."
+          }
+        }
+      }
+    },
+    "interactive_sftp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sftp without -b waits for keyboard input. Put the sftp commands in a file and run sftp -b file host, or copy with scp."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sftp без -b ждёт ввода с клавиатуры. Запишите команды sftp в файл и запустите sftp -b файл host или копируйте через scp."
+          }
+        }
+      }
+    },
+    "interactive_ssh" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ssh without a remote command opens a login shell, which runs only when typed at the terminal prompt. Run ssh with a remote command instead: ssh host 'cmd'."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ssh без удалённой команды открывает интерактивную оболочку, она запускается только из строки терминала. Запустите ssh с удалённой командой: ssh host 'cmd'."
           }
         }
       }

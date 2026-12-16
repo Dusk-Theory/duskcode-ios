@@ -80,14 +80,24 @@ final class Console {
         let terminal = terminal
         let folder = request?.root ?? root
         let source: Source = request == nil ? .user : .agent
-        if let program = InteractiveCommand.program(text) {
-            let message = uiString("interactive_hint", table: .terminal, program)
+        if let refusal = InteractiveCommand.refusal(text) {
+            let message = Self.interactiveHint(refusal)
             let refused = Execution(command: text, output: message, root: folder, text: message)
             launch(text, source: source, folder: folder, request: request, onFinish: onFinish) { _ in refused }
             return
         }
         launch(text, source: source, folder: folder, request: request, onFinish: onFinish) { events in
             try await terminal.execute(text, timeout: seconds, root: folder, events: events)
+        }
+    }
+
+    /// Why a program that waits for the keyboard did not run, and the form that works.
+    private static func interactiveHint(_ refusal: InteractiveCommand.Refusal) -> String {
+        switch refusal.kind {
+        case .screen: uiString("interactive_hint", table: .terminal, refusal.program)
+        case .remoteShell: uiString("interactive_ssh", table: .terminal)
+        case .sftp: uiString("interactive_sftp", table: .terminal)
+        case .repl: uiString("interactive_repl", table: .terminal, refusal.program)
         }
     }
 
