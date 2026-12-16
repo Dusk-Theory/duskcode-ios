@@ -94,7 +94,7 @@ final class CommandGate {
             lastOutcome = result
         }
         pause = CommandPolicy.pause(step: command.step, stepLimit: steps, extended: extended, text: command.text,
-                                    last: result, repeats: repeats)
+                                    last: result, repeats: repeats, mode: AccessPolicy.mode(global: mode, chat: command.access))
     }
 
     /// Choose the default mode. Anything but `.ask` waits until no turn runs.

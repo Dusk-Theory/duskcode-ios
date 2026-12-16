@@ -97,6 +97,18 @@ private enum Legacy {
         #expect(CommandPolicy.pause(step: 11, stepLimit: 10, extended: false, text: "make", last: outcome(), repeats: 9) == .checkpoint)
     }
 
+    @Test func fullAccessHasNoRepeatPause() {
+        #expect(CommandPolicy.pause(step: 1, stepLimit: 0, extended: false, text: "make", last: outcome(), repeats: 60,
+                                    mode: .bypass) == nil)
+        #expect(CommandPolicy.pause(step: 1, stepLimit: 0, extended: false, text: "make", last: outcome("make", 2), repeats: 9,
+                                    mode: .bypass) == nil)
+        #expect(CommandPolicy.pause(step: 1, stepLimit: 0, extended: false, text: "make", last: outcome(), repeats: 6,
+                                    mode: .run) == .repeatPause)
+        // The step limit the user set still applies.
+        #expect(CommandPolicy.pause(step: 11, stepLimit: 10, extended: false, text: "make", last: outcome(), repeats: 9,
+                                    mode: .bypass) == .checkpoint)
+    }
+
     @Test func countsRepeatsOfTheSameOutcome() {
         #expect(CommandPolicy.repeats(after: nil, outcome(), count: 4) == 1)
         #expect(CommandPolicy.repeats(after: outcome(), outcome(), count: 4) == 5)
@@ -160,16 +172,22 @@ private enum Legacy {
         Property.check { rng, seed, index in
             let facts = CommandFacts(markedForReview: rng.int(0...1) == 0, matchesTurn: rng.int(0...1) == 0)
             let hasResult = rng.int(0...1) == 0
-            let pause = CommandPolicy.pause(step: Int64(rng.int(1...20)), stepLimit: rng.int(0...10), extended: rng.int(0...1) == 0,
-                                            text: "a", last: rng.int(0...1) == 0 ? outcome("a", rng.pick([0, 1])) : nil,
-                                            repeats: rng.int(0...8))
+            let step = Int64(rng.int(1...20))
+            let limit = rng.int(0...10)
+            let extended = rng.int(0...1) == 0
+            let last = rng.int(0...1) == 0 ? outcome("a", rng.pick([0, 1])) : nil
+            let repeats = rng.int(0...8)
+            func pause(_ mode: CommandMode) -> CommandPause? {
+                CommandPolicy.pause(step: step, stepLimit: limit, extended: extended, text: "a", last: last, repeats: repeats,
+                                    mode: mode)
+            }
             for (strict, loose) in Self.pairs {
                 let s = CommandPolicy(mode: strict)
                 let l = CommandPolicy(mode: loose)
                 let label = "seed \(seed) case \(index): \(strict) vs \(loose)"
                 // Runs by itself: admitted and not paused.
-                let runsStrict = s.admit(facts) == .allow && pause == nil
-                let runsLoose = l.admit(facts) == .allow && pause == nil
+                let runsStrict = s.admit(facts) == .allow && pause(strict) == nil
+                let runsLoose = l.admit(facts) == .allow && pause(loose) == nil
                 #expect(!runsStrict || runsLoose, "\(label)")
                 #expect(s.share() != .allow || l.share() == .allow, "\(label)")
                 #expect(!l.needsApproval(markedForReview: facts.markedForReview, hasResult: hasResult)

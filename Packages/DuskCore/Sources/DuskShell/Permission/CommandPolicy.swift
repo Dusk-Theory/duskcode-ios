@@ -86,10 +86,11 @@ public struct CommandPolicy: Sendable, Equatable {
     /// text `text`. It pauses past `stepLimit` (0 is no limit) unless the user already
     /// continued past it (`extended`), and when the command repeats the last one (`last`)
     /// that came back the same `repeats` times: 6 times for a success, 3 for a failure.
-    /// The mode does not matter: in every mode that runs commands they pause the same way.
+    /// Full access (`mode` `.bypass`) has no repeat pause: the user chose not to be asked.
     public static func pause(step: Int64, stepLimit: Int, extended: Bool, text: String, last: CommandOutcome?,
-                             repeats: Int) -> CommandPause? {
+                             repeats: Int, mode: CommandMode = .ask) -> CommandPause? {
         if !extended, stepLimit > 0, step > Int64(stepLimit) { return .checkpoint }
+        guard mode != .bypass else { return nil }
         if let last, text == last.command, repeats >= (last.code == 0 ? 6 : 3) { return .repeatPause }
         return nil
     }
