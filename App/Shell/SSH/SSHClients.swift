@@ -10,10 +10,13 @@
 // (`accept-new`); a host whose key changed since is refused. scp and sftp pass their `-o`
 // options on, in order, to the ssh they start (`scripts/native/openssh/spawn_ssh.c`).
 //
-// Without a terminal (a command of the model reads /dev/null as its tty, `ShellInput`) ssh
-// could only read empty answers: it would ask for each password three times and fail each.
-// Such a run never asks (`BatchMode`), gives up on an unreachable host after 15 s, and ssh
-// requests no remote terminal unless the command line says `-t`.
+// A password, a key's passphrase or a keyboard-interactive answer is asked in a sheet of the
+// app (`SSHPromptBroker`, the patched read_passphrase()), never on the command's streams, so
+// the model's commands can log in with a password the user types. A run nobody watches
+// (`ShellRequester.unattended`) has nobody to ask: it never asks (`BatchMode`). Without a
+// terminal (a command of the model reads /dev/null as its tty, `ShellInput`) a run gives up on
+// an unreachable host after 15 s, and ssh requests no remote terminal unless the command line
+// says `-t`.
 import DuskCore
 import Foundation
 
@@ -37,17 +40,21 @@ enum SSHClients {
         "-o", "VerifyHostKeyDNS=no",
     ]
 
-    /// The options of a run without a terminal. They come first, so the command line cannot
-    /// turn the prompts back on. ssh also gets `-T`, which a later `-t` overrides; scp has
-    /// a `-T` of its own and sftp none.
-    static func unattendedOptions(for client: Client) -> [String] {
-        let options = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15"]
+    /// The options of a run without a terminal. ssh gets `-T`, which a later `-t` overrides;
+    /// scp has a `-T` of its own and sftp none.
+    static func noTerminalOptions(for client: Client) -> [String] {
+        let options = ["-o", "ConnectTimeout=15"]
         return client == .ssh ? options + ["-T"] : options
     }
 
-    /// The options a run of `client` starts with.
-    static func options(for client: Client, terminal: Bool) -> [String] {
-        terminal ? pinnedOptions : pinnedOptions + unattendedOptions(for: client)
+    /// The option of a run nobody can answer. It comes first, so the command line cannot turn
+    /// the questions back on.
+    static let unattendedOptions = ["-o", "BatchMode=yes"]
+
+    /// The options a run of `client` starts with: with a terminal or not, and whether the
+    /// user can be asked (`SSHPromptBroker.canAsk`).
+    static func options(for client: Client, terminal: Bool, canAsk: Bool) -> [String] {
+        pinnedOptions + (canAsk ? [] : unattendedOptions) + (terminal ? [] : noTerminalOptions(for: client))
     }
 
     /// `words` (the command name first) with `pinned` right after the name.
@@ -65,7 +72,8 @@ enum SSHClients {
         let original = (0..<max(0, Int(argc))).map { argv?[$0] }
         // Fresh copies: a client may write into its arguments. A run that is cancelled
         // (ios_kill) never returns here and leaves these few bytes behind.
-        let pinned: [UnsafeMutablePointer<CChar>?] = options(for: client, terminal: IOSSystemShell.commandHasTerminal()).map { strdup($0) }
+        let pinned: [UnsafeMutablePointer<CChar>?] = options(for: client, terminal: IOSSystemShell.commandHasTerminal(),
+                                                             canAsk: SSHPromptBroker.shared.canAsk).map { strdup($0) }
         defer { pinned.forEach { free($0) } }
         let words = arguments(original, pinned: pinned) + [nil]
         return words.withUnsafeBufferPointer { buffer in

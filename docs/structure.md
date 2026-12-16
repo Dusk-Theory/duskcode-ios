@@ -96,7 +96,7 @@ App/                                       1
   Shell/                                  12
     Containment/                           3
     Python/                                1
-    SSH/                                   1
+    SSH/                                   6
     Script/                                1
   Tasks/                                   1
   Terminal/                                7
@@ -237,7 +237,11 @@ App/                                       1
   `python3_ios` (`scripts/python/`, `Packages/IOSSystem/NATIVE.md`).
   `Shell/SSH/` — точки входа `ssh`, `scp` и `sftp` (`SSHClients`): ставят параметры проверки
   ключей хоста первыми, чтобы ни `~/.ssh/config`, ни `-o` команды не могли её выключить, а
-  без терминала (команды модели) — `BatchMode`, чтобы клиент ничего не спрашивал.
+  в запуске без зрителя (`ShellRequester.unattended`) — `BatchMode`. Вопросы клиента (пароль,
+  парольная фраза ключа, keyboard-interactive) идут из `read_passphrase()` в
+  `dusk_ssh_prompt` (`SSHPromptBridge`) и показываются пользователю листом
+  (`SSHPromptBroker`, `SSHPromptSheet`); ответ уходит в ssh как `SecretBytes`, минуя вывод
+  команды, модель и журнал.
   `Shell/Script/` — списки команд (`CommandList`): `;`, `&&`, `||`, встроенные команды
   `ShellScript`, `sh FILE` и `sh -c` как отдельный список; остальное уходит в ios_system.
 - `Tasks/` — доска задач агента: строка над полем ввода (`TaskBoardCard`) и лист «Задачи»

@@ -2,7 +2,8 @@
 // SSH server, so they run only when the test run names one (an sshd on the Mac, reached from
 // the simulator): TEST_RUNNER_DUSK_SSHD_PORT, TEST_RUNNER_DUSK_SSHD_USER and
 // TEST_RUNNER_DUSK_SSHD_DIR, a folder with `client` (a key the server accepts), `other` (one it
-// refuses), `host2_ed25519.pub` (not the server's host key) and `remote.txt`;
+// refuses), `locked` (one it accepts, encrypted with the passphrase `SSHServer.passphrase`),
+// `host2_ed25519.pub` (not the server's host key) and `remote.txt`;
 // TEST_RUNNER_DUSK_SSHD_PLAIN_PORT names a second server on the same keys without SFTP.
 //
 // The tests change the workspace's ~/.ssh/known_hosts, the file the clients are pinned to, and
@@ -100,10 +101,107 @@ struct SSHCommandTests {
         }
     }
 
+    /// The agent's command, without a terminal, unlocks a key with the passphrase the user
+    /// types in the app's sheet (here a stand-in): it goes into ssh and nowhere else.
+    @Test func theAgentsCommandUnlocksAKeyWithThePassphraseTheUserTypes() async throws {
+        let server = try SSHServer()
+        let presenter = FakePromptPresenter(.answer(SSHServer.passphrase))
+        try await withPresenter(presenter) {
+            try await server.withKnownHosts(nil) { _ in
+                try await withFolder { folder in
+                    let key = try server.copyKey("locked", to: folder)
+                    let output = try await run("ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked",
+                                               in: folder, requester: .agent)
+                    #expect(output.code == 0, "\(output.text)")
+                    #expect(output.stdout == "unlocked\n")
+                    #expect(!output.text.contains(SSHServer.passphrase))
+                    let prompt = try #require(presenter.shown.first)
+                    #expect(presenter.shown.count == 1)
+                    #expect(prompt.requester == .agent)
+                    #expect(prompt.program == "ssh")
+                    #expect(prompt.destination == "\(server.user)@127.0.0.1:\(server.port)")
+                    #expect(prompt.text.hasPrefix("Enter passphrase for key"), "\(prompt.text)")
+                    #expect(try #require(presenter.secrets.first).isWiped)
+                }
+            }
+        }
+    }
+
+    /// Cancel in the sheet ends ssh at once, with one line, and the shell stays usable.
+    @Test func aCancelledPassphraseEndsSSH() async throws {
+        let server = try SSHServer()
+        let presenter = FakePromptPresenter(.cancel)
+        try await withPresenter(presenter) {
+            try await server.withKnownHosts(nil) { _ in
+                try await withFolder { folder in
+                    let key = try server.copyKey("locked", to: folder)
+                    let started = Date()
+                    let output = try await run("ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked",
+                                               in: folder, requester: .user)
+                    #expect(Date().timeIntervalSince(started) < 10)
+                    #expect(output.code == 255)
+                    #expect(output.stderr.contains("The question was cancelled"), "\(output.stderr)")
+                    #expect(presenter.shown.count == 1)
+                    #expect(try await run("echo next", in: folder).stdout == "next\n")
+                }
+            }
+        }
+    }
+
+    /// Stop while the sheet is open: the question closes, the run ends, the shell is fine.
+    @Test func stoppingAQuestionEndsTheRun() async throws {
+        let server = try SSHServer()
+        let presenter = FakePromptPresenter(.silent)
+        try await withPresenter(presenter) {
+            try await server.withKnownHosts(nil) { _ in
+                try await withFolder { folder in
+                    let key = try server.copyKey("locked", to: folder)
+                    let request = ShellRequest(command: "ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked",
+                                               cwd: folder, timeout: 30, requester: .agent)
+                    let task = Task { [shell] in try await shell.run(request) }
+                    try await presenter.waitUntilShown()
+                    task.cancel()
+                    await #expect(throws: CancellationError.self) { try await task.value }
+                    #expect(presenter.closed.count == 1)
+                    #expect(shell.taint.cause == nil)
+                    #expect(try await run("echo next", in: folder).stdout == "next\n")
+                }
+            }
+        }
+    }
+
+    /// A run nobody watches never asks: BatchMode, so the locked key cannot sign in.
+    @Test func anUnattendedRunNeverAsksForThePassphrase() async throws {
+        let server = try SSHServer()
+        let presenter = FakePromptPresenter(.answer(SSHServer.passphrase))
+        try await withPresenter(presenter) {
+            try await server.withKnownHosts(nil) { _ in
+                try await withFolder { folder in
+                    let key = try server.copyKey("locked", to: folder)
+                    let output = try await run("ssh -i \(key) -p \(server.port) \(server.user)@127.0.0.1 echo unlocked",
+                                               in: folder)
+                    #expect(output.code == 255, "\(output.text)")
+                    #expect(output.stdout.isEmpty)
+                    #expect(!output.stderr.contains("assphrase"), "\(output.stderr)")
+                    #expect(presenter.shown.isEmpty)
+                }
+            }
+        }
+    }
+
     // MARK: Helpers
 
-    private func run(_ command: String, in folder: URL) async throws -> ShellOutput {
-        try await shell.run(ShellRequest(command: command, cwd: folder, timeout: 30))
+    private func run(_ command: String, in folder: URL, requester: ShellRequester = .unattended) async throws -> ShellOutput {
+        try await shell.run(ShellRequest(command: command, cwd: folder, timeout: 30, requester: requester))
+    }
+
+    /// Runs `body` with `presenter` answering ssh's questions instead of the app's sheet.
+    private func withPresenter(_ presenter: FakePromptPresenter, _ body: () async throws -> Void) async throws {
+        let broker = SSHPromptBroker.shared
+        let saved = broker.presenter
+        broker.presenter = presenter
+        defer { broker.presenter = saved }
+        try await body()
     }
 
     private func withFolder(_ body: (URL) async throws -> Void) async throws {
@@ -117,6 +215,9 @@ struct SSHCommandTests {
 
 /// The SSH server a test run names in its environment.
 struct SSHServer {
+    /// The passphrase of the `locked` key.
+    static let passphrase = "duskcode-test-passphrase"
+
     static var configured: Bool { ProcessInfo.processInfo.environment["DUSK_SSHD_PORT"] != nil }
 
     let port: String

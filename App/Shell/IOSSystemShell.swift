@@ -116,6 +116,8 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         let reply = ShellReply(taint: taint, events: events)
         let run = ShellRun(limit: request.outputLimit, keeps: request.input == nil, events: events,
                            kill: {
+                               // A client waiting for the user's answer would not see ios_kill().
+                               SSHPromptBroker.shared.cancel()
                                Self.sessionThread.async {
                                    _ = ios_kill()
                                    // Python commands ignore the thread cancel; they stop on this.
@@ -278,11 +280,14 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
 
         let timer = DispatchWorkItem { run.stop(.timeout) }
         DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(max(1, request.timeout)), execute: timer)
+        // Before the run can be stopped: a stop cancels the questions of this request.
+        SSHPromptBroker.shared.begin(request.requester)
         run.begin()
 
         let streams = LineStreams(stdin: stdinFile, stdout: stdoutFile, stderr: stderrFile)
         let status = runList(request.command, cwd: &cwd, depth: 0, run, streams, typed: request.input != nil)
 
+        SSHPromptBroker.shared.end()
         run.end()
         // Closing the write ends lets the readers see EOF once everything is drained.
         fflush(stdoutFile)

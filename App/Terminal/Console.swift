@@ -80,6 +80,7 @@ final class Console {
         let terminal = terminal
         let folder = request?.root ?? root
         let source: Source = request == nil ? .user : .agent
+        let requester: ShellRequester = request.map { $0.unattended ? .unattended : .agent } ?? .user
         if let refusal = InteractiveCommand.refusal(text) {
             let message = Self.interactiveHint(refusal)
             let refused = Execution(command: text, output: message, root: folder, text: message)
@@ -87,7 +88,7 @@ final class Console {
             return
         }
         launch(text, source: source, folder: folder, request: request, onFinish: onFinish) { events in
-            try await terminal.execute(text, timeout: seconds, root: folder, events: events)
+            try await terminal.execute(text, timeout: seconds, root: folder, requester: requester, events: events)
         }
     }
 
@@ -121,7 +122,7 @@ final class Console {
             defaults?.set(next, forKey: Self.folderKey)
         }) { events in
             try await terminal.execute(line, timeout: Self.typedTimeout, root: start, colors: true, input: input,
-                                       events: events)
+                                       requester: .user, events: events)
         }
     }
 

@@ -129,10 +129,16 @@ struct NativeCommandsTests {
         #expect(Array(words.dropFirst().prefix(SSHClients.pinnedOptions.count)) == SSHClients.pinnedOptions)
         #expect(words.suffix(4) == ["-o", "StrictHostKeyChecking=no", "a", "host:b"])
         #expect(SSHClients.pinnedOptions.contains("StrictHostKeyChecking=accept-new"))
-        #expect(SSHClients.options(for: .ssh, terminal: true) == SSHClients.pinnedOptions)
-        #expect(SSHClients.options(for: .ssh, terminal: false).suffix(5) == ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-T"])
-        #expect(SSHClients.options(for: .scp, terminal: false).suffix(4) == ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15"])
-        #expect(!SSHClients.options(for: .sftp, terminal: false).contains("-T"))
+        #expect(SSHClients.options(for: .ssh, terminal: true, canAsk: true) == SSHClients.pinnedOptions)
+        #expect(SSHClients.options(for: .ssh, terminal: false, canAsk: false).suffix(5)
+            == ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-T"])
+        #expect(SSHClients.options(for: .scp, terminal: false, canAsk: false).suffix(4)
+            == ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15"])
+        #expect(!SSHClients.options(for: .sftp, terminal: false, canAsk: false).contains("-T"))
+        // Someone can answer: the agent's command may ask for a password (`SSHPromptBroker`).
+        #expect(SSHClients.options(for: .ssh, terminal: false, canAsk: true)
+            == SSHClients.pinnedOptions + ["-o", "ConnectTimeout=15", "-T"])
+        #expect(!SSHClients.options(for: .sftp, terminal: false, canAsk: true).contains("BatchMode=yes"))
         #expect(SSHClients.arguments([String](), pinned: SSHClients.pinnedOptions).isEmpty)
     }
 

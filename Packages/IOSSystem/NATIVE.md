@@ -179,13 +179,28 @@ planted `~/.ssh/config` nor the command's own `-o` can turn host-key checking of
 at another file. A host seen for the first time is trusted and its key recorded in
 `~/.ssh/known_hosts` (trust on first use, one line on stderr); a host whose key changed is
 refused with OpenSSH's warning. A run without a terminal (a command of the model: its tty is
-`/dev/null`) also gets `-o BatchMode=yes -o ConnectTimeout=15`, and ssh `-T`: it asks
-nothing (a password or passphrase would read an empty answer, three times each), gives up on
-an unreachable host after 15 s, and requests no remote terminal unless the command says
-`-t`. So the model can use a key without a passphrase (made with `ssh-keygen` at the
-terminal) and gets one clear error otherwise. scp and sftp pass these options on to the ssh
-they start. The model's commands that name `.ssh` are
+`/dev/null`) also gets `-o ConnectTimeout=15`, and ssh `-T`: it gives up on an unreachable
+host after 15 s and requests no remote terminal unless the command says `-t`. scp and sftp
+pass these options on to the ssh they start. The model's commands that name `.ssh` are
 refused (`AccessPolicy.touchesSSH`), and its file tools do not write there (`FileScope`).
+
+Questions go to the user, never through the command's streams. The patched
+`read_passphrase()` (`patches/openssh-*-ios.patch`), which every password, key passphrase,
+keyboard-interactive answer and yes/no of the clients goes through, first calls
+`dusk_ssh_prompt` in the app (`App/Shell/SSH/SSHPromptBridge.swift`, found with
+`dlsym(dlopen(NULL))`). The app shows the question in a sheet of its own window
+(`SSHPromptSheet`): whose command asks (the agent's or the user's), the destination
+(`user@host[:port]`, set by `ssh.c`), and the question as one line of plain text, with
+control and format characters removed and at most 300 characters, since a
+keyboard-interactive server writes it. The client's thread waits (`SSHPromptBroker`) with
+thread cancellation disabled, so the answer is copied into its stack buffer, which
+`read_passphrase()` wipes with `explicit_bzero` after `xstrdup`; the app's copy is
+`SecretBytes`, wiped with `memset_s`. Cancel, the time limit (120 s) or a stop of the run
+(`IOSSystemShell` cancels the question before `ios_kill()`) ends the client with "The
+question was cancelled; no answer was sent." A request nobody watches
+(`ShellRequester.unattended`: the default of `ShellRequest`, used for schedules, shortcuts
+and tests) is never asked: its clients get `-o BatchMode=yes` first, and a question that
+comes anyway (ssh-keygen) is answered as upstream does, from the tty `/dev/null`.
 
 Commands the app no longer lists:
 

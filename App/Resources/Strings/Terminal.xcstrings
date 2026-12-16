@@ -1127,6 +1127,125 @@
         }
       }
     },
+    "ssh_prompt_agent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The agent's %@ command waits for your answer:"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Команда %@ агента ждёт вашего ответа:"
+          }
+        }
+      }
+    },
+    "ssh_prompt_agent_private" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only ssh gets your answer: the agent, the chat and the terminal never see it. Without an answer the command ends in 2 minutes."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ответ получит только ssh: ни агент, ни чат, ни терминал его не увидят. Без ответа команда завершится через 2 минуты."
+          }
+        }
+      }
+    },
+    "ssh_prompt_answer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ответ"
+          }
+        }
+      }
+    },
+    "ssh_prompt_destination" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting to %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключение к %@"
+          }
+        }
+      }
+    },
+    "ssh_prompt_private" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only ssh gets your answer; it never shows in the terminal. Without an answer the command ends in 2 minutes."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ответ получит только ssh, в терминале он не появится. Без ответа команда завершится через 2 минуты."
+          }
+        }
+      }
+    },
+    "ssh_prompt_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ asks"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ спрашивает"
+          }
+        }
+      }
+    },
+    "ssh_prompt_user" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your %@ command waits for your answer:"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваша команда %@ ждёт ответа:"
+          }
+        }
+      }
+    },
     "step_position" : {
       "extractionState" : "manual",
       "localizations" : {
