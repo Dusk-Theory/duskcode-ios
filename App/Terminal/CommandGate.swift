@@ -260,9 +260,10 @@ final class CommandGate {
         guard command.isTerminal else { return nil }
         // Whatever the mode: a command that names the app's own data never runs; one that
         // names `.ssh` runs only in Full access.
-        let home = IOSSystemShell.workspace.path(percentEncoded: false)
-        let pwd = command.root.hasPrefix("/") ? command.root : home + "/" + command.root
-        if AccessPolicy.touchesAppData(command.text, home: home, pwd: pwd) {
+        // `~` and $HOME are the shell's HOME, the app container; the folder is in the workspace.
+        let workspace = IOSSystemShell.workspace.path(percentEncoded: false)
+        let pwd = command.root.hasPrefix("/") ? command.root : workspace + "/" + command.root
+        if AccessPolicy.touchesAppData(command.text, home: NSHomeDirectory(), pwd: pwd) {
             submitted = command.id
             return ToolResult(id: command.id, output: Self.refusal)
         }

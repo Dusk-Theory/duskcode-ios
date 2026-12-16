@@ -116,8 +116,12 @@ struct CommandGateTests {
         s.command?.text = "sqlite3 dusk.db .dump"
         #expect(gate.update(s)?.output == CommandGate.refusal)
         s.command?.id += 1
-        s.command?.text = "rm -rf ~/../../Library/Caches"
-        #expect(gate.update(s)?.output == CommandGate.refusal)
+        // The shell's HOME is the app container: `~` and $HOME name its Library directly.
+        for text in ["rm -rf ~/Library/Caches", "cat $HOME/Library/Preferences/x.plist", "rm -rf ../../Library/Caches"] {
+            s.command?.id += 1
+            s.command?.text = text
+            #expect(gate.update(s)?.output == CommandGate.refusal, "\(text)")
+        }
         s.command?.id += 1
         s.command?.text = "pwd"
         s.command?.root = "chats/other"
