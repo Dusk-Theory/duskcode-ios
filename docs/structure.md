@@ -297,7 +297,7 @@ Packages/DuskCore/Sources/DuskCore/        1
   Request/                                 1
   Schedule/                                2
   Search/                                  2
-  Secrets/                                 1
+  Secrets/                                 2
   Setup/                                   2
   Store/                                  11
   Tasks/                                   2
@@ -532,7 +532,7 @@ Packages/DuskCore/Tests/DuskCoreTests/     1
   Request/                                 1
   Schedule/                                3
   Search/                                  1
-  Secrets/                                 1
+  Secrets/                                 2
   Setup/                                   1
   Store/                                   8
   Tasks/                                   1
