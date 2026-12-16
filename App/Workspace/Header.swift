@@ -54,7 +54,7 @@ struct Header: View {
         let base = if s.remote, s.settings.terminalTool, mode != .ask {
             uiString(mode.title, table: .terminal)
         } else if s.remote {
-            uiString("https", table: .chat)
+            uiString(URLComponents(string: s.settings.endpoint)?.scheme?.lowercased() == "http" ? "http" : "https", table: .chat)
         } else {
             uiString("no_server", table: .chat)
         }

@@ -647,6 +647,23 @@
         }
       }
     },
+    "http" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom server  ·  HTTP"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Свой сервер  ·  HTTP"
+          }
+        }
+      }
+    },
     "https" : {
       "extractionState" : "manual",
       "localizations" : {
