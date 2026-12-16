@@ -384,7 +384,9 @@ app, not those dash starts. `IOSSystemShell.stopLine()` cancels the thread of th
 dash and of every "process" started after it, as `ios_kill()` cancels a root command. dash
 is made for it: it checks for cancellation before each command, so a loop of builtins ends
 too, and its cleanup waits for the command it started. What cannot be stopped taints the
-shell (Isolation, below).
+shell (Isolation, below). The watchdog stays armed until the line's streams are closed: a
+cancelled thread can still hold a stream's lock, and a close that never returns then taints
+the shell and answers the request instead of hanging it.
 
 Output: a command's output is never cut short. The shell keeps the first and last 512 KiB
 of each stream (`OutputWindow`), the terminal shows it, and the model gets the head and

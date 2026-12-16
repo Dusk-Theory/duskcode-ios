@@ -72,6 +72,16 @@ final class ShellRun: @unchecked Sendable {
         }
     }
 
+    /// The command returned: no more kills. The watchdog stays armed until `end`, while the
+    /// shell closes the run's streams: a cancelled thread may still hold their lock, and the
+    /// close would then wait for good.
+    func commandReturned() {
+        lock.withLock {
+            killer?.cancel()
+            killer = nil
+        }
+    }
+
     func end() {
         lock.withLock {
             active = false

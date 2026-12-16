@@ -253,12 +253,16 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         let (status, ended) = runLine(request.command, cwd: cwd, stderr: stderrFile)
 
         SSHPromptBroker.shared.end(prompts)
-        run.end()
-        // Closing the write ends lets the readers see EOF once everything is drained.
+        run.commandReturned()
+        // Closing the write ends lets the readers see EOF once everything is drained. A
+        // stopped command's cancelled thread may hold a stream's lock: the watchdog stays
+        // armed until the streams are closed, so a close that never returns taints the shell
+        // and answers the request (`abandon`) instead of hanging it.
         fflush(stdoutFile)
         fflush(stderrFile)
         fclose(stdoutFile)
         fclose(stderrFile)
+        run.end()
         if let input = request.input, keyboard != nil { input.close() } else { fclose(stdinFile) }
         ios_settty(nil)
         InteractiveMode.set(false)

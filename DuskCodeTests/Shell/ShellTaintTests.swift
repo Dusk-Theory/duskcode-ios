@@ -40,6 +40,22 @@ import Testing
         third.end()
     }
 
+    /// The command returned but closing its streams hangs (a cancelled thread holds their
+    /// lock): the kills stop, the watchdog still reports the run until `end`.
+    @Test func aRunWhoseStreamsDoNotCloseIsStillStuck() async throws {
+        let stuck = Counter(), kills = Counter()
+        let run = ShellRun(limit: 100, kill: { kills.add() }, stuckAfter: .milliseconds(300), onStuck: { _ in stuck.add() })
+        run.begin()
+        run.stop(.timeout)
+        for _ in 0..<100 where kills.value == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        run.commandReturned()
+        let killed = kills.value
+        for _ in 0..<100 where stuck.value == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(stuck.value == 1)
+        #expect(kills.value <= killed + 1, "no kills once the command returned")
+        run.end()
+    }
+
     private final class Counter: @unchecked Sendable {
         private let lock = NSLock()
         private var count = 0
