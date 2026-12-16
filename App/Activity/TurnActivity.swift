@@ -52,8 +52,6 @@ struct TurnActivity: View {
             if running {
                 ProgressView().controlSize(.small).tint(Dusk.iris)
                     .frame(width: 26, height: 26)
-            } else {
-                DuskCube(size: 26)
             }
             TimelineView(.periodic(from: .now, by: running ? 1 : 3600)) { context in
                 let title = title(at: context.date)

@@ -21,18 +21,19 @@ struct SlidingDrawer<Content: View, Menu: View>: View {
                     .offset(x: reduceMotion ? 0 : 28 * progress)
                     .accessibilityHidden(progress > 0)
                 if progress > 0 { scrim(progress).simultaneousGesture(closing(width)) }
-                if open || dragged != nil {
-                    menu
-                        .frame(width: width)
-                        .frame(maxHeight: .infinity)
-                        .background(Dusk.panel.ignoresSafeArea())
-                        .offset(x: (progress - 1) * width)
-                        .accessibilityAddTraits(.isModal)
-                        .accessibilityAction(.escape) { settle(false) }
-                        .transition(.move(edge: .leading))
-                } else {
-                    edge(width)
-                }
+                // Always laid out and only moved: inserting the list with a transition lets
+                // its section headers animate on their own instead of with the drawer.
+                menu
+                    .frame(width: width)
+                    .frame(maxHeight: .infinity)
+                    .background(Dusk.panel.ignoresSafeArea())
+                    .compositingGroup()
+                    .offset(x: (progress - 1) * width)
+                    .allowsHitTesting(progress > 0)
+                    .accessibilityHidden(progress == 0)
+                    .accessibilityAddTraits(.isModal)
+                    .accessibilityAction(.escape) { settle(false) }
+                if progress == 0 { edge(width) }
             }
             .animation(settling, value: open)
             .haptic(.snap, trigger: open)
