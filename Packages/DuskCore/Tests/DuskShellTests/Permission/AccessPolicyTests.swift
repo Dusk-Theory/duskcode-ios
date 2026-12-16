@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import DuskShell
 
@@ -8,15 +9,41 @@ import Testing
 }
 
 @Test func commandsThatReachTheAppsDataAreRefused() {
+    let home = "/var/mobile/Containers/Data/Application/0A1B-2C3D"
+    let library = [home + "/Library", "/private" + home + "/Library"]
     let refused = [
-        "rm -f ../../../Library/Application\\ Support/dusk.db", "cat ~/Library/Preferences/x.plist",
-        "sqlite3 'dusk.db' .dump", "cp ../../DUSK.DB-wal /tmp", "cd ../../.. && rm -rf Lib*",
-        "ls \"$HOME/Library\"", "echo x > ../../../Library/rules/modes/plan.md", "find . -name 'dusk.d?'",
-        "cd ../../..; cd L\"ibrary\"",
+        "rm -f ../../../Library/Application\\ Support/dusk.db", "sqlite3 'dusk.db' .dump", "cp ../../DUSK.DB-wal /tmp",
+        "find . -name 'dusk.d?'", "ls \(home)/Library", "cat '/private\(home)/Library/Preferences/x.plist'",
+        "rm -rf \(home)/Documents/../Library/Caches", "ls /var/mobile/Containers/Data/Application/*/Lib*/",
+        "tar cf x.tar --directory=\(home)/library .", "cp a \"\(home)//Library/\"",
     ]
-    for command in refused { #expect(AccessPolicy.touchesAppData(command), "\(command)") }
-    let allowed = ["ls -la", "swift build", "cat src/library.swift", "grep -r dusk src", "rm -rf build/*", "cd .. && ls"]
-    for command in allowed { #expect(!AccessPolicy.touchesAppData(command), "\(command)") }
+    for command in refused { #expect(AccessPolicy.touchesAppData(command, library: library), "\(command)") }
+    // A folder called library is not the app's: only the container's absolute path is.
+    let allowed = [
+        "ls -la", "swift build", "cat src/library.swift", "grep -r dusk src", "rm -rf build/*", "cd .. && ls",
+        "ls src/library", "cd Library && make", "cat ~/Library/notes.md", "ls \(home)/Documents/Library",
+        "ls /usr/lib", "ls \(home)/Libraryx",
+    ]
+    for command in allowed { #expect(!AccessPolicy.touchesAppData(command, library: library), "\(command)") }
+}
+
+@Test func pathsThroughHomeAndTheWorkingFolderAreResolved() {
+    let home = "/var/mobile/Containers/Data/Application/0A1B-2C3D"
+    let library = [home + "/Library"]
+    let shell = home + "/Documents/workspace"
+    let pwd = shell + "/demo"
+    for command in ["ls ~/../../Library", "rm -rf $HOME/../../Library/Caches", "cat ../../../Library/x", "cd ../../.. && ls ./Library"] {
+        let expected = command != "cd ../../.. && ls ./Library"
+        #expect(AccessPolicy.touchesAppData(command, library: library, home: shell, pwd: pwd) == expected, "\(command)")
+    }
+    for command in ["ls Library", "cat src/library/a.swift", "ls ../Library", "ls ~/Library"] {
+        #expect(!AccessPolicy.touchesAppData(command, library: library, home: shell, pwd: pwd), "\(command)")
+    }
+}
+
+@Test func theContainerLibraryIsNamedBothWays() {
+    #expect(AccessPolicy.containerLibrary.contains(NSHomeDirectory() + "/Library"))
+    #expect(AccessPolicy.containerLibrary.count == 2)
 }
 
 @Test func commandsThatReachAnSSHFolderAreRefused() {
