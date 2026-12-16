@@ -13,10 +13,25 @@ extension Engine {
     }
 
     /// A turn that ended without an answer: `failure` is a `dusk.` code or what the
-    /// provider said.
-    func reportTurn(_ failure: String, model: String) {
-        let level: LogLevel = failure == DuskError.interrupted.code ? .warning : .error
-        dependencies.incidents?.record(Incident(level, .turn, "turn failed (\(model)): \(failure)"))
+    /// provider said. A server that could not be reached is named by its host.
+    func reportTurn(_ failure: String, model: String, endpoint: String) {
+        let unreachable = DuskError(failure).isNetwork
+        let level: LogLevel = failure == DuskError.interrupted.code || unreachable ? .warning : .error
+        let place = unreachable ? Self.host(endpoint).map { " at \($0)" } ?? "" : ""
+        dependencies.incidents?.record(Incident(level, .turn, "turn failed (\(model))\(place): \(failure)"))
+    }
+
+    /// A provider request that could not reach its server: the diagnostic and the host,
+    /// never the path, the query or the key. Other failures are the caller's to show.
+    func reportUnreachable(_ error: any Error, endpoint: String, request: String) {
+        guard let error = error as? DuskError, error.isNetwork else { return }
+        let place = Self.host(endpoint).map { " at \($0)" } ?? ""
+        dependencies.incidents?.record(Incident(.warning, .engine, "\(request) failed\(place): \(error.code)"))
+    }
+
+    /// The lowercased host of an endpoint, nil when it has none.
+    static func host(_ endpoint: String) -> String? {
+        URLComponents(string: endpoint)?.host?.lowercased()
     }
 
     func reportTampering(_ tampering: Tampering) {

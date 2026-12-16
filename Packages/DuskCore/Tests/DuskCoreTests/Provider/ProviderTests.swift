@@ -310,12 +310,18 @@ private final class Recorder: Sendable {
     // Plain http without the test switch never leaves the device.
     var plain = request
     plain.settings.endpoint = server.endpoint
-    await expectError("dusk.connection") { _ = try await OpenAIProvider().complete(plain, handlers: recorder.handlers) }
+    await expectError("dusk.cleartext") { _ = try await OpenAIProvider().complete(plain, handlers: recorder.handlers) }
     #expect(server.requests.get.count == 7)
-    // Nothing listens on a stopped server's port.
+    // Nothing listens on a stopped server's port: refused, or dropped while the listener
+    // winds down on a busy machine (`TransportTests` pins each code's diagnostic).
     server.stop()
     try await Task.sleep(for: .milliseconds(100))
-    await expectError("dusk.connection") { _ = try await p.complete(request, handlers: recorder.handlers) }
+    do {
+        _ = try await p.complete(request, handlers: recorder.handlers)
+        Issue.record("expected a network diagnostic")
+    } catch {
+        #expect((error as? DuskError)?.isNetwork == true, "got \(error)")
+    }
 }
 
 @Test func slowServerTimesOut() async throws {

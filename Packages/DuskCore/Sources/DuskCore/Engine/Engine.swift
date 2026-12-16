@@ -267,7 +267,12 @@ public actor Engine {
     /// used, else no key.
     public func models(endpoint: String, key: String?) async throws -> [ModelInfo] {
         guard store != nil else { throw DuskError.notOpen }
-        return try await dependencies.provider.models(endpoint: endpoint, key: key ?? keys[endpoint] ?? "")
+        do {
+            return try await dependencies.provider.models(endpoint: endpoint, key: key ?? keys[endpoint] ?? "")
+        } catch {
+            reportUnreachable(error, endpoint: endpoint, request: "models")
+            throw error
+        }
     }
 
     // MARK: Prompts

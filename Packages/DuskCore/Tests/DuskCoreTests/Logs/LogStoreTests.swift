@@ -42,6 +42,21 @@ private let pasted = "s\u{6b}-proj-Q1w2E3r4T5y6U7i8O9p0A1s2D3f4G5h6_J7k8-L9z"
     #expect(!folder.text(LogStore.fileName).contains("Q1w2E3r4T5y6U7i8O9p0"))
 }
 
+@Test func anUnreachableServerIsLoggedByItsHostOnly() async throws {
+    let folder = Folder()
+    let logs = LogStore(directory: folder.url, mirror: false)
+    let f = try await Fixture(incidents: logs)
+    try await f.connect { $0.endpoint = "https://Example.TEST/v1/private-path" }
+    f.provider.run { _, _ in throw DuskError.hostNotFound }
+    _ = try await f.engine.execute(.send(text: "hi"))
+    _ = try await f.idle()
+    let entries = await logs.entries()
+    #expect(entries.contains {
+        $0.category == .turn && $0.level == .warning && $0.message == "turn failed (test) at example.test: dusk.host_not_found"
+    })
+    #expect(!folder.text(LogStore.fileName).contains("private-path"))
+}
+
 @Test func theFileRotatesAtItsCap() async throws {
     let folder = Folder()
     let store = LogStore(directory: folder.url, maxBytes: 1_000, mirror: false)

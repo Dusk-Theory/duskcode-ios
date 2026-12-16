@@ -154,6 +154,23 @@
         }
       }
     },
+    "core_cleartext" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plain http is allowed only to a server on your network. Use https, or turn on “Server on my network (http)”."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обычный http разрешён только для сервера в вашей сети. Используйте https или включите «Сервер в моей сети (http)»."
+          }
+        }
+      }
+    },
     "core_connection" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -320,6 +337,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ошибка генерации на сервере"
+          }
+        }
+      }
+    },
+    "core_host_not_found" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server's address could not be found (DNS). Check the address, VPN or DNS settings."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Адрес сервера не найден (DNS). Проверьте адрес, VPN или настройки DNS."
           }
         }
       }
@@ -715,6 +749,23 @@
         }
       }
     },
+    "core_network" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not connect to the server (URLError %1$@). Check the address and network."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось подключиться к серверу (URLError %1$@). Проверьте адрес и сеть."
+          }
+        }
+      }
+    },
     "core_no_provider" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -970,6 +1021,23 @@
         }
       }
     },
+    "core_offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No network connection. Check Wi-Fi or mobile data."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет подключения к сети. Проверьте Wi-Fi или мобильные данные."
+          }
+        }
+      }
+    },
     "core_project_required" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1000,6 +1068,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Системный промпт длиннее 20 000 символов."
+          }
+        }
+      }
+    },
+    "core_refused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server refused the connection. Check that it is running and the port is right."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сервер отклонил подключение. Проверьте, что он запущен и порт указан верно."
           }
         }
       }
@@ -1136,6 +1221,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Поток ответа прерван"
+          }
+        }
+      }
+    },
+    "core_tls" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The secure connection failed: a TLS or certificate problem. Check the address, VPN or proxy."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось установить защищённое соединение: ошибка TLS или сертификата. Проверьте адрес, VPN или прокси."
           }
         }
       }

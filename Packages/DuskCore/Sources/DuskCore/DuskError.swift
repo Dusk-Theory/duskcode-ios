@@ -48,6 +48,16 @@ extension DuskError {
     // provider/
     public static let serverTimeout = DuskError("dusk.server_timeout")
     public static let connection = DuskError("dusk.connection")
+    /// The server's name did not resolve (DNS): a typo, a VPN or a blocking resolver.
+    public static let hostNotFound = DuskError("dusk.host_not_found")
+    /// Nothing accepted the connection at the server's address and port.
+    public static let refused = DuskError("dusk.refused")
+    /// The device has no usable network, or lost it.
+    public static let offline = DuskError("dusk.offline")
+    /// The TLS handshake or a certificate failed.
+    public static let tls = DuskError("dusk.tls")
+    /// Plain http to a server that is not marked local, or not on the local network.
+    public static let cleartext = DuskError("dusk.cleartext")
     public static let catalog = DuskError("dusk.catalog")
     public static let emptyCatalog = DuskError("dusk.empty_catalog")
     public static let emptyResponse = DuskError("dusk.empty_response")
@@ -143,4 +153,12 @@ extension DuskError {
     public static func window(_ tokens: Int) -> DuskError { DuskError("dusk.window:\(tokens)") }
     public static func http(_ status: Int) -> DuskError { DuskError("dusk.http:\(status)") }
     public static func status(_ status: Int) -> DuskError { DuskError("dusk.status:\(status)") }
+    /// A transport failure without a diagnostic of its own, with its `URLError` code.
+    public static func network(_ code: Int) -> DuskError { DuskError("dusk.network:\(code)") }
+
+    /// The server could not be reached: the diagnostics `Transport.map` makes.
+    public var isNetwork: Bool {
+        ["dusk.server_timeout", "dusk.connection", "dusk.host_not_found", "dusk.refused", "dusk.offline", "dusk.tls",
+         "dusk.cleartext", "dusk.network"].contains(name)
+    }
 }

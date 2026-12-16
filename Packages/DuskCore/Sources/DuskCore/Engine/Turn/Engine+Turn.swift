@@ -296,7 +296,7 @@ extension Engine {
         } catch {
             failure = Self.describe(error)
         }
-        if let failure { reportTurn(failure, model: turn.model) }
+        if let failure { reportTurn(failure, model: turn.model, endpoint: turn.endpoint) }
         // Whoever listens is told now; otherwise the next request brings the news.
         if !subscribers.isEmpty, let snapshot = try? snapshot(store, error: failure) {
             broadcast(.snapshot(snapshot))

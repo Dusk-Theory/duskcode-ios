@@ -30,16 +30,18 @@ public enum LocalNetwork {
         return nil
     }
 
-    /// Resolve `host` and require every address to be local; `dusk.connection` otherwise.
+    /// Resolve `host` and require every address to be local: `dusk.host_not_found` when it
+    /// does not resolve, `dusk.cleartext` when an address is outside the local network.
     /// Blocking resolution runs off the caller's thread.
     static func verify(host: String) async throws {
         let host = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
         if let local = isLocalAddress(host) {
-            guard local else { throw DuskError.connection }
+            guard local else { throw DuskError.cleartext }
             return
         }
         let addresses = await Task.detached { resolve(host) }.value
-        guard !addresses.isEmpty, addresses.allSatisfy({ isLocalAddress($0) == true }) else { throw DuskError.connection }
+        guard !addresses.isEmpty else { throw DuskError.hostNotFound }
+        guard addresses.allSatisfy({ isLocalAddress($0) == true }) else { throw DuskError.cleartext }
     }
 
     private static func resolve(_ host: String) -> [String] {

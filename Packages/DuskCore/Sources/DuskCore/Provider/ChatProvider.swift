@@ -81,7 +81,9 @@ public protocol ChatProvider: Sendable {
     ///   order through `handlers.ask` with `step`/`position`/`batch` set and a process-unique
     ///   `Command.id`, append the results and call again. `ToolWindow` drops the oldest
     ///   rounds past `trimAt` and fails with `dusk.result_too_large` past the hard limit.
-    /// - Errors: `dusk.server_timeout`, `dusk.connection`, `dusk.window:<n>` (after
+    /// - Errors: the transport's (`Transport.map`: `dusk.server_timeout`, `dusk.host_not_found`,
+    ///   `dusk.refused`, `dusk.offline`, `dusk.tls`, `dusk.cleartext`, `dusk.network:<code>`,
+    ///   `dusk.connection`), `dusk.window:<n>` (after
     ///   `.window(n)`), `dusk.http:<status>` for 400/413/422, `dusk.status:<status>`,
     ///   `dusk.empty_response`, `dusk.unknown_tool`, `dusk.missing_command`,
     ///   `dusk.invalid_command` and the ones from response.rs. A request with pictures
