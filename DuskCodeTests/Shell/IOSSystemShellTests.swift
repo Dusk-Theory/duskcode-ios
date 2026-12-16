@@ -137,6 +137,53 @@ struct IOSSystemShellTests {
         }
     }
 
+    /// `sh FILE` runs the file's lines as the shell runs a command line, in a list of its
+    /// own: its `cd` and `exit` end with it. `sh -c TEXT` runs TEXT the same way.
+    @Test func shRunsScriptsAndCommandText() async throws {
+        try await withFolder { folder in
+            try FileManager.default.createDirectory(at: folder.appending(path: "sub"), withIntermediateDirectories: true)
+            try "# a script\necho one; echo two\nfalse || echo three\ncd sub && pwd\nexit 4\necho never\n"
+                .write(to: folder.appending(path: "script.sh"), atomically: true, encoding: .utf8)
+            let script = try await run("sh script.sh; printf 'status %s\\n' $?; pwd", in: folder)
+            let sub = folder.appending(path: "sub").path(percentEncoded: false)
+            let top = String(folder.path(percentEncoded: false).dropLast()) // without the trailing /
+            // pwd shows the home folder as ~.
+            func shown(_ text: String) -> String {
+                text.replacingOccurrences(of: "/private", with: "")
+                    .replacingOccurrences(of: NSHomeDirectory().replacingOccurrences(of: "/private", with: ""), with: "~")
+            }
+            #expect(shown(script.stdout) == shown("one\ntwo\nthree\n\(sub)\nstatus 4\n\(top)\n"), "\(script.text)")
+            #expect(try await run("sh -c 'echo a; echo b'", in: folder).stdout == "a\nb\n")
+            #expect(try await run("false && sh script.sh || echo skipped", in: folder).stdout == "skipped\n")
+            let missing = try await run("sh missing.sh", in: folder)
+            #expect(missing.code == 127, "\(missing.text)")
+            #expect(!missing.text.contains("dash"), "\(missing.text)")
+        }
+    }
+
+    /// The model's command line is checked for `.ssh` and the app's data by its text; a
+    /// script it runs is checked the same way.
+    @Test func aScriptOfTheModelThatNamesSSHIsRefused() async throws {
+        try await withFolder { folder in
+            try "cat ~/.ssh/known_hosts\n".write(to: folder.appending(path: "peek.sh"), atomically: true, encoding: .utf8)
+            for command in ["sh peek.sh", "sh -c 'cat ../.ssh/id_ed25519'"] {
+                let refused = try await run(command, in: folder)
+                #expect(refused.code == 126, "\(command): \(refused.text)")
+                #expect(refused.stderr.contains(".ssh folder"), "\(command): \(refused.text)")
+            }
+        }
+    }
+
+    /// A script that runs itself stops at a depth limit instead of recursing for good.
+    @Test func aScriptThatRunsItselfStops() async throws {
+        try await withFolder { folder in
+            try "echo level\nsh self.sh\n".write(to: folder.appending(path: "self.sh"), atomically: true, encoding: .utf8)
+            let result = try await run("sh self.sh", in: folder)
+            #expect(result.code != 0)
+            #expect(result.stdout.components(separatedBy: "level").count - 1 <= 16, "\(result.text)")
+        }
+    }
+
     // MARK: Helpers
 
     private func run(_ command: String, in folder: URL) async throws -> ShellOutput {

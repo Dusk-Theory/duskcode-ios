@@ -96,6 +96,7 @@ App/                                       1
     Containment/                           3
     Python/                                1
     SSH/                                   1
+    Script/                                1
   Tasks/                                   1
   Terminal/                                7
     Screen/                                6
@@ -223,7 +224,10 @@ App/                                       1
   `Shell/Python/` — окружение и остановка команды `python3`; сам интерпретатор — фреймворк
   `python3_ios` (`scripts/python/`, `Packages/IOSSystem/NATIVE.md`).
   `Shell/SSH/` — точки входа `ssh`, `scp` и `sftp` (`SSHClients`): ставят параметры проверки
-  ключей хоста первыми, чтобы ни `~/.ssh/config`, ни `-o` команды не могли её выключить.
+  ключей хоста первыми, чтобы ни `~/.ssh/config`, ни `-o` команды не могли её выключить, а
+  без терминала (команды модели) — `BatchMode`, чтобы клиент ничего не спрашивал.
+  `Shell/Script/` — списки команд (`CommandList`): `;`, `&&`, `||`, встроенные команды
+  `ShellScript`, `sh FILE` и `sh -c` как отдельный список; остальное уходит в ios_system.
 - `Tasks/` — доска задач агента: строка над полем ввода (`TaskBoardCard`) и лист «Задачи»
   со всеми шагами и их длительностью.
 - `Terminal/` — ручной терминал (`TerminalPanel`, `Console`; куда идут клавиши —

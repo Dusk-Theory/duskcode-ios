@@ -4,8 +4,8 @@
 // ios_getCommandStatus(), timeout and stop through ios_kill(), `sideLoading = false`. stdin
 // and the tty are /dev/null, except for a line the user typed at the terminal prompt: that
 // one reads the terminal's keyboard (`ShellInput`) and sees the terminal's size.
-// ios_system has no shell, so the list operators and a few builtins come from
-// `ShellScript`; see there.
+// ios_system has no shell, so the list operators, `sh FILE`, `sh -c` and a few builtins come
+// from `ShellScript` (Script/CommandList.swift).
 //
 // Every command runs in the app process, so one request must not change what later ones
 // do. Before and after each request the environment, umask and C locale go back to the
@@ -280,38 +280,8 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(max(1, request.timeout)), execute: timer)
         run.begin()
 
-        var status: Int32 = 0
-        for step in ShellScript.steps(request.command) {
-            if run.reason != nil || run.interrupted { break }
-            if step.join == .and && status != 0 { continue }
-            if step.join == .or && status == 0 { continue }
-            let homePath = home.path(percentEncoded: false)
-            let words = ShellScript.words(step.text, home: homePath, pwd: cwd.path(percentEncoded: false), status: status)
-            if let name = words.first?.text, words.first?.bare == true, Builtins.names.contains(name),
-               !ShellScript.hasPipe(step.text), let parsed = Builtins.redirections(words) {
-                let result = Builtins.run(parsed.args, cwd: cwd, home: home, last: status)
-                write(result.stdout, to: parsed.redirect.out, cwd: cwd, stdout: stdoutFile, stderr: stderrFile)
-                write(result.stderr, to: parsed.redirect.err, cwd: cwd, stdout: stdoutFile, stderr: stderrFile)
-                status = result.status
-                if let next = result.cwd { cwd = next }
-                if result.exit { break }
-                continue
-            }
-            // The working directory is process-global: set it again before each command.
-            FileManager.default.changeCurrentDirectoryPath(cwd.path(percentEncoded: false))
-            ios_setDirectoryURL(cwd)
-            setenv("PWD", cwd.path(percentEncoded: false), 1)
-            thread_stdin = stdinFile
-            thread_stdout = stdoutFile
-            thread_stderr = stderrFile
-            let pid = ios_fork()
-            var code = ios_system(step.text)
-            fflush(stdoutFile)
-            fflush(stderrFile)
-            ios_waitpid(pid)
-            if code == 0 { code = ios_getCommandStatus() }
-            status = code
-        }
+        let streams = LineStreams(stdin: stdinFile, stdout: stdoutFile, stderr: stderrFile)
+        let status = runList(request.command, cwd: &cwd, depth: 0, run, streams, typed: request.input != nil)
 
         run.end()
         // Closing the write ends lets the readers see EOF once everything is drained.
@@ -337,6 +307,35 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         return output
     }
 
+    /// Runs one command of a list through ios_system, in `cwd`, on the line's streams.
+    func runCommand(_ text: String, cwd: URL, _ streams: LineStreams) -> Int32 {
+        // The working directory is process-global: set it again before each command.
+        FileManager.default.changeCurrentDirectoryPath(cwd.path(percentEncoded: false))
+        ios_setDirectoryURL(cwd)
+        setenv("PWD", cwd.path(percentEncoded: false), 1)
+        thread_stdin = streams.stdin
+        thread_stdout = streams.stdout
+        thread_stderr = streams.stderr
+        let pid = ios_fork()
+        var code = ios_system(text)
+        fflush(streams.stdout)
+        fflush(streams.stderr)
+        ios_waitpid(pid)
+        if code == 0 { code = ios_getCommandStatus() }
+        return code
+    }
+
+    /// Whether the command running now can ask the user anything: its tty (`ios_settty`,
+    /// where ssh reads a password) is the terminal's keyboard, not /dev/null.
+    static func commandHasTerminal() -> Bool {
+        var tty = stat()
+        var null = stat()
+        let fd = ios_gettty()
+        guard fd >= 0, fstat(fd, &tty) == 0 else { return false }
+        guard stat("/dev/null", &null) == 0 else { return true }
+        return (tty.st_mode & S_IFMT) != S_IFCHR || tty.st_rdev != null.st_rdev
+    }
+
     /// Waits for the output, and taints the shell when part of the line could not be stopped.
     /// Something in the process may still hold a write end; the time limit stays armed
     /// meanwhile, so the wait ends at most `drainGrace` after a stop (or after the commands,
@@ -357,23 +356,6 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
 
     /// How long the output may stay open after a stop.
     private static let drainGrace = DispatchTimeInterval.seconds(2)
-
-    private func write(_ text: String, to target: BuiltinRedirect.Target, cwd: URL,
-                       stdout: UnsafeMutablePointer<FILE>, stderr: UnsafeMutablePointer<FILE>) {
-        guard !text.isEmpty else { return }
-        switch target {
-        case .stdout: fputs(text, stdout)
-        case .stderr: fputs(text, stderr)
-        case let .file(path, append):
-            let url = path.hasPrefix("/") ? URL(filePath: path) : cwd.appending(path: path)
-            guard let file = fopen(url.path(percentEncoded: false), append ? "a" : "w") else {
-                fputs("\(path): \(String(cString: strerror(errno)))\n", stderr)
-                return
-            }
-            fputs(text, file)
-            fclose(file)
-        }
-    }
 
     private func failure(_ message: String, _ start: DispatchTime) -> ShellOutput {
         ShellOutput(stdout: "", stderr: message, text: uiString("execution_error", table: .terminal, message), code: nil,
