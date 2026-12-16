@@ -59,11 +59,20 @@ struct ContextPanel: View {
         }
         .padding(.horizontal, 6)
         .accessibilityElement(children: .combine)
+        // With a known window the bar is the window: each part takes its share of it and the
+        // rest is the empty track. Past the window the bar is full and red. An unknown window
+        // shows the parts' shares of the total.
+        let over = limit > 0 && total > limit
+        let scale = limit > 0 ? limit : max(total, 1)
         GeometryReader { geometry in
-            HStack(spacing: 0) {
-                ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
-                    if part.count > 0 {
-                        part.color.frame(width: geometry.size.width * CGFloat(part.count) / CGFloat(max(total, 1)))
+            if over {
+                Dusk.red
+            } else {
+                HStack(spacing: 0) {
+                    ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+                        if part.count > 0 {
+                            part.color.frame(width: geometry.size.width * CGFloat(part.count) / CGFloat(scale))
+                        }
                     }
                 }
             }

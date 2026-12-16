@@ -88,4 +88,12 @@ import Testing
         #expect(ContextMeter(used: 1, limit: 1_000).label == "1")
         #expect(ContextMeter(used: 30, limit: 100).quarters[1] > 0.19)
     }
+
+    /// 60 % is two full quarters and 0.4 of the third: the ring and its label agree.
+    @Test func sixtyPercentFillsTwoQuartersAndFortyPercentOfTheThird() {
+        let meter = ContextMeter(used: 60_000, limit: 100_000)
+        let expected = [1, 1, 0.4, 0]
+        #expect(zip(meter.quarters, expected).allSatisfy { abs($0 - $1) < 1e-9 } && meter.label == "60")
+        #expect(abs(meter.quarters.reduce(0, +) / 4 - meter.share) < 1e-9)
+    }
 }
