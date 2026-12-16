@@ -49,6 +49,51 @@ targets:
         product: DuskShell
       - package: IOSSystem
       - package: SwiftTerm
+      # a-Shell's command frameworks: embedded, not linked. ios_system dlopen()s one for its
+      # command and dlclose()s it after, which unloads it only when nothing links it, so every
+      # run starts from fresh globals (dash cannot run twice in one load).
+      - framework: Packages/IOSSystem/Frameworks/dash.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashA.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashB.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashC.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashD.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashE.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/network_ios.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/bc_ios.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/lg2.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/jq.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/make.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/mandoc.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/unrar.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/perl.xcframework
+        embed: true
+        link: false
     scheme:
       testTargets: [DuskCodeTests]
     # Python for the built-in shell (scripts/build-python.sh): the standard library and one

@@ -4,7 +4,7 @@
 #   scripts/build-native.sh           build, or do nothing when the output is up to date
 #   scripts/build-native.sh --force   build again even when it is up to date
 #   scripts/build-native.sh --only openssh,curl
-#                                     rebuild only these components (prebuilt, openssl,
+#                                     rebuild only these components (prebuilt, ashell, openssl,
 #                                     libssh2, curl, tar, openssh, lua, vim) and replace their
 #                                     frameworks; needs a full build in the same work
 #                                     directory first, and the next plain run builds all
@@ -24,6 +24,9 @@
 #     curl_ios and tar frameworks that ios_system loads by name (commandDictionary.plist);
 #   - the ios_system, files, shell, text and awk frameworks are the verified prebuilt
 #     release of ios_system v3.0.6 with a privacy manifest added;
+#   - dash and a-Shell's other command frameworks (network_ios, lg2, jq, make, mandoc, bc,
+#     unrar, perl) are the release binaries a-Shell pins, with a privacy manifest added and,
+#     where upstream has none, an arm64 simulator slice made from the device slice;
 #   - the OpenSSH clients (ssh, scp, sftp, ssh-keygen), luac, vim and xxd become one
 #     framework each, entered through scripts/native/ios_program.c: every run starts from
 #     fresh data, and nothing can start a local program (scripts/native/ios_program.h);
@@ -116,6 +119,55 @@ prebuilt_sha256() {
     esac
 }
 
+# a-Shell's command frameworks (github.com/holzschu/a-shell, xcfs/frameworks.json): dash as
+# the shell and the commands a-Shell ships next to it. Each is the release binary that
+# a-Shell's manifest pins, with the same SHA-256; every one imports only symbols that
+# ios_system 3.0.6 (and, for lg2, our libssh2) exports, which check_component verifies.
+# Several releases have no arm64 simulator slice: the simulator slice is then the device
+# slice relabelled for the simulator (prepare_ashell). dashA..E and perlA..: ios_system runs
+# the second dash (perl) running at the same time from dashA (perlA), and so on.
+ASHELL="dash dashA dashB dashC dashD dashE network_ios bc_ios lg2 jq make mandoc unrar perl"
+ashell_url() {
+    local aux=https://github.com/holzschu/ios_system/releases/download/Auxiliary
+    case $1 in
+        dash*) echo "$aux/$1.xcframework.zip" ;;
+        make | mandoc | unrar) echo "$aux/$1.xcframework.zip" ;;
+        network_ios) echo https://github.com/holzschu/network_ios/releases/download/v0.2/network_ios.xcframework.zip ;;
+        bc_ios) echo https://github.com/holzschu/bc/releases/download/v1.0/bc_ios.xcframework.zip ;;
+        lg2) echo https://github.com/holzschu/libgit2/releases/download/ios_1.0/lg2.xcframework.zip ;;
+        jq) echo https://github.com/fprimex/jq/releases/download/ios/jq.xcframework.zip ;;
+        perl) echo https://github.com/holzschu/perl5/releases/download/iOS_1.0/perl.xcframework.zip ;;
+        *) die "no URL for $1" ;;
+    esac
+}
+ashell_sha256() {
+    case $1 in
+        dash) echo 9a30ac6b3780dd68d2268d10467902214e32333e980c59090faa6099f0d250fc ;;
+        dashA) echo a45eb647bf81caf0fd80dba704326842ce03668c60499488d387dce26cf30ee6 ;;
+        dashB) echo c0de9fdc7c9cc2386012a1dccdbb112cf4b15243699ffcf49c9dbc6d17163bce ;;
+        dashC) echo 553d98fa8c5705754a9cdd2f4d2f5d3cd5d1dc5f765921f5fb0f3422848e09bf ;;
+        dashD) echo 7aa457e359b3bb215fdd56df5b689b826863f2e96d72a87a3046a3116f2dd30c ;;
+        dashE) echo 9f79675fa3c797257931853ca746337a66f8218157d44736d1c14425030aff3e ;;
+        network_ios) echo 18e96112ae86ec39390487d850e7732d88e446f9f233b2792d633933d4606d46 ;;
+        bc_ios) echo e3d72c562f726614e273efb06f6e63ccd23f9e38b14c468cf9febd4302df5fdd ;;
+        lg2) echo 7d205a771be8d120a80d2f7281135dfffd21a3713c86eb4f1957638f6b4b365e ;;
+        jq) echo d3c4486e5ed788995b0ad9586465d3407e463d90f4e91b843846cabfe21f297f ;;
+        make) echo 6f9dca82bfdee1be8ad0ec1e52870bee6b3e309ac29f0995a6d5a41003c26d4f ;;
+        mandoc) echo 86428238cb357ece2da6b813fe493dfcee1f4efc91ec535d73b3e581d9b8e21b ;;
+        unrar) echo b1c2318db3b89a668abd66f69036ec9c3c5d474b2d75a0b1ffbaf2ac47b02782 ;;
+        perl) echo 98a680b9cd2411e1133a55eaac7f7429b0d3d184a25b9a7b9c4c047dbe0626d4 ;;
+        *) die "no pinned hash for $1" ;;
+    esac
+}
+# The entry point commandDictionary.plist names in each, checked after the download.
+ashell_entry() {
+    case $1 in
+        dash* | lg2 | jq | make | mandoc | unrar | perl) echo main ;;
+        network_ios) echo ping_main ;;
+        bc_ios) echo bcdc_main ;;
+    esac
+}
+
 # Required-reason API categories each framework declares, as "Category:reason,reason".
 # The scan in check_privacy fails the build when a binary uses a category not listed here.
 privacy_reasons() {
@@ -131,11 +183,14 @@ privacy_reasons() {
         lua | luac) echo "" ;;
         vim) echo "FileTimestamp:C617.1" ;;
         xxd) echo "" ;;
+        dash* | network_ios | bc_ios | jq | make | mandoc) echo "FileTimestamp:C617.1" ;;
+        lg2 | perl) echo "FileTimestamp:C617.1 SystemBootTime:35F9.1" ;;
+        unrar) echo "FileTimestamp:C617.1 DiskSpace:85F4.1" ;;
         *) die "no privacy reasons for $1" ;;
     esac
 }
 
-FRAMEWORKS="ios_system files shell text awk openssl libssh2 curl_ios tar ssh scp sftp ssh_keygen lua luac vim xxd"
+FRAMEWORKS="ios_system files shell text awk openssl libssh2 curl_ios tar ssh scp sftp ssh_keygen lua luac vim xxd $ASHELL"
 PLATFORMS="iphoneos iphonesimulator"
 
 # --- Setup -----------------------------------------------------------------------------------
@@ -159,12 +214,13 @@ case $WORK/ in
     "$ROOT"/*) die "DUSK_NATIVE_WORK must be outside the repository" ;;
 esac
 
-COMPONENTS="prebuilt openssl libssh2 curl tar openssh lua vim"
+COMPONENTS="prebuilt ashell openssl libssh2 curl tar openssh lua vim"
 
 # The frameworks a component builds.
 component_frameworks() {
     case $1 in
         prebuilt) echo "$PREBUILT" ;;
+        ashell) echo "$ASHELL" ;;
         openssl) echo openssl ;;
         libssh2) echo libssh2 ;;
         curl) echo curl_ios ;;
@@ -472,6 +528,56 @@ prepare_prebuilt() {
             rm -rf "$dir"
             mkdir -p "$(dirname "$dir")"
             cp -R "$src" "$dir"
+            privacy_manifest "$dir/PrivacyInfo.xcprivacy" "$(privacy_reasons "$name")"
+        done
+    done
+}
+
+# The simulator slice of an a-Shell framework: upstream's arm64 simulator slice when it has
+# one, else the device binary relabelled for the simulator (`vtool`: platform iossim, same
+# minimum OS). The simulator runs arm64 code of the device ABI; this slice is for testing
+# only, the device slice is upstream's file unchanged. An upstream x86_64 slice is kept.
+ashell_simulator_binary() { # ashell_simulator_binary XCFRAMEWORK NAME OUTPUT
+    local x=$1 name=$2 out=$3 slice device sim slices=() minos
+    device=$x/ios-arm64/$name.framework/$name
+    for slice in ios-arm64_x86_64-simulator ios-arm64-simulator; do
+        sim=$x/$slice/$name.framework/$name
+        if [ -f "$sim" ] && lipo -archs "$sim" | grep -qw arm64; then
+            cp "$sim" "$out"
+            return
+        fi
+    done
+    minos=$(otool -l "$device" | awk '/LC_BUILD_VERSION/ { b = 1 } b && $1 == "minos" { print $2; exit }')
+    [ -n "$minos" ] || die "$name: no LC_BUILD_VERSION in the device slice"
+    xcrun vtool -arch arm64 -set-build-version iossim "$minos" "$minos" -replace \
+        -output "$out.arm64" "$device" 2>/dev/null || die "$name: cannot relabel the device slice"
+    slices+=("$out.arm64")
+    sim=$x/ios-x86_64-simulator/$name.framework/$name
+    [ -f "$sim" ] && slices+=("$sim")
+    lipo -create "${slices[@]}" -output "$out"
+    rm -f "$out.arm64"
+}
+
+prepare_ashell() {
+    local name zip x sdk dir
+    for name in $ASHELL; do
+        zip=$(fetch "$(ashell_url "$name")" "$(ashell_sha256 "$name")")
+        x=$BUILD/ashell/$name
+        rm -rf "$x"
+        mkdir -p "$x"
+        unzip -q "$zip" -d "$x"
+        x=$x/$name.xcframework
+        [ -f "$x/ios-arm64/$name.framework/$name" ] || die "missing ios-arm64 slice in $name.xcframework"
+        for sdk in $PLATFORMS; do
+            dir=$(framework_dir "$sdk" "$name")
+            rm -rf "$dir"
+            mkdir -p "$(dirname "$dir")"
+            cp -R "$x/ios-arm64/$name.framework" "$dir"
+            if [ "$sdk" = iphonesimulator ]; then
+                ashell_simulator_binary "$x" "$name" "$dir/$name"
+                plutil -replace CFBundleSupportedPlatforms -json '["iPhoneSimulator"]' "$dir/Info.plist"
+            fi
+            rm -rf "$dir/_CodeSignature"
             privacy_manifest "$dir/PrivacyInfo.xcprivacy" "$(privacy_reasons "$name")"
         done
     done
@@ -1064,6 +1170,14 @@ check_component() {
     for sdk in $PLATFORMS; do
         dir=$BUILD/frameworks/$sdk
         case $1 in
+            ashell)
+                for name in $ASHELL; do
+                    expect "$name links ios_system ($sdk)" links "$dir/$name.framework/$name" ios_system
+                    expect "$name exports $(ashell_entry "$name") ($sdk)" sh -c "nm -gUj '$dir/$name.framework/$name' | grep -qx '_$(ashell_entry "$name")'"
+                    expect "$name needs only symbols ios_system 3.0.6 exports ($sdk)" imports_resolve "$dir/$name.framework/$name" ios_system "$dir/ios_system.framework/ios_system"
+                done
+                expect "lg2 needs only symbols our libssh2 exports ($sdk)" imports_resolve "$dir/lg2.framework/lg2" libssh2 "$dir/libssh2.framework/libssh2"
+                ;;
             openssl)
                 expect "OpenSSL $OPENSSL_VERSION ($sdk)" grep -aq "OpenSSL $OPENSSL_VERSION " "$dir/openssl.framework/openssl"
                 expect "no OpenSSL 1.x left ($sdk)" sh -c "! grep -aq 'OpenSSL 1\.' '$dir/openssl.framework/openssl'"
@@ -1115,8 +1229,22 @@ check_component() {
     done
     for name in $(component_frameworks "$1"); do
         expect "$name: device slice is arm64" sh -c "lipo -archs '$BUILD/frameworks/iphoneos/$name.framework/$name' | grep -qx arm64"
-        expect "$name: simulator slice is arm64 and x86_64" sh -c "lipo -archs '$BUILD/frameworks/iphonesimulator/$name.framework/$name' | grep -qx 'x86_64 arm64'"
+        if [ "$1" = ashell ]; then
+            # Some upstream releases have no x86_64 simulator slice.
+            expect "$name: simulator slice has arm64" sh -c "lipo -archs '$BUILD/frameworks/iphonesimulator/$name.framework/$name' | grep -qw arm64"
+        else
+            expect "$name: simulator slice is arm64 and x86_64" sh -c "lipo -archs '$BUILD/frameworks/iphonesimulator/$name.framework/$name' | grep -qx 'x86_64 arm64'"
+        fi
     done
+}
+
+# imports_resolve BINARY LIBRARY LIBRARY_BINARY: every symbol BINARY imports from LIBRARY is
+# exported by LIBRARY_BINARY (an ABI check of a prebuilt binary against our build).
+imports_resolve() {
+    local missing
+    missing=$(comm -23 <(nm -m -u "$1" | awk -v lib="(from $2)" 'index($0, lib) { print $(NF - 2) }' | sort -u) \
+        <(nm -gUj "$3" | sort -u)) || return 1
+    [ -z "$missing" ] || { printf 'missing from %s: %s\n' "$2" "$missing" >&2; return 1; }
 }
 
 links() { # links BINARY FRAMEWORK...: BINARY loads each @rpath/FRAMEWORK.framework
@@ -1159,6 +1287,7 @@ check_no_progname() {
 log "Work directory: $WORK"
 selected() { [ -z "$ONLY" ] || case " $ONLY " in *" $1 "*) true ;; *) false ;; esac; }
 selected prebuilt && prepare_prebuilt
+selected ashell && prepare_ashell
 selected openssl && build_openssl
 selected libssh2 && build_libssh2
 selected curl && build_curl
