@@ -323,12 +323,15 @@ parses or rewrites a line. Around the line it adds only:
 - `trap 'printf %s "$PWD" > RECORD' EXIT`: where the line ended. ios_system gives every
   "process" its own working directory and puts the previous one back when it ends, so a
   `cd` would not outlive dash; the app reads the record and starts the next line there.
-- `sh() { dash "$@"; }` (see Commands).
 
 `HOME` is the app container (`NSHomeDirectory()`), as in a-Shell: `~/Documents` is the
 Files folder, `~/Library` is hidden. `TMPDIR` is the container's `tmp`. The model and the
 terminal start in `~/Documents/workspace`. SSH keys, `known_hosts` and `.vimrc` therefore
-live in `~/.ssh` and `~/.vimrc`, not in the workspace.
+live in `~/.ssh` and `~/.vimrc`, not in the workspace. Earlier versions had `HOME` in
+`Documents/workspace`: at the first launch after the update, `SSHHomeMigration` moves what
+`Documents/workspace/.ssh` holds into `~/.ssh`, once (a later file there is the workspace's,
+not a key of the user's). It replaces nothing `~/.ssh` already has, leaves what it does not
+move where it was, and sets 0700 on folders and 0600 on files.
 
 `PATH` is, in this order: `DuskCode.app/bin`, `~/Library/bin`, `~/Documents/bin`. It never
 holds `.`, the working directory or a relative entry. `DuskCode.app/bin` has a-Shell's

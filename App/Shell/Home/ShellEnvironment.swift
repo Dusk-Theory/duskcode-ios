@@ -25,6 +25,7 @@ extension IOSSystemShell {
     /// The environment every request starts from, after ios_system's initializeEnvironment().
     static func setLayout() {
         try? FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        SSHHomeMigration.runOnce()
         setenv("HOME", NSHomeDirectory(), 1)
         setenv("TMPDIR", FileManager.default.temporaryDirectory.path(percentEncoded: false), 1)
         setenv("LC_CTYPE", "UTF-8", 1)

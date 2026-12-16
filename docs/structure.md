@@ -93,8 +93,9 @@ App/                                       1
   Search/                                  3
   Settings/                               10
   Setup/                                   5
-  Shell/                                  12
-    Containment/                           4
+  Shell/                                  11
+    Containment/                           3
+    Home/                                  2
     Python/                                1
     SSH/                                   8
   Tasks/                                   1
@@ -232,8 +233,9 @@ App/                                       1
   оболочка до перезапуска приложения отказывает всем командам, а чат показывает уведомление,
   и ответ на запрос (`ShellReply`): если остановленная команда не вернула поток за 5 с,
   запрос и ждущие очереди отвечают сразу, а не висят за ней.
-  Там же то, что сборка dash из a-Shell не делает сама (`DashRuntime`): остановка строки и
-  закрытие копий дескрипторов, которые dash теряет при перенаправлении.
+  `Shell/Home/` — домашняя папка оболочки: `ShellEnvironment` — HOME, PATH и остальное
+  окружение по образцу a-Shell; `SSHHomeMigration` — однократный перенос ключей и
+  known_hosts из `Documents/workspace/.ssh` в `~/.ssh` при первом запуске после обновления.
   `Shell/Python/` — окружение и остановка команды `python3`; сам интерпретатор — фреймворк
   `python3_ios` (`scripts/python/`, `Packages/IOSSystem/NATIVE.md`).
   `Shell/SSH/` — точки входа `ssh`, `scp` и `sftp` (`SSHClients`): ставят параметры проверки
