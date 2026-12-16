@@ -41,6 +41,18 @@ private enum Legacy {
 }
 
 @Suite struct CommandPolicyRules {
+    @Test func oneApprovalCoversTheCommandAndItsOutputOnlyInTheRightTurn() {
+        for mode in modes {
+            let policy = CommandPolicy(mode: mode)
+            let current = CommandFacts(markedForReview: true, matchesTurn: true)
+            let stale = CommandFacts(markedForReview: false, matchesTurn: false)
+            #expect(policy.admit(current, approved: true) == .allow)
+            #expect(policy.share(approved: true) == .allow)
+            #expect(policy.admit(stale, approved: true) == .review)
+            #expect(policy.admit(current) == .ask)
+        }
+    }
+
     @Test func askModeRunsNothingByItself() {
         let policy = CommandPolicy(mode: .ask)
         for marked in bools {

@@ -65,6 +65,20 @@ private let snapshot = Snapshot(
     #expect(DuskError.window(8192).name == "dusk.window")
 }
 
+@Test func commandRootFollowsTheRunningChatEvenWhenTheUserMovesAway() {
+    var s = snapshot
+    s.chats[0].folder = "chats/15_12_2026"
+    s.chats[1].folder = "chats/15_12_2026-1"
+    s.chats += [Chat(id: -1, title: "", folder: "/temporary"), Chat(id: 3, title: "Legacy")]
+    #expect(s.root == "demo")
+    #expect(s.root(for: 1) == "chats/15_12_2026-1")
+    #expect(s.root(for: -1) == "")
+    #expect(s.root(for: 3) == "")
+    #expect(s.root(for: 4) == nil)
+    s.projects = []
+    #expect(s.root(for: 2) == nil)
+}
+
 @Test func progressAndReceiptMergeLikeTheKotlinBridge() {
     let next = Command(id: 13, text: "pwd", server: "s", timeout: 30)
     let progressed = snapshot.applying(TurnProgress(chat: 2, live: 42, partial: "hello", elapsed: 300, command: next))

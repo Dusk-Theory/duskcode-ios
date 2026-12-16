@@ -107,14 +107,14 @@ struct CodeCard: View, Equatable {
         .background(Dusk.panel)
         .clipShape(shape)
         .overlay(shape.strokeBorder(Dusk.line, lineWidth: 1))
-        .alert(uiString("run_question", table: .terminal), isPresented: $confirm) {
+        .alert(uiString("run_block_question", table: .chat), isPresented: $confirm) {
             Button(uiString("cancel", table: .common), role: .cancel) {}
             Button(uiString("run", table: .common)) {
                 Haptics.play(.success)
                 run(code)
             }
         } message: {
-            Text([shellName, project?.path, "", code, "", uiString("review_command", table: .terminal)]
+            Text([shellName, project?.path, "", code, "", uiString("run_block_hint", table: .chat)]
                 .compactMap { $0 }.joined(separator: "\n"))
         }
     }

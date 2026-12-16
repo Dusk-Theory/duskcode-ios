@@ -1208,6 +1208,40 @@
         }
       }
     },
+    "run_block_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This code can change files or use the network. Duskcode shows the output here and does not send it to the model automatically."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Код может изменить файлы или обратиться к сети. Duskcode покажет вывод здесь и не отправит его модели автоматически."
+          }
+        }
+      }
+    },
+    "run_block_question" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run this code on your device?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запустить код на устройстве?"
+          }
+        }
+      }
+    },
     "search" : {
       "extractionState" : "manual",
       "localizations" : {

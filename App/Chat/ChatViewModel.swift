@@ -143,6 +143,13 @@ final class ChatViewModel {
         }
     }
 
+    /// A single confirmation covers the pending command and its result.
+    func approveCommand(_ command: Command) {
+        guard let state else { return }
+        commands.approve(command, in: state)
+        reevaluate()
+    }
+
     /// Continue after a checkpoint or repeat pause (the views' replacement for
     /// `commands.resume`).
     func resume(_ command: Command) {
@@ -277,9 +284,8 @@ final class ChatViewModel {
     // MARK: Requests
 
     private func exchange(_ request: Request) async throws -> Snapshot {
-        guard case var .toolResult(result) = request else { return try await engine.execute(request) }
+        guard case let .toolResult(result) = request else { return try await engine.execute(request) }
         guard let state else { throw DuskError.notOpen }
-        if let reviewed = console.reviewed, reviewed.id == result.id { result.report = reviewed.execution.report }
         return state.applying(try await engine.submit(result))
     }
 
@@ -316,7 +322,7 @@ final class ChatViewModel {
             show(try await exchange(.toolResult(result)))
         } catch is CancellationError {
         } catch {
-            commands.requireReview(next.command)
+            commands.submissionFailed(result)
             self.error = Self.message(error) ?? uiString("output_failed", table: .terminal)
         }
     }

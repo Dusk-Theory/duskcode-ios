@@ -74,9 +74,16 @@ extension Snapshot {
 
     /// Project of the active chat.
     public var project: Project? { project(for: active) }
-    /// Where the active chat's commands run: its project's path, else its session folder,
-    /// else "" (the workspace).
-    public var root: String { project?.path ?? chats.first { $0.id == active }?.folder ?? "" }
+    /// Where the turn starts commands, even when another chat is on screen. Only saved
+    /// session folders are in the workspace. A missing chat or project has no known root.
+    public func root(for id: Int64) -> String? {
+        guard let chat = chats.first(where: { $0.id == id }) else { return nil }
+        if let project = chat.project { return projects.first { $0.id == project }?.path }
+        return chat.temporary ? "" : chat.folder ?? ""
+    }
+
+    /// Where the active chat's commands run, defaulting to the workspace.
+    public var root: String { root(for: active) ?? "" }
     /// The active chat lives in memory only.
     public var temporary: Bool { active < 0 }
 }

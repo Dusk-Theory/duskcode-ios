@@ -47,9 +47,12 @@ final class CommandGate {
     private(set) var mode: CommandMode
     private(set) var pause: CommandPause?
     private var manual: Int64?
+    private var approved: Command?
+    private var undelivered: ToolResult?
+    private var withheld: Int64?
     @ObservationIgnored private var started: Int64?
-    @ObservationIgnored private var submitted: Int64?
-    @ObservationIgnored private var stopping = false
+    private var submitted: Int64?
+    private var stopping = false
     @ObservationIgnored private var extended = false
     @ObservationIgnored private var lastOutcome: CommandOutcome?
     @ObservationIgnored private var checked: Int64?
@@ -113,13 +116,13 @@ final class CommandGate {
         }
     }
 
-    /// Run the model's command in the built-in shell. False for an unattended turn's
-    /// command, which never runs.
-    @discardableResult
-    func start(_ command: Command) -> Bool {
-        guard !command.unattended else { return false }
-        console.run(command.text, seconds: command.timeout, request: command)
-        return true
+    /// A tap authorizes one pending command and its output. `update` still checks the
+    /// turn and the protected paths before starting the shell.
+    func approve(_ command: Command, in s: Snapshot) {
+        guard s.generating != nil, s.command == command, command.isTerminal, needsApproval(command),
+              !console.busy, submitted != command.id, result(for: command) == nil, pause == nil else { return }
+        approved = command
+        manual = nil
     }
 
     /// What the model reads for a refused command.
@@ -135,19 +138,32 @@ final class CommandGate {
 
     func stop() {
         pause = nil
+        approved = nil
         stopping = true
         console.cancelTool()
     }
 
-    func requireReview(_ command: Command?) {
-        manual = command?.id
+    /// Retry the exact failed reply. It may be a refusal without a shell execution.
+    func submissionFailed(_ result: ToolResult) {
+        guard submitted == result.id else { return }
+        approved = nil
+        undelivered = result
+        manual = result.id
+    }
+
+    func result(for command: Command) -> ToolResult? {
+        if let undelivered, undelivered.id == command.id { return undelivered }
+        guard withheld != command.id else { return nil }
+        guard let (id, execution) = console.reviewed, id == command.id else { return nil }
+        return ToolResult(id: id, output: execution.output, report: execution.report)
     }
 
     /// The user must act on this command: approve it, or approve sending its output. A
     /// native tool call waits for the user when `ToolGate` asks in the chat's mode.
     func needsApproval(_ command: Command) -> Bool {
         // Nobody is there to approve: `update` refuses it instead.
-        if command.unattended { return false }
+        if command.unattended || stopping || approved == command { return false }
+        if (submitted == command.id || withheld == command.id) && manual != command.id { return false }
         guard command.isTerminal else { return toolDecision(command) == .ask }
         return policy(command).needsApproval(markedForReview: manual == command.id, hasResult: console.reviewed?.id == command.id)
     }
@@ -183,10 +199,15 @@ final class CommandGate {
             stopping = false
             extended = false
             started = nil
+            approved = nil
+            undelivered = nil
+            withheld = nil
+            manual = nil
             lastOutcome = nil
             checked = nil
             repeats = 0
             pause = nil
+            return nil
         }
         guard let command = s.command else { return nil }
         if stopping || submitted == command.id { return nil }
@@ -208,30 +229,45 @@ final class CommandGate {
             return ToolResult(id: command.id, output: Self.sshRefusal)
         }
         let policy = policy(command)
-        let project = s.project(for: s.generating)
+        let consent = approved == command
         let server = command.server == s.settings.endpoint || s.settings.profiles.contains { $0.endpoint == command.server }
-        let matchesTurn = s.remote && s.settings.terminalTool && s.generating != nil && server
-            && command.root == (project?.path ?? "")
-        switch policy.admit(CommandFacts(markedForReview: manual == command.id, matchesTurn: matchesTurn)) {
-        case .allow: break
-        case .ask: return nil
-        case .review:
-            requireReview(command)
-            return nil
+        let matchesTurn = s.remote && s.settings.terminalTool && server && command.root == s.generating.flatMap(s.root(for:))
+        // Losing access after launch cannot undo the command. Keep the turn waiting for
+        // the shell and withhold this result even if access returns before it finishes.
+        if started == command.id && !matchesTurn { withheld = command.id }
+        if withheld == command.id {
+            guard !console.runningTool else { return nil }
+            submitted = command.id
+            let status = console.reviewed?.id == command.id ? "finished" : "was interrupted"
+            return ToolResult(id: command.id, output: "The command \(status). Duskcode withheld its output because access changed.")
         }
-        checkpoint(command, steps: s.settings.steps)
+        let facts = CommandFacts(markedForReview: manual == command.id, matchesTurn: matchesTurn)
+        switch policy.admit(facts, approved: consent) {
+        case .allow:
+            if !consent { checkpoint(command, steps: s.settings.steps) }
+        case .ask where matchesTurn: return nil
+        case .ask, .review:
+            // A stale request must never run in a different folder or receive its output.
+            submitted = command.id
+            return ToolResult(id: command.id, output: "Refused by Duskcode: the command no longer matches the running turn.")
+        }
         if pause != nil { return nil }
         if started != command.id {
             if console.busy { return nil }
-            if start(command) { started = command.id }
+            started = command.id
+            console.run(command.text, seconds: command.timeout, request: command)
             return nil
         }
-        guard let result = console.reviewed.flatMap({ $0.id == command.id ? $0.execution : nil }) else {
-            if !console.busy { requireReview(command) }
+        guard let result = result(for: command) else {
+            if !console.busy {
+                started = nil
+                approved = nil
+                manual = command.id
+            }
             return nil
         }
-        guard policy.share() == .allow else { return nil }
+        guard policy.share(approved: consent) == .allow else { return nil }
         submitted = command.id
-        return ToolResult(id: command.id, output: result.output)
+        return result
     }
 }

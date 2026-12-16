@@ -41,13 +41,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Confirm each command and review its output before sharing."
+            "value" : "Approve each command once. Its output goes to the agent automatically."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Подтверждать запуск команды и отправку результата."
+            "value" : "Подтверждать каждую команду один раз. Результат автоматически получит агент."
           }
         }
       }
@@ -912,13 +912,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This command could modify files or access the network. Only run commands you understand."
+            "value" : "This command can change files or use the network. Its output, including any secrets, will go to the server above automatically."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Команда может изменить файлы или обратиться к сети. Запускайте только понятные команды."
+            "value" : "Команда может изменить файлы или обратиться к сети. Весь вывод, включая возможные секреты, автоматически отправится на указанный выше сервер."
           }
         }
       }
@@ -963,13 +963,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Run command?"
+            "value" : "Run command and send output?"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Запустить команду?"
+            "value" : "Запустить команду и отправить результат?"
           }
         }
       }

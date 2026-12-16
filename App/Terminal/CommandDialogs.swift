@@ -48,23 +48,23 @@ private struct DialogCard<Content: View>: View {
     }
 }
 
-/// Shown while `vm.commands.needsApproval(cmd)`: approve and run the command, review the
-/// output (`vm.console.reviewed`), then send it with `vm.execute(.toolResult(…))`, or stop.
+/// Approve a command and its output together. Auto-run and failed submissions show
+/// the completed result for review instead.
 struct Approval: View {
     let cmd: Command
     let vm: ChatViewModel
 
     var body: some View {
         let console = vm.console
-        let result = console.reviewed.flatMap { $0.id == cmd.id ? $0.execution : nil }
+        let result = vm.commands.result(for: cmd)
         DialogCard(
             title: uiString(result == nil ? "run_question" : "send_question", table: .terminal),
             dismiss: (uiString("end_request", table: .terminal), { vm.execute(.stop) }),
             confirm: (console.busy ? uiString("running", table: .common) : uiString(result == nil ? "run" : "send", table: .common), !console.busy, {
                 if let result {
-                    vm.execute(.toolResult(ToolResult(id: cmd.id, output: result.output)))
+                    vm.execute(.toolResult(result))
                 } else {
-                    vm.commands.start(cmd)
+                    vm.approveCommand(cmd)
                 }
             })
         ) {
@@ -77,7 +77,7 @@ struct Approval: View {
             if let result {
                 Hint(uiString("review_output", table: .terminal))
                 Output(result.output)
-                if let changes = result.report.changes { ChangesPanel(changes: changes) }
+                if let changes = result.report?.changes { ChangesPanel(changes: changes) }
             } else {
                 Hint(uiString("review_command", table: .terminal))
             }

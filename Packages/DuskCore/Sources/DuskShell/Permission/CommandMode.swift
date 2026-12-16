@@ -3,7 +3,7 @@
 /// How much the user lets the model's commands run without asking. `allCases` goes from
 /// the strictest mode to the loosest; the raw value is what the app stores.
 public enum CommandMode: String, CaseIterable, Sendable {
-    /// Confirm each command and review its output.
+    /// Confirm each command and the automatic return of its output in one step.
     case ask
     /// Run automatically, ask before sharing output.
     case run

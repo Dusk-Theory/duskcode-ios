@@ -55,17 +55,16 @@ public struct CommandPolicy: Sendable, Equatable {
     /// The rules of `mode`.
     public init(mode: CommandMode) { self.mode = mode }
 
-    /// Before the command runs: run it automatically, leave it to the user, or mark it for
-    /// review. Automatic execution may still pause (`pause(step:stepLimit:extended:text:last:repeats:)`).
-    public func admit(_ facts: CommandFacts) -> CommandDecision {
-        if mode == .ask || facts.markedForReview { return .ask }
+    /// Approval covers just this command and its result. It cannot change which turn a
+    /// command belongs to. Automatic execution may still pause.
+    public func admit(_ facts: CommandFacts, approved: Bool = false) -> CommandDecision {
+        if !approved && (mode == .ask || facts.markedForReview) { return .ask }
         return facts.matchesTurn ? .allow : .review
     }
 
-    /// After the command ran automatically: send its output to the model, or let the user
-    /// review it first.
-    public func share() -> CommandDecision {
-        mode == .bypass ? .allow : .ask
+    /// Only Auto-run asks after running a command automatically.
+    public func share(approved: Bool = false) -> CommandDecision {
+        approved || mode == .bypass ? .allow : .ask
     }
 
     /// The user must act on the command: approve it, or approve sending its output.
