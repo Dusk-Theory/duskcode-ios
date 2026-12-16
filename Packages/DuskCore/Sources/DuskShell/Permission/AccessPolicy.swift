@@ -9,8 +9,8 @@ import Foundation
 /// the app process. The guard refuses what plainly reaches the app's data (the container's
 /// `Library` folder, where Application Support, the database, saved prompts and caches
 /// live, named by its absolute path, and `dusk.db` anywhere) and, outside Full access, what
-/// decides which SSH hosts are trusted (`.ssh`); it reads the words the shell would see and
-/// the raw text, and treats a glob that could match those names the same. It is a guard
+/// decides which SSH hosts are trusted (`.ssh`); it reads the raw text and the text without
+/// quotes, and treats a glob that could match those names the same. It is a guard
 /// against mistakes and plain prompt injection, not a sandbox.
 public enum AccessPolicy {
     /// The chat's mode (a `CommandMode` raw value) when it chose one, else `global`.
@@ -23,9 +23,15 @@ public enum AccessPolicy {
     /// folder). A folder that is merely called library (`src/library`) is not the app's.
     /// With the shell's `home` and the command's working folder `pwd` (absolute paths),
     /// `~/../../Library` and `../../../Library` are seen for what they are too.
+    ///
+    /// A line that may change its folder or build its words at run time (`cd`, `pushd`,
+    /// `popd`, `eval`, `$(…)`, backticks) cannot be resolved from the text: there any word
+    /// with a `Library` component is refused, as before the paths were resolved.
     public static func touchesAppData(_ command: String, library: [String] = containerLibrary,
                                       home: String = "~", pwd: String = ".") -> Bool {
-        if parts(of: command).contains(where: { matches($0, appData) || $0.hasPrefix("dusk.db") }) { return true }
+        let parts = parts(of: command)
+        if parts.contains(where: { matches($0, appData) || $0.hasPrefix("dusk.db") }) { return true }
+        if movesOrExpands(command) { return parts.contains { matches($0, ["library"]) } }
         let roots = library.map(components(ofPath:)).filter { !$0.isEmpty }
         return paths(of: command, home: home, pwd: pwd).contains { path in roots.contains { within(path, $0) } }
     }
@@ -51,19 +57,42 @@ public enum AccessPolicy {
 
     private static let appData = ["dusk.db", "dusk.db-wal", "dusk.db-shm", "dusk.db-journal"]
 
-    /// Words of the raw text and of what the shell would see that may be absolute paths.
-    /// Relative words are taken from `pwd` when it is absolute.
+    /// The line changes the working folder or runs text it builds, so a relative path in it
+    /// means nothing without running it.
+    private static func movesOrExpands(_ command: String) -> Bool {
+        if command.contains("$(") || command.contains("`") { return true }
+        let words = command.lowercased().components(separatedBy: wordBreaks)
+        return words.contains { ["cd", "pushd", "popd", "eval"].contains($0) }
+    }
+
+    /// Characters that end a shell word, `/` aside.
+    private static let wordBreaks = CharacterSet(charactersIn: " \t\n'\"`;|&()<>=,{}!").union(.whitespacesAndNewlines)
+
+    /// The raw line and the same line with quotes and backslashes removed, so `L"ibrary"`
+    /// and `Application\ Support` read as the shell would read them.
+    private static func readings(of command: String) -> [String] {
+        [command, command.filter { !"'\"\\".contains($0) }]
+    }
+
+    /// Words of the line that may be paths, made absolute: a leading `~`, `$HOME` and
+    /// `${HOME}` become `home`, and relative words are taken from `pwd` when it is absolute.
     private static func paths(of command: String, home: String, pwd: String) -> [[String]] {
-        let separators = CharacterSet(charactersIn: " \t\n'\"`;|&()<>=$,:{}").union(.whitespacesAndNewlines)
-        var words = command.components(separatedBy: separators)
-        for step in ShellScript.steps(command) {
-            words += ShellScript.words(step.text, home: home, pwd: pwd, status: 0).map(\.text)
-        }
         let relative = pwd.hasPrefix("/") ? pwd + "/" : nil
-        return words.compactMap { word in
-            if word.hasPrefix("/") { return word }
-            return word.isEmpty ? nil : relative.map { $0 + word }
-        }.map(components(ofPath:))
+        var paths: [String] = []
+        for reading in readings(of: command) {
+            let expanded = reading.replacingOccurrences(of: "${HOME}", with: home)
+                .replacingOccurrences(of: "$HOME", with: home)
+            for word in expanded.components(separatedBy: wordBreaks.union(CharacterSet(charactersIn: "$:"))) {
+                if word.hasPrefix("/") {
+                    paths.append(word)
+                } else if word == "~" || word.hasPrefix("~/") {
+                    paths.append(home + word.dropFirst())
+                } else if !word.isEmpty, let relative {
+                    paths.append(relative + word)
+                }
+            }
+        }
+        return paths.filter { $0.hasPrefix("/") }.map(components(ofPath:))
     }
 
     /// The lowercased components of an absolute path, `.` dropped and `..` applied.
@@ -83,15 +112,9 @@ public enum AccessPolicy {
         }
     }
 
-    /// The parts of the raw text and of the words the shell would see.
+    /// The parts of the raw line and of the line read without quotes.
     private static func parts(of command: String) -> [String] {
-        var parts = components(of: command)
-        for step in ShellScript.steps(command) {
-            for word in ShellScript.words(step.text, home: "~", pwd: ".", status: 0) {
-                parts += components(of: word.text)
-            }
-        }
-        return parts
+        readings(of: command).flatMap(components(of:))
     }
 
     /// Path components and words of `text`, lowercased, split at `/` and at characters
