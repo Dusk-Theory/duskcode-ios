@@ -111,7 +111,7 @@ private final class Recorder: Sendable {
     #expect(throws: DuskError.unknownTool) { try OpenAIProvider.commandText(nil) }
     #expect(throws: DuskError.missingCommand) { try OpenAIProvider.commandText(call(#"{"cmd":"ls"}"#)) }
     #expect(throws: DuskError.invalidCommand) { try OpenAIProvider.commandText(call("{")) }
-    for bad in ["   ", "ls\u{7}", "ls\r", "echo \u{202E}x", "a\u{200B}b", String(repeating: "x", count: 8193)] {
+    for bad in ["   ", "ls\u{7}", "ls\r", "echo \u{202E}x", "a\u{200B}b", String(repeating: "x", count: Limits.command + 1)] {
         #expect(throws: DuskError.invalidCommand) { try OpenAIProvider.commandText(call(JSON.string(["command": bad]))) }
     }
 }

@@ -1,15 +1,18 @@
 // One command line in flight: its output as it streams, why it was stopped, and the kill
-// switch. `stop` ends the whole run (Stop, time limit, output limit) and repeats ios_kill()
+// switch. Output never stops a command: the terminal gets every byte, the result keeps a
+// bounded head and tail (`OutputWindow`), and the text for the model is an excerpt of
+// `limit` characters. `stop` ends the whole run (Stop, time limit) and repeats ios_kill()
 // until it is over; `interrupt` is Ctrl-C at the terminal: one SIGINT for the program
 // running now (a REPL with its own handler keeps running) and no further commands of the
 // line, as an interactive shell does. The kill itself (ios_kill) comes from IOSSystemShell.
 // A run still going `stuckAfter` a stop is stuck (`onStuck`): its thread ignores the kill, and
 // the shell's queue would wait for it for good.
+import DuskShell
 import Foundation
 
 final class ShellRun: @unchecked Sendable {
     enum Stream { case stdout, stderr }
-    enum Reason { case cancelled, timeout, capped }
+    enum Reason { case cancelled, timeout }
 
     private let lock = NSLock()
     private let limit: Int
@@ -21,10 +24,9 @@ final class ShellRun: @unchecked Sendable {
     private let stuckAfter: DispatchTimeInterval
     private let onStuck: @Sendable (ShellRun) -> Void
     private var watchdog: DispatchWorkItem?
-    private var stdout = Data()
-    private var stderr = Data()
-    private var merged = Data()
-    private var capped: String?
+    private var stdout = OutputWindow()
+    private var stderr = OutputWindow()
+    private var merged = OutputWindow()
     private var active = false
     private var killer: DispatchSourceTimer?
     private var _reason: Reason?
@@ -32,6 +34,8 @@ final class ShellRun: @unchecked Sendable {
     private var _stoppedAt: DispatchTime?
     /// Notices from the shell, after the output (`note`).
     private var notes = ""
+    /// The output so far ends with a newline.
+    private var endsLine = false
 
     init(limit: Int, keeps: Bool = true, events: @escaping ShellEvents = { _ in },
          kill: @escaping @Sendable () -> Void = {},
@@ -113,35 +117,22 @@ final class ShellRun: @unchecked Sendable {
     }
 
     func append(_ data: Data, to stream: Stream) {
-        guard keeps else {
-            events(.output(data))
-            return
-        }
-        var overflow = false
-        let kept: Bool = lock.withLock {
-            guard capped == nil else { return false }
-            if stream == .stdout { stdout.append(data) } else { stderr.append(data) }
-            merged.append(data)
-            // Characters, as on Android; bytes are a cheap lower bound to check first.
-            if merged.count > limit {
-                let text = String(decoding: merged, as: UTF8.self)
-                if text.count > limit {
-                    capped = String(text.prefix(limit))
-                    overflow = true
-                }
+        if keeps {
+            lock.withLock {
+                if stream == .stdout { stdout.append(data) } else { stderr.append(data) }
+                merged.append(data)
+                endsLine = data.last == 0x0A
             }
-            return true
         }
-        if kept { events(.output(data)) }
-        if overflow { stop(.capped) }
+        events(.output(data))
     }
 
     /// A notice from the shell itself (`TerminalText.alert`): shown after the output as it
     /// streams, on a line of its own, and kept at the end of the result whatever stopped the
-    /// run, the output limit included.
+    /// run.
     func note(_ text: String) {
         let line = lock.withLock {
-            let line = (merged.last.map { $0 != 0x0A } ?? false) && notes.isEmpty ? "\n" + text : text
+            let line = merged.keptBytes > 0 && !endsLine && notes.isEmpty ? "\n" + text : text
             notes += line
             return line
         }
@@ -150,15 +141,13 @@ final class ShellRun: @unchecked Sendable {
 
     func output(status: Int32, elapsed: Int64) -> ShellOutput {
         lock.withLock {
-            let out = String(decoding: stdout, as: UTF8.self)
-            let err = String(decoding: stderr, as: UTF8.self) + notes
-            let text = String(decoding: merged, as: UTF8.self)
+            let omitted = { (count: Int) in uiString("output_omitted", table: .terminal, uiNumber(count)) }
+            let out = stdout.text(marker: omitted)
+            let err = stderr.text(marker: omitted) + notes
+            let text = merged.excerpt(limit: limit, marker: omitted)
             var output = switch _reason {
             case .timeout:
                 ShellOutput(stdout: out, stderr: err, text: uiString("timed_out", table: .terminal, text), code: nil, elapsed: elapsed)
-            case .capped:
-                ShellOutput(stdout: out, stderr: err, text: uiString("output_capped", table: .terminal, capped ?? text),
-                            code: nil, elapsed: elapsed)
             case .cancelled, .none:
                 ShellOutput(stdout: out, stderr: err, text: text, code: status, elapsed: elapsed)
             }

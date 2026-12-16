@@ -734,23 +734,6 @@
         }
       }
     },
-    "output_capped" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@\n[Output limit reached. Stopped.]"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@\n[Лимит вывода, остановлено]"
-          }
-        }
-      }
-    },
     "output_failed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -764,6 +747,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не удалось передать вывод"
+          }
+        }
+      }
+    },
+    "output_omitted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n[… %1$@ characters omitted …]\n"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n[… пропущено символов: %1$@ …]\n"
           }
         }
       }

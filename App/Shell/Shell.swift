@@ -9,7 +9,8 @@ struct ShellRequest: Sendable, Equatable {
     var cwd: URL?
     /// Seconds before the command is killed.
     var timeout: Int
-    /// Most UTF-8 bytes of output kept; beyond it the command is stopped.
+    /// Most characters of output in the result's text: longer output is shortened to its
+    /// head and tail (`OutputWindow`). The command is never stopped for its output.
     var outputLimit: Int = 32768
     /// Ask programs for colour (`CLICOLOR`, `TERM`): only for the user's own runs, whose
     /// output the terminal draws. The model always gets plain text.
@@ -50,7 +51,7 @@ struct ShellOutput: Sendable, Equatable {
     var stderr: String
     /// stdout and stderr in the order they arrived (what the user and the model read).
     var text: String
-    /// Exit status; nil when the command timed out, hit the output limit or never started.
+    /// Exit status; nil when the command timed out or never started.
     var code: Int32?
     /// Wall time in milliseconds.
     var elapsed: Int64
