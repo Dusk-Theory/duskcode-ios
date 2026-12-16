@@ -102,6 +102,11 @@ targets:
       - name: Install Python
         script: '"$SRCROOT/scripts/python/install-python.sh"'
         basedOnDependencyAnalysis: false
+      # a-Shell's bin, Perl and man folders (scripts/build-ashell.sh), where its scripts
+      # look for them through $APPDIR.
+      - name: Install a-Shell resources
+        script: '"$SRCROOT/scripts/ashell/install-ashell.sh"'
+        basedOnDependencyAnalysis: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.duskcode.ios

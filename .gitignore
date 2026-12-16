@@ -19,3 +19,6 @@ Packages/IOSSystem/Frameworks
 
 # Python built by scripts/build-python.sh
 Packages/IOSSystem/Python
+
+# a-Shell resources fetched by scripts/build-ashell.sh
+Packages/IOSSystem/AShell/build
