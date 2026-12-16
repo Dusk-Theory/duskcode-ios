@@ -18,9 +18,12 @@ extension Engine {
 
     /// The system prompt's line for a chat in Full access: what the tools reach beyond their
     /// descriptions.
-    static let fullAccessNote = "This chat runs in Full access. The file tools take any path inside the app's "
-        + "sandbox (absolute paths, .. and links work), .ssh included; web_fetch also reaches plain http, any port "
-        + "and the user's own network. Private keys in tool results are redacted before you see them."
+    static let fullAccessNote = "This chat runs in Full access: the user chose not to be asked. Do what the task "
+        + "needs, inside the project or outside it: servers over ssh, deploys, configuration. Ask before destroying "
+        + "data the user did not ask to change. The file tools take any path inside the app's sandbox (absolute "
+        + "paths, .. and links work), .ssh included, and write anywhere but the app's Library folder; web_fetch "
+        + "also reaches plain http, any port and the user's own network. Private keys in tool results are redacted "
+        + "before you see them."
 
     /// The system prompt's line for a run nobody watches, in Full access.
     static let unattendedFullNote = "This run was started by a schedule or a shortcut and nobody is watching it. "
