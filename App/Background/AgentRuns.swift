@@ -151,7 +151,7 @@ final class AgentRuns {
             return
         }
         shown = text
-        post(Self.progressNotice, text, run: run.id, level: run.waiting ? .active : .passive)
+        UNUserNotificationCenter.current().add(Self.notification(text, run: run))
     }
 
     private func hold(_ id: String) {
@@ -256,20 +256,24 @@ final class AgentRuns {
     private func notify(_ text: String) {
         guard !visible else { return }
         withdraw(Self.progressNotice)
-        post(Self.resultNotice, text, run: nil, level: .active)
+        UNUserNotificationCenter.current().add(Self.notification(text, run: nil))
     }
 
-    private func post(_ identifier: String, _ text: String, run: String?, level: UNNotificationInterruptionLevel) {
+    /// Ask iOS to sound only when the agent needs the user or has finished (no run).
+    /// Routine progress replaces the previous notice silently.
+    static func notification(_ text: String, run: RunProgress?) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = uiString("agent_channel", table: .background)
         content.body = text
         content.threadIdentifier = "agent"
-        content.interruptionLevel = level
+        let alert = run?.waiting ?? true
+        content.interruptionLevel = alert ? .active : .passive
+        if alert { content.sound = .default }
         if let run {
             content.categoryIdentifier = Self.category
-            content.userInfo = ["run": run]
+            content.userInfo = ["run": run.id]
         }
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
+        return UNNotificationRequest(identifier: run == nil ? resultNotice : progressNotice, content: content, trigger: nil)
     }
 
     private func withdraw(_ identifier: String) {
