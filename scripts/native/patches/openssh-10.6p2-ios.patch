@@ -8,14 +8,13 @@ Duskcode: the OpenSSH clients as threads of the app (ios_program.c, ios_program.
   openssh/spawn_ssh.c) instead of fork() and execvp(). Every other fork() fails closed
   (ios_program.h): local copies through cp, `sftp !command`, ProxyCommand, LocalCommand,
   `Match exec`, KnownHostsCommand, ssh-askpass.
-- readpass.c, ssh.c, sshconnect.c: read_passphrase() asks the app first (dusk_ssh_prompt(),
-  found in the app with dlsym): a password, passphrase, keyboard-interactive answer or
-  confirmation goes from a sheet straight into the run, never through its streams. The app
-  gets the client's entry point (ios_program.c), the user, host and port (ssh.c), whether
-  the host key was learned in this run and its fingerprint (sshconnect.c), and whether the
-  question is ssh's own yes/no (confirm(), ask_permission()). A cancelled, declined or
-  refused question ends the run, and so does a missing dusk_ssh_prompt (no fallback to the
-  tty); an unattended run reads the tty as upstream does.
+- readconf.c: StrictHostKeyChecking defaults to accept-new (a new host is recorded, a changed
+  key refused); a config file or -o on the command line still sets it.
+- readpass.c, sshconnect.c: read_passphrase() has no /dev/tty and no ssh-askpass. It answers
+  with SSHPASS from the environment (sshpass, or SSHPASS=... before the command), "yes" to
+  ssh's own yes/no (confirm()); else it reads a line from the session's tty (the terminal's
+  keyboard for a typed line); else the run ends with how to pass the answer, never with an
+  empty password.
 
 --- a/log.c
 +++ b/log.c
@@ -208,225 +207,146 @@ Duskcode: the OpenSSH clients as threads of the app (ios_program.c, ios_program.
  	if ((sshpid = fork()) == -1)
  		fatal("fork: %s", strerror(errno));
  	else if (sshpid == 0) {
+--- a/readconf.c
++++ b/readconf.c
+@@ -2909,7 +2909,12 @@
+ 	if (options->check_host_ip == -1)
+ 		options->check_host_ip = 0;
+ 	if (options->strict_host_key_checking == -1)
++#ifdef DUSK_IOS
++		/* The app's default: a new host is recorded, a changed key refused. */
++		options->strict_host_key_checking = SSH_STRICT_HOSTKEY_NEW;
++#else
+ 		options->strict_host_key_checking = SSH_STRICT_HOSTKEY_ASK;
++#endif
+ 	if (options->compression == -1)
+ 		options->compression = 0;
+ 	if (options->tcp_keep_alive == -1)
 --- a/readpass.c
 +++ b/readpass.c
-@@ -110,7 +110,118 @@
+@@ -109,7 +109,100 @@
+ 
  /* private/internal read_passphrase flags */
  #define RP_ASK_PERMISSION	0x8000 /* pass hint to askpass for confirm UI */
- 
++
 +#ifdef DUSK_IOS
-+#include <dlfcn.h>
 +#include <pthread.h>
 +
- /*
-+ * The app asks the user: dusk_ssh_prompt() in the app's executable or a library
-+ * it links (App/Shell/SSH/SSHPromptBridge.swift; a debug build keeps the app's
-+ * code in DuskCode.debug.dylib) shows the question in a sheet and waits for the
-+ * answer, which it writes into `answer` and nowhere else. `program` is the
-+ * client's entry point (ios_program.c), which no argument can change; user, host
-+ * and port are where ssh connects and `address` the numeric address it
-+ * reached (ssh.c), and `fingerprint` the host key this run learned just now
-+ * (DUSK_PROMPT_NEW_HOST_KEY, sshconnect.c). It returns
-+ * DUSK_PROMPT_ANSWERED, DUSK_PROMPT_CANCELLED (the run was stopped, or nobody
-+ * answered in time), DUSK_PROMPT_DECLINED (the user said no, now or too often
-+ * before in the same turn), DUSK_PROMPT_KEYGEN_REFUSED (ssh-keygen asks only at
-+ * the user's own terminal) or DUSK_PROMPT_NOBODY (an unattended run:
-+ * read_passphrase() goes on as upstream, with /dev/null as the tty). Without the
-+ * app's function nothing is asked and nothing is read from the tty.
++/*
++ * The app has neither /dev/tty nor ssh-askpass. Every password, passphrase,
++ * keyboard-interactive answer and yes/no of ssh, scp, sftp and ssh-keygen is
++ * answered here, in order:
++ *
++ *   1. SSHPASS in the environment (`sshpass -p`, or `SSHPASS=... ssh ...`):
++ *      the answer to every prompt, and "yes" to ssh's own yes/no;
++ *   2. otherwise a line from the session's tty: the terminal's keyboard for a
++ *      line typed at the prompt (ios_opentty() hands the keys to this run, raw,
++ *      so nothing is echoed unless the prompt asks for it);
++ *   3. otherwise (the tty is /dev/null or at its end) the run ends with a
++ *      message that says how to pass the answer, rather than sending an empty
++ *      password. A prompt that allows EOF gets NULL, as upstream.
 + */
-+#define DUSK_RP_CONFIRM		0x4000	/* ssh's own yes/no (sshconnect.c) */
-+#define DUSK_PROMPT_CONFIRM	0x2
-+#define DUSK_PROMPT_NEW_HOST_KEY	0x4
-+#define DUSK_PROMPT_ANSWERED	0
-+#define DUSK_PROMPT_CANCELLED	1
-+#define DUSK_PROMPT_NOBODY	2
-+#define DUSK_PROMPT_DECLINED	3
-+#define DUSK_PROMPT_KEYGEN_REFUSED	4
-+typedef int dusk_prompt_fn(const char *program, const char *user,
-+    const char *host, int port, const char *address, const char *fingerprint,
-+    const char *prompt, int flags, char *answer, size_t size);
++#define DUSK_RP_CONFIRM	0x4000	/* ssh's own yes/no (sshconnect.c confirm()) */
++#define DUSK_NO_ANSWER	"no answer: nothing to read it from. Set SSHPASS " \
++	"or use sshpass -p PASSWORD (sshpass -e, sshpass -f FILE)"
 +
-+/* The entry point of this framework (ios_program.c). */
-+extern const char dusk_program_entry[];
++extern int ios_opentty(void);
++extern void ios_closetty(void);
 +
-+/* Where this run connects and what it learned of the host; set by ssh.c and
-+ * sshconnect.c, fresh for every run (ios_program.c restores the data). */
-+char dusk_prompt_user[256];
-+char dusk_prompt_host[1025];
-+char dusk_prompt_address[128];
-+int dusk_prompt_port;
-+int dusk_prompt_host_key_new;
-+char dusk_prompt_fingerprint[128];
-+
-+/* The app's answer to one question; *result is set when it is answered. */
-+static int
-+dusk_ask(dusk_prompt_fn *ask, const char *prompt, int flags, char **result)
++static void
++dusk_closetty(void *unused)
 +{
-+	char answer[1024];
-+	int status, cancelstate, shown = 0;
-+
-+	if (flags & (RP_ASK_PERMISSION|DUSK_RP_CONFIRM))
-+		shown |= DUSK_PROMPT_CONFIRM;
-+	if (dusk_prompt_host_key_new)
-+		shown |= DUSK_PROMPT_NEW_HOST_KEY;
-+	/* ios_kill() would end the thread inside the app's code; the app wakes it. */
-+	pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &cancelstate);
-+	status = ask(dusk_program_entry,
-+	    dusk_prompt_host[0] != '\0' ? dusk_prompt_user : NULL,
-+	    dusk_prompt_host[0] != '\0' ? dusk_prompt_host : NULL,
-+	    dusk_prompt_port,
-+	    dusk_prompt_address[0] != '\0' ? dusk_prompt_address : NULL,
-+	    dusk_prompt_fingerprint[0] != '\0' ? dusk_prompt_fingerprint : NULL,
-+	    prompt, shown, answer, sizeof(answer));
-+	answer[sizeof(answer) - 1] = '\0';
-+	if (status == DUSK_PROMPT_ANSWERED)
-+		*result = xstrdup(answer);
-+	explicit_bzero(answer, sizeof(answer));
-+	pthread_setcancelstate(cancelstate, NULL);
-+	return status;
++	ios_closetty();
 +}
 +
-+/*
-+ * 1 when the question is settled here: *result is the answer, or NULL for a
-+ * failed one that the caller allows (RP_ALLOW_EOF). Any other failed question
-+ * ends the run: ssh would otherwise send an empty password, or skip to the next
-+ * prompt and ask again. 0 for an unattended run, which goes on as upstream.
-+ */
++/* One line from the session's tty into buf; 0 at its end or on ^C/^D. */
 +static int
-+dusk_read_passphrase(const char *prompt, int flags, char **result)
++dusk_read_tty(const char *prompt, int flags, char *buf, size_t size)
 +{
-+	dusk_prompt_fn *ask = NULL;
-+	void *app;
-+	int status;
++	size_t len = 0;
++	int fd, got = 0;
++	unsigned char c;
 +
-+	/* The app: its executable and the images it links. */
-+	if ((app = dlopen(NULL, RTLD_LAZY)) != NULL) {
-+		ask = (dusk_prompt_fn *)dlsym(app, "dusk_ssh_prompt");
-+		dlclose(app);
-+	}
-+	status = ask != NULL ? dusk_ask(ask, prompt, flags, result) :
-+	    DUSK_PROMPT_CANCELLED;
-+	if (status == DUSK_PROMPT_ANSWERED)
-+		return 1;
-+	if (status == DUSK_PROMPT_NOBODY)
++	if ((fd = ios_opentty()) < 0)
 +		return 0;
-+	if (status == DUSK_PROMPT_KEYGEN_REFUSED)
-+		fatal("ssh-keygen passphrases are entered only in the user's "
-+		    "own terminal.");
-+	if (flags & RP_ALLOW_EOF) {
-+		*result = NULL;
-+		return 1;
++	pthread_cleanup_push(dusk_closetty, NULL);
++	fputs(prompt, thread_stderr);
++	fflush(thread_stderr);
++	for (;;) {
++		if (read(fd, &c, 1) != 1 || c == 3 || (c == 4 && len == 0))
++			break;
++		if (c == '\r' || c == '\n') {
++			got = 1;
++			break;
++		}
++		if (c == 0x7f || c == '\b') {
++			if (len > 0) {
++				len--;
++				if (flags & RP_ECHO)
++					fputs("\b \b", thread_stderr);
++			}
++		} else if (len < size - 1) {
++			buf[len++] = c;
++			if (flags & RP_ECHO)
++				fputc(c, thread_stderr);
++		}
++		fflush(thread_stderr);
 +	}
-+	if (ask == NULL)
-+		fatal("Cannot ask the user: the app's prompt is missing.");
-+	if (status == DUSK_PROMPT_DECLINED)
-+		fatal("The user declined to answer; no answer was sent.");
-+	fatal("The question was cancelled; no answer was sent.");
++	buf[len] = '\0';
++	fputs("\r\n", thread_stderr);
++	fflush(thread_stderr);
++	pthread_cleanup_pop(1);
++	return got;
++}
+ 
++static char *
++dusk_read_passphrase(const char *prompt, int flags)
++{
++	char buf[1024], *ret;
++	const char *pass;
++
++	if ((pass = getenv("SSHPASS")) != NULL)
++		return xstrdup((flags & (DUSK_RP_CONFIRM | RP_ASK_PERMISSION)) ?
++		    "yes" : pass);
++	if (dusk_read_tty(prompt, flags, buf, sizeof(buf))) {
++		ret = xstrdup(buf);
++		explicit_bzero(buf, sizeof(buf));
++		return ret;
++	}
++	explicit_bzero(buf, sizeof(buf));
++	if (flags & RP_ALLOW_EOF) {
++		error("%s%s", prompt, DUSK_NO_ANSWER);
++		return NULL;
++	}
++	fatal("%s%s", prompt, DUSK_NO_ANSWER);
 +}
 +#endif
 +
-+/*
+ /*
   * Reads a passphrase from /dev/tty with echo turned off/on.  Returns the
   * passphrase (allocated with xmalloc).  Exits if EOF is encountered. If
-  * RP_ALLOW_STDIN is set, the passphrase will be read from stdin if no
-@@ -124,6 +235,10 @@
+@@ -124,6 +217,9 @@
  	const char *askpass_hint = NULL;
  	const char *s;
  
 +#ifdef DUSK_IOS
-+	if (dusk_read_passphrase(prompt, flags, &ret))
-+		return ret;
++	return dusk_read_passphrase(prompt, flags);
 +#endif
  	if (((s = getenv("DISPLAY")) != NULL && *s != '\0') ||
  	    ((s = getenv("WAYLAND_DISPLAY")) != NULL && *s != '\0'))
  		allow_askpass = 1;
---- a/ssh.c
-+++ b/ssh.c
-@@ -1794,7 +1794,32 @@
- 	tilde_expand_paths(options.user_hostfiles, options.num_user_hostfiles);
- 
- 	ssh_signal(SIGCHLD, main_sigchld_handler);
-+
-+#ifdef DUSK_IOS
-+	{
-+		/* Named in the app's question for a password or passphrase. */
-+		extern char dusk_prompt_user[256], dusk_prompt_host[1025];
-+		extern char dusk_prompt_address[128];
-+		extern int dusk_prompt_port;
-+		socklen_t len = hostaddr.ss_family == AF_INET6 ?
-+		    sizeof(struct sockaddr_in6) : sizeof(struct sockaddr_in);
- 
-+		strlcpy(dusk_prompt_user, options.user != NULL ? options.user : "",
-+		    sizeof(dusk_prompt_user));
-+		/* The sheet shows the whole host, or nothing is asked. */
-+		if (strlcpy(dusk_prompt_host, host, sizeof(dusk_prompt_host)) >=
-+		    sizeof(dusk_prompt_host))
-+			fatal("Host name too long");
-+		dusk_prompt_port = options.port;
-+		/* The address ssh connected to: a name may stand for this device. */
-+		if ((hostaddr.ss_family != AF_INET &&
-+		    hostaddr.ss_family != AF_INET6) ||
-+		    getnameinfo((struct sockaddr *)&hostaddr, len,
-+		    dusk_prompt_address, sizeof(dusk_prompt_address),
-+		    NULL, 0, NI_NUMERICHOST) != 0)
-+			dusk_prompt_address[0] = '\0';
-+	}
-+#endif
- 	/* Log into the remote system.  Never returns if the login fails. */
- 	ssh_login(ssh, &sensitive_data, host, &hostaddr, options.port,
- 	    pw, timeout_ms, cinfo);
 --- a/sshconnect.c
 +++ b/sshconnect.c
-@@ -598,6 +598,29 @@
- 	    options.proxy_command);
- }
- 
-+#ifdef DUSK_IOS
-+#define DUSK_RP_CONFIRM	0x4000	/* readpass.c */
-+
-+extern int dusk_prompt_host_key_new;
-+extern char dusk_prompt_fingerprint[128];
-+
-+/* The run learned this host key just now: the app's questions say so. */
-+static void
-+dusk_prompt_new_host_key(const struct sshkey *key)
-+{
-+	char *fp;
-+
-+	dusk_prompt_host_key_new = 1;
-+	fp = sshkey_fingerprint(key, options.fingerprint_hash,
-+	    SSH_FP_DEFAULT);
-+	if (fp != NULL) {
-+		strlcpy(dusk_prompt_fingerprint, fp,
-+		    sizeof(dusk_prompt_fingerprint));
-+		free(fp);
-+	}
-+}
-+#endif
-+
- /* defaults to 'no' */
- static int
- confirm(const char *prompt, const char *fingerprint)
-@@ -610,7 +633,12 @@
+@@ -610,7 +610,12 @@
  	if (options.batch_mode)
  		return 0;
  	for (msg = prompt;;msg = fingerprint ? again_fp : again) {
 +#ifdef DUSK_IOS
-+		/* ssh's own yes/no: the app may show the answer as typed. */
-+		cp = p = read_passphrase(msg, RP_ECHO|DUSK_RP_CONFIRM);
++		/* ssh's own yes/no: SSHPASS answers it with yes (readpass.c). */
++		cp = p = read_passphrase(msg, RP_ECHO|0x4000);
 +#else
  		cp = p = read_passphrase(msg, RP_ECHO);
 +#endif
  		if (p == NULL)
  			return 0;
  		p += strspn(p, " \t"); /* skip leading whitespace */
-@@ -1283,6 +1311,9 @@
- 		else
- 			logit("Warning: Permanently added '%.200s' (%s) to the "
- 			    "list of known hosts.", hostp, type);
-+#ifdef DUSK_IOS
-+		dusk_prompt_new_host_key(host_key);
-+#endif
- 		break;
- 	case HOST_REVOKED:
- 		error("@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@");
