@@ -19,7 +19,7 @@
 // (`ShellTaint`).
 import DuskShell
 import Foundation
-import IOSSystem
+@preconcurrency import IOSSystem
 
 final class IOSSystemShell: Shell, @unchecked Sendable {
     /// ios_system keys its sessions by pointer: one for the lifetime of the process. A fresh
