@@ -5,7 +5,7 @@ import Testing
 @Test func settingsDefaultsAndValidation() throws {
     let s = Settings.default
     #expect(s.effort == "medium" && s.zoom == 100 && s.stream && s.timeout == 90 && s.commandTimeout == 30)
-    #expect(!s.sendEffort && !s.rememberProvider && !s.terminalTool && !s.wrapCode)
+    #expect(!s.sendEffort && !s.rememberProvider && s.terminalTool && !s.wrapCode)
     #expect(s.autoLimit == 0 && s.outputLimit == 0 && s.steps == 0 && s.limitSource.isEmpty)
     #expect(s.prompt.hasPrefix("Ты Duskcode"))
     try s.validate(remote: false)
@@ -30,4 +30,14 @@ import Testing
     #expect(throws: DuskError.invalidTimeout) { try Settings(commandTimeout: 301).validate(remote: false) }
     #expect(throws: DuskError.invalidLimits) { try Settings(autoLimit: 100, outputLimit: 101).validate(remote: false) }
     #expect(throws: DuskError.invalidLimits) { try Settings(steps: 1_000_000).validate(remote: false) }
+}
+
+/// Tools are on for a record that never stored the switch; a stored "off" stays off.
+@Test func toolsAreOnUnlessTurnedOff() throws {
+    let decode = { (json: String) in try JSONDecoder().decode(Settings.self, from: Data(json.utf8)) }
+    #expect(try decode("{}").terminalTool)
+    #expect(try decode(#"{"prompt":"p"}"#).terminalTool)
+    #expect(try !decode(#"{"terminalTool":false}"#).terminalTool)
+    let off = try decode(#"{"terminalTool":false}"#)
+    #expect(try !decode(String(decoding: JSONEncoder().encode(off), as: UTF8.self)).terminalTool)
 }

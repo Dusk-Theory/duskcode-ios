@@ -72,7 +72,7 @@ private func sealedDatabase(_ name: String) throws -> String {
     let store = try SQLiteStore(path: path)
     #expect(store.takeTampering().isEmpty, "opening alone checks nothing")
     let settings = try store.settings()
-    #expect(settings == .default && settings.endpoint.isEmpty && !settings.terminalTool)
+    #expect(settings == .default && settings.endpoint.isEmpty && settings.terminalTool)
     #expect(store.takeTampering() == .settings)
     #expect(store.takeTampering().isEmpty, "reported once")
     // The reset is stored and sealed: the next launch finds defaults and nothing to report.

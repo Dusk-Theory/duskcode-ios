@@ -70,7 +70,7 @@ public struct Settings: Codable, Sendable, Equatable {
     public init(effort: String = "medium", prompt: String = Settings.defaultPrompt, sendEffort: Bool = false,
                 rememberProvider: Bool = false, endpoint: String = "", remoteModel: String = "",
                 autoLimit: Int = 0, limitSource: String = "", zoom: Int = 100, stream: Bool = true,
-                outputLimit: Int = 0, timeout: Int = 90, terminalTool: Bool = false,
+                outputLimit: Int = 0, timeout: Int = 90, terminalTool: Bool = true,
                 commandTimeout: Int = 30, steps: Int = 0, wrapCode: Bool = false, profiles: [ProviderProfile] = [],
                 provider: String = "", consented: [String] = [], instructionsOff: [Int64] = [],
                 theme: String = ThemeCatalog.defaultID, themeMode: String = "system", labels: Bool = true,

@@ -39,7 +39,7 @@ private final class Recorder: Sendable {
 // MARK: - Request body
 
 @Test func requestOmitsLocalMetadataAndOptionalEffort() throws {
-    var s = Settings(remoteModel: "my-model")
+    var s = Settings(remoteModel: "my-model", terminalTool: false)
     let history = [Message(role: "user", content: "hi", detail: "local", id: 1, pinned: true, actions: [
         ActivityStep(command: "local command", path: "private root", output: "local preview", stopped: false),
     ])]
