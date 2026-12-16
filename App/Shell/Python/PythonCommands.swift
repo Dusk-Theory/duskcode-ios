@@ -37,6 +37,44 @@ enum PythonCommands {
         return Int(unsafeBitCast(symbol, to: (@convention(c) () -> Int32).self)())
     }
 
+    /// How many of the abandoned commands still run: their thread has not ended. 0 before the
+    /// first Python command.
+    static func abandonedAlive() -> Int {
+        guard let symbol = shimSymbol("python3_ios_abandoned_alive") else { return 0 }
+        return Int(unsafeBitCast(symbol, to: (@convention(c) () -> Int32).self)())
+    }
+
+    /// How many Python commands are still waited for, none of them abandoned. Once a line
+    /// has ended it is the middle stage of a pipeline that ios_system detached. 0 before the
+    /// first Python command.
+    static func running() -> Int {
+        guard let symbol = shimSymbol("python3_ios_running") else { return 0 }
+        return Int(unsafeBitCast(symbol, to: (@convention(c) () -> Int32).self)())
+    }
+
+    /// How long python3_ios.c waits after an interrupt before it abandons a command.
+    private static let abandonAfter = DispatchTimeInterval.seconds(3)
+
+    /// True when a Python command of a line still runs once the line is over (`stopped`:
+    /// when it ended or was stopped). ios_system waits for every stage of a pipeline; should
+    /// a Python command still run anyway, it is interrupted now and gets the shim's 3 s and
+    /// `grace` to end. A command the shim abandoned since `abandoned` may yet end within
+    /// `grace`; only one whose thread still runs then is left running.
+    static func leftRunning(since abandoned: Int, stopped: DispatchTime, grace: DispatchTimeInterval) -> Bool {
+        var deadline = stopped + grace
+        if running() > 0 {
+            interrupt()
+            deadline = .now() + abandonAfter + grace
+        }
+        func settled() -> Bool {
+            running() == 0 && (Self.abandoned() == abandoned || abandonedAlive() == 0)
+        }
+        while !settled(), DispatchTime.now() < deadline {
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        return !settled()
+    }
+
     /// A function of python3_ios.framework, once ios_system has loaded it.
     private static func shimSymbol(_ name: String) -> UnsafeMutableRawPointer? {
         // RTLD_DEFAULT: search every loaded image.

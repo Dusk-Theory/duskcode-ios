@@ -1,8 +1,11 @@
 // CPython as an ios_system command: python3_main() is what commandDictionary.plist names for
 // `python3` and `python`. The app calls python3_ios_interrupt() to stop running commands.
 //
-// python3_ios_abandoned() counts the commands abandoned so far (below): the shell refuses
-// every command after one, since the abandoned one may still be running.
+// python3_ios_abandoned() counts the commands abandoned so far (below), and
+// python3_ios_abandoned_alive() those of them whose thread still runs: the shell refuses every
+// command after one stays alive, since it may still change the process. python3_ios_running()
+// counts the commands still waited for: ios_system never waits for the middle stage of a
+// pipeline of three, so the shell interrupts what is left when its line ends.
 //
 // ios_system runs every command as a thread of the app, and CPython runs once per process, so:
 //
@@ -36,6 +39,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -52,6 +56,8 @@ extern char **environmentVariables(pid_t pid);
 EXPORT int python3_main(int argc, char **argv);
 EXPORT void python3_ios_interrupt(void);
 EXPORT int python3_ios_abandoned(void);
+EXPORT int python3_ios_abandoned_alive(void);
+EXPORT int python3_ios_running(void);
 
 enum { ABANDON_SECONDS = 3, MAX_INTERRUPTS = 5, WORKER_STACK = 16 << 20 };
 static const uint64_t NANOSECONDS = 1000000000; // per second
@@ -65,7 +71,7 @@ typedef struct Run {
     pthread_cond_t changed;
     int refs;
     RunState state;
-    bool interrupted; // python3_ios_interrupt() was called: the abandon clock runs
+    bool interrupted; // python3_ios_interrupt() was called: the abandon clock runs once RUNNING
     bool abandoned;
     int interrupts;   // interrupters started
     int interrupters; // interrupters running; the worker ends the interpreter only at 0
@@ -76,6 +82,8 @@ typedef struct Run {
     char **argv;
     char **env; // the command's environment, NULL-terminated
     int fds[3]; // owned by the worker
+    dev_t dev[3]; // what fds[i] was when the shim opened it (owns())
+    ino_t ino[3];
     bool tty_in, tty_out;
     struct Run *next; // in `runs`
 } Run;
@@ -87,6 +95,7 @@ static pthread_mutex_t init_lock = PTHREAD_MUTEX_INITIALIZER;
 static int init_state;         // 0 not yet, 1 ready, -1 failed
 static _Atomic(bool) broken;   // a worker died inside the interpreter: do not use it again
 static _Atomic(int) abandoned; // commands left running after an interrupt
+static _Atomic(int) abandoned_alive; // of them, those whose worker has not ended yet
 // "<App>.app/Frameworks/", resolved: the only place extension modules load from. Written
 // once by initialize(), before the audit hook can run.
 static char frameworks[PATH_MAX];
@@ -136,6 +145,23 @@ static int private_fd(FILE *stream, int flags) {
     return fd >= 0 ? fcntl(fd, F_DUPFD_CLOEXEC, 3) : open("/dev/null", flags | O_CLOEXEC);
 }
 
+// Notes which file run->fds[i] is, for owns(). False when it cannot be read.
+static bool note_owned(Run *run, int i) {
+    struct stat info;
+    if (fstat(run->fds[i], &info) != 0) return false;
+    run->dev[i] = info.st_dev;
+    run->ino[i] = info.st_ino;
+    return true;
+}
+
+// True while run->fds[i] is still the file the shim opened. The command may close one of its
+// descriptors and reuse the number for a file of its own (or the app may, once it is closed):
+// the shim then never closes it or points it at /dev/null.
+static bool owns(const Run *run, int i) {
+    struct stat info;
+    return fstat(run->fds[i], &info) == 0 && info.st_dev == run->dev[i] && info.st_ino == run->ino[i];
+}
+
 // --- The audit hook --------------------------------------------------------------------------
 
 // Modules no command may import, whatever file would provide them. build-python.sh does not
@@ -147,12 +173,32 @@ static const char *const denied_modules[] = {
     "_interpreters", "_interpchannels", "_interpqueues", "_ctypes", "_remote_debugging", "resource",
 };
 
-// Compares the last part of a dotted name: an extension's init function is named after it.
-static bool denied_module(const char *name) {
-    const char *dot = strrchr(name, '.');
-    const char *last = dot != NULL ? dot + 1 : name;
+// An import names a denied module when its full name is one: a package's own `pkg.resource`
+// is not. An extension module (`extension`, loaded by _imp.create_dynamic()) is compared by
+// the last part of its name, since its init function is named after that part.
+static bool denied_module(const char *name, bool extension) {
+    const char *dot = extension ? strrchr(name, '.') : NULL;
+    const char *compared = dot != NULL ? dot + 1 : name;
     for (size_t i = 0; i < sizeof(denied_modules) / sizeof(*denied_modules); i++) {
-        if (strcmp(last, denied_modules[i]) == 0) return true;
+        if (strcmp(compared, denied_modules[i]) == 0) return true;
+    }
+    return false;
+}
+
+// Audited events no command may raise. ctypes.dlopen loads native code; sys.remote_exec runs
+// code in another process. sys._current_frames() and sys._current_exceptions() return the
+// frames of every interpreter of the process: one command could read and change another's
+// variables, and touching a frame of another interpreter crashes the app. os.kill(),
+// os.killpg() and signal.pthread_kill() could only reach the app itself, its process group
+// or one of its threads: the app is the only process.
+static const char *const denied_events[] = {
+    "ctypes.dlopen", "sys.remote_exec", "sys._current_frames", "sys._current_exceptions",
+    "os.kill", "os.killpg", "signal.pthread_kill",
+};
+
+static bool denied_event(const char *event) {
+    for (size_t i = 0; i < sizeof(denied_events) / sizeof(*denied_events); i++) {
+        if (strcmp(event, denied_events[i]) == 0) return true;
     }
     return false;
 }
@@ -176,7 +222,7 @@ static bool in_frameworks(PyObject *path) {
 // its file. This is defence in depth, not a boundary: code that already runs in-process can
 // do harm without imports, and iOS code signing is what keeps foreign native code out.
 static int audit(const char *event, PyObject *args, void *data) {
-    if (strcmp(event, "ctypes.dlopen") == 0 || strcmp(event, "sys.remote_exec") == 0) {
+    if (denied_event(event)) {
         PyErr_Format(PyExc_PermissionError, "%s is not available in this app", event);
         return -1;
     }
@@ -189,7 +235,7 @@ static int audit(const char *event, PyObject *args, void *data) {
         PyErr_SetString(PyExc_ImportError, "import of a module without a name");
         return -1;
     }
-    if (denied_module(utf8)) {
+    if (denied_module(utf8, file != Py_None)) {
         PyErr_Format(PyExc_ModuleNotFoundError, "No module named '%s'", utf8);
         return -1;
     }
@@ -363,19 +409,20 @@ static int run_in_subinterpreter(Run *run) {
     }
 
     // The interrupter needs this thread's id and interpreter; it waits for the GIL, so the
-    // run lock is never taken while holding it.
-    bool abandoned;
+    // run lock is never taken while holding it. A command interrupted while it was starting
+    // never runs: the interrupt had nothing to raise KeyboardInterrupt in.
+    bool interrupted;
     Py_BEGIN_ALLOW_THREADS
     pthread_mutex_lock(&run->lock);
     run->interp = PyThreadState_GetInterpreter(state);
     run->thread_id = PyThread_get_thread_ident();
     run->state = RUN_RUNNING;
-    abandoned = run->abandoned;
+    interrupted = run->interrupted;
     pthread_cond_broadcast(&run->changed);
     pthread_mutex_unlock(&run->lock);
     Py_END_ALLOW_THREADS
 
-    int result = abandoned ? 130 : call_runner(run);
+    int result = interrupted ? 130 : call_runner(run);
 
     // No interrupter may touch the interpreter once it is being ended.
     Py_BEGIN_ALLOW_THREADS
@@ -397,7 +444,10 @@ static void finish(Run *run, int status) {
     unlist(run);
     // Under the lock: wait_for() may be pointing these descriptors at /dev/null.
     pthread_mutex_lock(&run->lock);
-    for (int i = 0; i < 3; i++) close(run->fds[i]);
+    for (int i = 0; i < 3; i++) {
+        if (owns(run, i)) close(run->fds[i]);
+    }
+    if (run->abandoned) abandoned_alive--;
     run->status = status;
     run->state = RUN_DONE;
     pthread_cond_broadcast(&run->changed);
@@ -513,7 +563,9 @@ static Run *new_run(int argc, char **argv) {
     run->fds[2] = private_fd(thread_stderr, O_WRONLY);
     run->tty_in = thread_stdin != NULL && ios_isatty(fileno(thread_stdin));
     run->tty_out = thread_stdout != NULL && ios_isatty(fileno(thread_stdout));
-    if (run->argc != argc || !env_copied || run->fds[0] < 0 || run->fds[1] < 0 || run->fds[2] < 0) {
+    bool noted = true;
+    for (int i = 0; i < 3; i++) noted = noted && run->fds[i] >= 0 && note_owned(run, i);
+    if (run->argc != argc || !env_copied || !noted) {
         for (int i = 0; i < 3; i++) if (run->fds[i] >= 0) close(run->fds[i]);
         run->refs = 1;
         release(run);
@@ -526,15 +578,33 @@ int python3_ios_abandoned(void) {
     return abandoned;
 }
 
+int python3_ios_abandoned_alive(void) {
+    return abandoned_alive;
+}
+
+int python3_ios_running(void) {
+    int count = 0;
+    pthread_mutex_lock(&runs_lock);
+    for (Run *run = runs; run != NULL; run = run->next) {
+        pthread_mutex_lock(&run->lock);
+        if (!run->abandoned) count++;
+        pthread_mutex_unlock(&run->lock);
+    }
+    pthread_mutex_unlock(&runs_lock);
+    return count;
+}
+
 // Waits for the worker. After the first interrupt it waits ABANDON_SECONDS more, then lets go:
 // /dev/null replaces the command's descriptors (so readers of its pipes see end of file and
 // writers fail) and the command ends with 130. The deadline is on the monotonic clock, so a
-// change of the wall clock neither shortens nor stretches it.
+// change of the wall clock neither shortens nor stretches it. The clock starts once the
+// command runs: starting Python the first time can take longer than the deadline, and an
+// interrupt that comes earlier keeps the command from running at all.
 static int wait_for(Run *run) {
     pthread_mutex_lock(&run->lock);
     uint64_t deadline = 0; // CLOCK_MONOTONIC nanoseconds; 0 until the first interrupt
     while (run->state != RUN_DONE) {
-        if (run->interrupted && deadline == 0) {
+        if (run->interrupted && run->state != RUN_STARTING && deadline == 0) {
             deadline = clock_gettime_nsec_np(CLOCK_MONOTONIC) + (uint64_t)ABANDON_SECONDS * NANOSECONDS;
         }
         int waited;
@@ -549,9 +619,12 @@ static int wait_for(Run *run) {
         if (waited == ETIMEDOUT && run->state != RUN_DONE) {
             run->abandoned = true;
             abandoned++;
+            abandoned_alive++;
             int null = open("/dev/null", O_RDWR | O_CLOEXEC);
-            say(run->fds[2], "python3: still running after an interrupt; left in the background\n");
-            for (int i = 0; i < 3 && null >= 0; i++) dup2(null, run->fds[i]);
+            if (owns(run, 2)) say(run->fds[2], "python3: still running after an interrupt; left in the background\n");
+            for (int i = 0; i < 3 && null >= 0; i++) {
+                if (owns(run, i) && dup2(null, run->fds[i]) >= 0) note_owned(run, i);
+            }
             if (null >= 0) close(null);
             pthread_mutex_unlock(&run->lock);
             return 130;

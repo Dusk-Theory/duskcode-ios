@@ -347,7 +347,8 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
             run.stoppedAt.map { max($0, ended) + Self.drainGrace }
         }
         let cause: ShellTaint.Cause? = !drained ? .outputAbandoned
-            : PythonCommands.abandoned() > pythonAbandoned ? .pythonAbandoned : nil
+            : PythonCommands.leftRunning(since: pythonAbandoned, stopped: max(run.stoppedAt ?? ended, ended),
+                                         grace: Self.drainGrace) ? .pythonAbandoned : nil
         guard let cause else { return }
         if cause == .outputAbandoned { run.note(ShellTaint.outputAbandoned) }
         run.note(ShellTaint.refusal)

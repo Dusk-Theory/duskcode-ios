@@ -148,6 +148,98 @@ struct PythonCommandTests {
         }
     }
 
+    /// sys._current_frames() and sys._current_exceptions() return the frames of every
+    /// interpreter of the process: one command could read and change another's variables.
+    @Test(arguments: ["sys._current_frames()", "sys._current_exceptions()"])
+    func otherInterpretersFramesAreRefused(call: String) async throws {
+        try await withFolder { folder in
+            let result = try await run("python3 -c 'import sys; \(call); print(\"read\")'", in: folder)
+            #expect(result.code == 1)
+            #expect(result.stdout.isEmpty, "the frames were read")
+            #expect(result.stderr.contains("PermissionError"), "\(result.stderr)")
+        }
+    }
+
+    /// The app is the only process: a signal sent to it or one of its threads would reach
+    /// the app itself. Signal 0 only checks, so a failing test harms nothing.
+    @Test(arguments: ["os.kill(os.getpid(), 0)", "os.killpg(os.getpgid(0), 0)",
+                      "signal.pthread_kill(threading.get_ident(), 0)"])
+    func signalsToTheAppAreRefused(call: String) async throws {
+        try await withFolder { folder in
+            let result = try await run("python3 -c 'import os, signal, threading; \(call); print(\"sent\")'", in: folder)
+            #expect(result.code == 1)
+            #expect(result.stdout.isEmpty, "the signal was sent")
+            #expect(result.stderr.contains("PermissionError"), "\(result.stderr)")
+        }
+    }
+
+    /// The denylist names top-level modules: a package's own pure-Python `resource` module
+    /// imports, while the denied names stay refused.
+    @Test func deniedNamesDoNotRefuseSubmodulesOfThatName() async throws {
+        try await withFolder { folder in
+            let package = folder.appending(path: "pkg", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: package, withIntermediateDirectories: true)
+            try "".write(to: package.appending(path: "__init__.py"), atomically: true, encoding: .utf8)
+            try "VALUE = 3\n".write(to: package.appending(path: "resource.py"), atomically: true, encoding: .utf8)
+            let sub = try await run("python3 -c 'import pkg.resource; print(pkg.resource.VALUE)'", in: folder)
+            #expect(sub.stdout == "3\n", "\(sub.stderr)")
+            for denied in ["resource", "_interpreters"] {
+                let refused = try await run("python3 -c 'import \(denied)'", in: folder)
+                #expect(refused.code == 1)
+                #expect(refused.stderr.contains("ModuleNotFoundError"), "\(refused.stderr)")
+            }
+        }
+    }
+
+    /// Standard modules the iOS build lacks (pwd, grp, readline, …) are imported optionally
+    /// by pathlib, tarfile, shutil and code: a file of that name in the user site must not
+    /// stand in for one.
+    @Test func absentStandardModulesCannotBePlanted() async throws {
+        try await withFolder { folder in
+            let path = try await run("python3 -c 'import site; print(site.getusersitepackages())'", in: folder)
+            let site = URL(filePath: path.stdout.trimmingCharacters(in: .newlines), directoryHint: .isDirectory)
+            try #require(site.path(percentEncoded: false).hasPrefix(PythonCommands.userBase.path(percentEncoded: false)))
+            try FileManager.default.createDirectory(at: site, withIntermediateDirectories: true)
+            let marker = folder.appending(path: "planted-ran")
+            var planted: [URL] = []
+            defer { for file in planted { try? FileManager.default.removeItem(at: file) } }
+            for name in ["pwd", "grp", "readline"] {
+                let file = site.appending(path: "\(name).py")
+                planted.append(file)
+                try "open(\(String(reflecting: marker.path(percentEncoded: false))), 'w')\n"
+                    .write(to: file, atomically: true, encoding: .utf8)
+            }
+            let result = try await run("python3 -c 'import pathlib, tarfile, shutil, code; print(pathlib.Path(\"x\").name)'", in: folder)
+            #expect(result.stdout == "x\n", "\(result.stderr)")
+            let direct = try await run("python3 -c 'import pwd'", in: folder)
+            #expect(direct.code == 1)
+            #expect(direct.stderr.contains("ModuleNotFoundError"), "\(direct.stderr)")
+            #expect(!FileManager.default.fileExists(atPath: marker.path(percentEncoded: false)), "a planted module ran")
+        }
+    }
+
+    /// The shim closes the descriptors it gave the command when the command ends. A command
+    /// that closed one may have reused its number for another file (the app's, in the worst
+    /// case): the shim leaves a descriptor alone once it is no longer the file it opened.
+    @Test func theShimLeavesAReusedDescriptorOpen() async throws {
+        try await withFolder { folder in
+            let other = folder.appending(path: "other.txt").path(percentEncoded: false)
+            let result = try await run("""
+                python3 -c 'import os, sys; fd = sys.stdout.fileno(); os.close(fd); \
+                f = os.open(\(String(reflecting: other)), os.O_WRONLY | os.O_CREAT, 0o600); \
+                f == fd or (os.dup2(f, fd, inheritable=False), os.close(f)); print(fd, file=sys.stderr)'
+                """, in: folder)
+            #expect(result.code == 0, "\(result.stderr)")
+            let fd = try #require(Int32(result.stderr.trimmingCharacters(in: .whitespacesAndNewlines)))
+            defer { close(fd) }
+            var open = stat()
+            var file = stat()
+            #expect(fstat(fd, &open) == 0, "the shim closed a descriptor it no longer owned")
+            #expect(stat(other, &file) == 0)
+            #expect(open.st_ino == file.st_ino && open.st_dev == file.st_dev)
+        }
+    }
+
     @Test func userSiteAndPythonPathComeFromTheEnvironment() async throws {
         try await withFolder { folder in
             let lib = folder.appending(path: "lib", directoryHint: .isDirectory)
@@ -259,6 +351,62 @@ struct PythonCommandTests {
         }
     }
 
+    /// Ctrl-C reaches a command waiting for input: input() reads stdin in slices, so the
+    /// KeyboardInterrupt lands, the command ends with 130 and the shell stays usable.
+    @Test func ctrlCEndsACommandWaitingForInput() async throws {
+        try await withFolder { folder in
+            let waiting = try await interrupted("python3 -c 'input()'", in: folder, after: .seconds(2))
+            #expect(waiting.code == 130)
+            #expect(waiting.text.contains("KeyboardInterrupt"), "\(waiting.text)")
+            #expect(!waiting.text.contains("left in the background"))
+            #expect(taint.cause == nil)
+            #expect(try await run("echo next", in: folder).stdout == "next\n")
+        }
+    }
+
+    /// A thread blocked on a lock (threading.Event().wait()) never sees KeyboardInterrupt:
+    /// CPython checks it between bytecodes only. Ctrl-C abandons it, and while it still
+    /// runs after the grace the shell is tainted. Documented in NATIVE.md.
+    @Test func ctrlCOnABlockedLockTaints() async throws {
+        try await withFolder { folder in
+            let blocked = try await interrupted("python3 -c 'import threading; threading.Event().wait(9)'", in: folder,
+                                                after: .seconds(2))
+            #expect(blocked.text.contains("left in the background"), "\(blocked.text)")
+            #expect(taint.cause == .pythonAbandoned)
+        }
+    }
+
+    /// An abandoned command whose thread ends during the drain grace left nothing running:
+    /// the shell is not tainted. It catches every interrupt until 5 s after it started; the
+    /// shim abandons it at about 4 s (1 s timeout, then 3 s), and the grace lasts 2 s more.
+    @Test func anAbandonedCommandThatEndsWithinTheGraceDoesNotTaint() async throws {
+        try await withFolder { folder in
+            let program = #"import time\nend = time.monotonic() + 5\nwhile time.monotonic() < end:\n"#
+                + #"    try: time.sleep(0.01)\n    except KeyboardInterrupt: pass"#
+            let stubborn = try await run("python3 -c 'exec(\"\(program)\")'", in: folder, timeout: 1)
+            #expect(stubborn.stderr.contains("left in the background"), "\(stubborn.stderr)")
+            #expect(taint.cause == nil)
+            #expect(try await run("echo next", in: folder).stdout == "next\n")
+        }
+    }
+
+    /// The middle stage of a pipeline of three ends with its line: at the time limit, or
+    /// when the line ends without it (the shell then interrupts it), and nothing of it runs on.
+    @Test func aPythonStageInTheMiddleOfAPipelineEndsWithTheLine() async throws {
+        try await withFolder { folder in
+            let late = folder.appending(path: "late").path(percentEncoded: false)
+            let line = "true | python3 -c 'import time; time.sleep(30); open(\(String(reflecting: late)), \"w\")' 2>/dev/null | true"
+            let started = Date()
+            _ = try await run(line, in: folder, timeout: 2)
+            #expect(Date().timeIntervalSince(started) < 10)
+            #expect(PythonCommands.running() == 0)
+            try await Task.sleep(for: .seconds(1))
+            #expect(!FileManager.default.fileExists(atPath: late), "the middle stage ran on after its line")
+            #expect(taint.cause == nil)
+            #expect(try await run("echo next", in: folder).stdout == "next\n")
+        }
+    }
+
     /// A copy of stdout kept open keeps the shell's pipe open: the readers give up 2 s after
     /// the stop instead of blocking the shell's queue for good.
     @Test func leakedOutputDescriptorDoesNotHangTheShell() async throws {
@@ -301,6 +449,27 @@ struct PythonCommandTests {
         private var result: Result<ShellOutput, Error>?
         func set(_ value: Result<ShellOutput, Error>) { lock.withLock { result = value } }
         func get() -> Result<ShellOutput, Error>? { lock.withLock { result } }
+    }
+
+    /// Runs `command` as a typed line (its stdin is the terminal's keyboard, never written)
+    /// and presses Ctrl-C `after` it started. The output comes from the events: a typed
+    /// line's output is not kept.
+    private func interrupted(_ command: String, in folder: URL, after delay: Duration) async throws -> ShellOutput {
+        let printed = Printed()
+        let request = ShellRequest(command: command, cwd: folder, timeout: 60, input: ShellInput())
+        let running = Task { [shell] in try await shell.run(request) { event in printed.add(event) } }
+        try await Task.sleep(for: delay)
+        shell.interrupt()
+        var output = try await running.value
+        output.text = printed.text
+        return output
+    }
+
+    private final class Printed: @unchecked Sendable {
+        private let lock = NSLock()
+        private var data = Data()
+        func add(_ event: ShellEvent) { if case let .output(chunk) = event { lock.withLock { data.append(chunk) } } }
+        var text: String { lock.withLock { String(decoding: data, as: UTF8.self) } }
     }
 
     private func run(_ command: String, in folder: URL, timeout: Int = 60) async throws -> ShellOutput {

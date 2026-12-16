@@ -11,7 +11,8 @@ import Foundation
 final class ShellTaint: @unchecked Sendable {
     /// What could not be stopped.
     enum Cause: Sendable, Equatable {
-        /// A Python command still ran 3 s after the interrupt (python3_ios.c abandons it).
+        /// A Python command still ran 3 s after the interrupt (python3_ios.c abandons it), and
+        /// its thread had not ended either when the line's grace was over.
         case pythonAbandoned
         /// The command's output pipes stayed open after Stop: something in the process still
         /// holds them (a descriptor it copied, a thread that kept running).
