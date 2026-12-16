@@ -73,7 +73,7 @@ App/                                       1
   Activity/                                5
   Artifacts/                               2
   Attachments/                             4
-  Background/                              2
+  Background/                              3
   Catalog/                                 3
   Chat/                                    9
   Composer/                                6

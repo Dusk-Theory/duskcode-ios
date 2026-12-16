@@ -3,9 +3,6 @@ import Foundation
 import Observation
 import UIKit
 import UserNotifications
-#if canImport(BackgroundTasks)
-import BackgroundTasks
-#endif
 
 /// Display state of the running turn for the system. Neither the prompt nor tool I/O goes into it.
 struct RunProgress: Sendable, Equatable {
@@ -32,7 +29,12 @@ final class AgentRuns {
     private(set) var progress: RunProgress?
     /// The app is on screen. Set from the scene phase.
     @ObservationIgnored var visible = false {
-        didSet { if visible { withdraw(Self.progressNotice) } }
+        didSet {
+            guard visible else { return }
+            withdraw(Self.progressNotice)
+            // Whatever ended a run while away, its system UI must not outlive it.
+            if progress == nil { continued.end(success: true) }
+        }
     }
     /// Chat of the last run, for opening it from a notification.
     private(set) var lastChat: Int64?
@@ -49,8 +51,8 @@ final class AgentRuns {
     @ObservationIgnored private var cancel: (() -> Void)?
     @ObservationIgnored private var warn: ((String) -> Void)?
     @ObservationIgnored private var background = UIBackgroundTaskIdentifier.invalid
-    /// The `BGContinuedProcessingTask` of the run, on iOS 26.
-    @ObservationIgnored private var continued: AnyObject?
+    /// The system's progress UI for the run, on iOS 26.
+    @ObservationIgnored private let continued = ContinuedRun()
     /// Text of the last progress notification, so each is posted once.
     @ObservationIgnored private var shown: String?
     /// Progress updates seen, for the continued task's progress bar.
@@ -60,12 +62,10 @@ final class AgentRuns {
     /// Settings › Notifications › Sound, as the last state had it.
     @ObservationIgnored private var sound = true
 
-    static let taskIdentifier = "dev.duskcode.ios.agent"
     static let category = "agent.run"
     static let stopAction = "agent.stop"
     private static let progressNotice = "agent.progress"
     private static let resultNotice = "agent.result"
-    private static var registered = false
 
     init() {
         relay.runs = self
@@ -88,8 +88,11 @@ final class AgentRuns {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         withdraw(Self.resultNotice)
         hold(run.id)
-        startContinued()
-        if background == .invalid, continued == nil { unavailable() }
+        continued.start(title: uiString("agent_channel", table: .background),
+                        subtitle: uiString("agent_working", table: .background)) { [weak self] in
+            self?.continuedExpired(run.id)
+        }
+        if background == .invalid { unavailable() }
     }
 
     /// Follow the state after every change.
@@ -145,7 +148,7 @@ final class AgentRuns {
         progress = nil
         shown = nil
         release()
-        completeContinued(success: true)
+        continued.end(success: true)
         withdraw(Self.progressNotice)
     }
 
@@ -163,12 +166,12 @@ final class AgentRuns {
     private func follow(_ run: RunProgress) {
         if run.waiting != nil { release() } else { hold(run.id) }
         let text = Self.describe(run)
-        updateContinued(text)
+        continued.update(title: uiString("agent_channel", table: .background), subtitle: text, ticks: ticks)
         // A wait is an alert, posted by `deliver`.
         guard !visible, run.waiting == nil, text != shown else { return }
         shown = text
         // The system shows the continued task's progress itself.
-        if continued != nil { return }
+        if continued.holds { return }
         UNUserNotificationCenter.current().add(Self.notification(text, run: run, sound: false))
     }
 
@@ -189,7 +192,7 @@ final class AgentRuns {
     private func expired(_ id: String) {
         release()
         // The continued task, where there is one, keeps the run going on its own.
-        guard progress?.id == id, continued == nil else { return }
+        guard progress?.id == id, !continued.holds else { return }
         if !visible { notify(uiString("agent_timeout", table: .background)) }
         stop(id: id, timeout: true)
     }
@@ -214,65 +217,11 @@ final class AgentRuns {
 
     // MARK: Continued processing (iOS 26)
 
-    private func startContinued() {
-        #if compiler(>=6.2)
-        guard #available(iOS 26.0, *) else { return }
-        if !Self.registered {
-            Self.registered = BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.taskIdentifier, using: .main) {
-                [weak self] task in
-                MainActor.assumeIsolated { self?.attach(task) }
-            }
-        }
-        guard Self.registered else { return }
-        let request = BGContinuedProcessingTaskRequest(identifier: Self.taskIdentifier,
-                                                       title: uiString("agent_channel", table: .background),
-                                                       subtitle: uiString("agent_working", table: .background))
-        request.strategy = .fail
-        try? BGTaskScheduler.shared.submit(request)
-        #endif
-    }
-
-    #if compiler(>=6.2)
-    @available(iOS 26.0, *)
-    private func attach(_ task: BGTask) {
-        guard let task = task as? BGContinuedProcessingTask, let run = progress, continued == nil else {
-            task.setTaskCompleted(success: true)
-            return
-        }
-        continued = task
-        task.progress.totalUnitCount = 1000
-        task.expirationHandler = { [weak self] in
-            Task { @MainActor in self?.continuedExpired(run.id) }
-        }
-        follow(progress ?? run)
-    }
-    #endif
-
+    /// The system ended the run's time early; `ContinuedRun` has already taken its UI away.
     private func continuedExpired(_ id: String) {
-        completeContinued(success: false)
         guard progress?.id == id else { return }
         if !visible { notify(uiString("agent_timeout", table: .background)) }
         stop(id: id, timeout: true)
-    }
-
-    private func updateContinued(_ text: String) {
-        #if compiler(>=6.2)
-        guard #available(iOS 26.0, *), let task = continued as? BGContinuedProcessingTask else { return }
-        // No total is known: approach the end without reaching it.
-        let completed = Int64(1000 - 1000 / (1 + Double(ticks) / 40))
-        if completed > task.progress.completedUnitCount { task.progress.completedUnitCount = min(999, completed) }
-        task.updateTitle(uiString("agent_channel", table: .background), subtitle: text)
-        #endif
-    }
-
-    private func completeContinued(success: Bool) {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *), let task = continued as? BGContinuedProcessingTask {
-            task.progress.completedUnitCount = task.progress.totalUnitCount
-            task.setTaskCompleted(success: success)
-        }
-        #endif
-        continued = nil
     }
 
     // MARK: Notifications
