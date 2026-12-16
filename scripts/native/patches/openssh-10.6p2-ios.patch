@@ -11,8 +11,9 @@ Duskcode: the OpenSSH clients as threads of the app (ios_program.c, ios_program.
 - readpass.c, ssh.c: read_passphrase() asks the app first (dusk_ssh_prompt(), found in the
   app with dlsym): a password, passphrase, keyboard-interactive answer or
   confirmation goes from a sheet straight into the run, never through its streams. A
-  cancelled question ends the run; an unattended run reads the tty as upstream does. ssh.c
-  names the destination for the sheet.
+  cancelled or declined question ends the run, and so does a missing dusk_ssh_prompt (no
+  fallback to the tty); an unattended run reads the tty as upstream does. ssh.c names the
+  destination for the sheet.
 
 --- a/log.c
 +++ b/log.c
@@ -207,7 +208,7 @@ Duskcode: the OpenSSH clients as threads of the app (ios_program.c, ios_program.
  	else if (sshpid == 0) {
 --- a/readpass.c
 +++ b/readpass.c
-@@ -110,7 +110,76 @@
+@@ -110,7 +110,92 @@
  /* private/internal read_passphrase flags */
  #define RP_ASK_PERMISSION	0x8000 /* pass hint to askpass for confirm UI */
  
@@ -220,14 +221,17 @@ Duskcode: the OpenSSH clients as threads of the app (ios_program.c, ios_program.
 + * it links (App/Shell/SSH/SSHPromptBridge.swift; a debug build keeps the app's code
 + * in DuskCode.debug.dylib) shows the question in a sheet and waits
 + * for the answer, which it writes into `answer` and nowhere else. It returns
-+ * DUSK_PROMPT_ANSWERED, DUSK_PROMPT_CANCELLED (the user said no, the run was
-+ * stopped, or nobody answered in time) or DUSK_PROMPT_NOBODY (an unattended run:
-+ * read_passphrase() goes on as upstream, with /dev/null as the tty).
++ * DUSK_PROMPT_ANSWERED, DUSK_PROMPT_CANCELLED (the run was stopped, or nobody
++ * answered in time), DUSK_PROMPT_DECLINED (the user said no, now or twice before
++ * for this destination in the same turn) or DUSK_PROMPT_NOBODY (an unattended
++ * run: read_passphrase() goes on as upstream, with /dev/null as the tty).
++ * Without the app's function nothing is asked and nothing is read from the tty.
 + */
 +#define DUSK_PROMPT_ECHO	0x1
 +#define DUSK_PROMPT_ANSWERED	0
 +#define DUSK_PROMPT_CANCELLED	1
 +#define DUSK_PROMPT_NOBODY	2
++#define DUSK_PROMPT_DECLINED	3
 +typedef int dusk_prompt_fn(const char *program, const char *destination,
 +    const char *prompt, int flags, char *answer, size_t size);
 +
@@ -236,27 +240,13 @@ Duskcode: the OpenSSH clients as threads of the app (ios_program.c, ios_program.
 +/* Where this run connects, "user@host" or "user@host:port"; set by ssh.c. */
 +char dusk_prompt_destination[512];
 +
-+/*
-+ * 1 when the app took the question: *result is the answer, or NULL for a
-+ * cancelled one that the caller allows (RP_ALLOW_EOF). Any other cancelled
-+ * question ends the run: ssh would otherwise send an empty password, or skip to
-+ * the next prompt and ask again. 0 when nobody can answer.
-+ */
++/* The app's answer to one question; *result is set when it is answered. */
 +static int
-+dusk_read_passphrase(const char *prompt, int flags, char **result)
++dusk_ask(dusk_prompt_fn *ask, const char *prompt, int flags, char **result)
 +{
-+	dusk_prompt_fn *ask = NULL;
-+	void *app;
 +	char answer[1024];
 +	int status, cancelstate;
 +
-+	/* The app: its executable and the images it links. */
-+	if ((app = dlopen(NULL, RTLD_LAZY)) != NULL) {
-+		ask = (dusk_prompt_fn *)dlsym(app, "dusk_ssh_prompt");
-+		dlclose(app);
-+	}
-+	if (ask == NULL)
-+		return 0;
 +	/* ios_kill() would end the thread inside the app's code; the app wakes it. */
 +	pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &cancelstate);
 +	status = ask(__progname,
@@ -268,6 +258,29 @@ Duskcode: the OpenSSH clients as threads of the app (ios_program.c, ios_program.
 +		*result = xstrdup(answer);
 +	explicit_bzero(answer, sizeof(answer));
 +	pthread_setcancelstate(cancelstate, NULL);
++	return status;
++}
++
++/*
++ * 1 when the question is settled here: *result is the answer, or NULL for a
++ * failed one that the caller allows (RP_ALLOW_EOF). Any other failed question
++ * ends the run: ssh would otherwise send an empty password, or skip to the next
++ * prompt and ask again. 0 for an unattended run, which goes on as upstream.
++ */
++static int
++dusk_read_passphrase(const char *prompt, int flags, char **result)
++{
++	dusk_prompt_fn *ask = NULL;
++	void *app;
++	int status;
++
++	/* The app: its executable and the images it links. */
++	if ((app = dlopen(NULL, RTLD_LAZY)) != NULL) {
++		ask = (dusk_prompt_fn *)dlsym(app, "dusk_ssh_prompt");
++		dlclose(app);
++	}
++	status = ask != NULL ? dusk_ask(ask, prompt, flags, result) :
++	    DUSK_PROMPT_CANCELLED;
 +	if (status == DUSK_PROMPT_ANSWERED)
 +		return 1;
 +	if (status == DUSK_PROMPT_NOBODY)
@@ -276,6 +289,10 @@ Duskcode: the OpenSSH clients as threads of the app (ios_program.c, ios_program.
 +		*result = NULL;
 +		return 1;
 +	}
++	if (ask == NULL)
++		fatal("Cannot ask the user: the app's prompt is missing.");
++	if (status == DUSK_PROMPT_DECLINED)
++		fatal("The user declined to answer; no answer was sent.");
 +	fatal("The question was cancelled; no answer was sent.");
 +}
 +#endif
@@ -284,7 +301,7 @@ Duskcode: the OpenSSH clients as threads of the app (ios_program.c, ios_program.
   * Reads a passphrase from /dev/tty with echo turned off/on.  Returns the
   * passphrase (allocated with xmalloc).  Exits if EOF is encountered. If
   * RP_ALLOW_STDIN is set, the passphrase will be read from stdin if no
-@@ -124,6 +193,10 @@
+@@ -124,6 +209,10 @@
  	const char *askpass_hint = NULL;
  	const char *s;
  
