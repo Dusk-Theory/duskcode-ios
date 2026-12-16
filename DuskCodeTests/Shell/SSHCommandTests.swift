@@ -7,8 +7,8 @@
 // TEST_RUNNER_DUSK_SSHD_PLAIN_PORT names a second server on the same keys without SFTP. The
 // tests fail logins on purpose: the servers need `PerSourcePenalties no`.
 //
-// The tests change the workspace's ~/.ssh/known_hosts, the file the clients are pinned to, and
-// put it back afterwards.
+// The tests change ~/.ssh/known_hosts (HOME is the app container), the file the clients are
+// pinned to, and put it back afterwards.
 import Foundation
 import Testing
 @testable import DuskCode
@@ -316,10 +316,10 @@ struct SSHServer {
         return copy.path(percentEncoded: false)
     }
 
-    /// Runs `body` with the workspace's known_hosts holding `text` only (missing for nil),
+    /// Runs `body` with ~/.ssh/known_hosts holding `text` only (missing for nil),
     /// and puts the user's file back afterwards.
     func withKnownHosts(_ text: String?, _ body: (URL) async throws -> Void) async throws {
-        let folder = IOSSystemShell.workspace.appending(path: ".ssh", directoryHint: .isDirectory)
+        let folder = SSHHomeMigration.current
         let known = folder.appending(path: "known_hosts")
         let saved = try? Data(contentsOf: known)
         let manager = FileManager.default
