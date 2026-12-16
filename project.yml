@@ -67,6 +67,9 @@ targets:
         CODE_SIGN_STYLE: Automatic
         # Strings are keyed by Android resource names and looked up through uiString().
         SWIFT_EMIT_LOC_STRINGS: NO
+        # The functions ios_system and OpenSSH find in the app with dlsym(): a Release strip
+        # would drop them from the exports, and ssh, scp and sftp would fail. One per line.
+        STRIPFLAGS: -s "$(SRCROOT)/scripts/native/app-exports.txt"
     info:
       path: App/Info.plist
       properties:

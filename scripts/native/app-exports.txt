@@ -1,0 +1,7 @@
+_dusk_ssh_prompt
+_dusk_ssh_main
+_dusk_scp_main
+_dusk_sftp_main
+_startInteractive
+_stopInteractive
+_storeInteractive
