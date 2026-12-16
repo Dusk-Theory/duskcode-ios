@@ -1,5 +1,5 @@
-// The root screen. Header, the sliding history drawer (compact width) or NavigationSplitView
-// sidebar (regular width), the chat column (at most `Dusk.columnWidth` wide) with ZoomChat +
+// The root screen. Header, the sliding history drawer and side panel (compact width) or the
+// NavigationSplitView sidebar and inspector column (regular width), the chat column (at most `Dusk.columnWidth` wide) with ZoomChat +
 // Conversation, the running-command strip and the Composer; presents `Sheet(page:)`,
 // `Approval`, `CommandCheckpoint` and the error alert.
 import DuskCore
@@ -14,6 +14,10 @@ struct Workspace: View {
     @State private var page = Page.settings
     @State private var sheet = false
     @State private var drawer = false
+    /// The side panel slid in over the chat (compact width).
+    @State private var panel = false
+    /// The side panel's column beside the chat (regular width), kept across launches.
+    @AppStorage("inspector.column") private var column = false
     @State private var columns = NavigationSplitViewVisibility.all
     @State private var jump: Int?
     /// ⌘F was pressed: the chat list takes the focus into its search field.
@@ -35,17 +39,35 @@ struct Workspace: View {
                             .navigationSplitViewColumnWidth(Dusk.drawerWidth)
                     } detail: {
                         chat(s).hideNavigationBar()
+                            .inspector(isPresented: $column) {
+                                inspector(s)
+                                    .background(Dusk.panel.ignoresSafeArea())
+                                    .inspectorColumnWidth(min: Inspector.minWidth, ideal: Inspector.width,
+                                                          max: Inspector.maxWidth)
+                            }
                     }
                     .navigationSplitViewStyle(.balanced)
                 } else {
-                    SlidingDrawer(open: $drawer) { chat(s) } menu: { chats(s, closable: true) }
+                    SlidingDrawer(open: $drawer, pullable: !panel) {
+                        SlidingDrawer(open: $panel, edge: .trailing, maxWidth: Inspector.drawerWidth,
+                                      closeLabel: uiString("close_side_panel", table: .inspector), pullable: !drawer) {
+                            chat(s)
+                        } menu: {
+                            inspector(s)
+                        }
+                    } menu: {
+                        chats(s, closable: true)
+                    }
                 }
             } else {
                 ProgressView()
             }
         }
         .watchKeyboard()
-        .onChange(of: width) { drawer = false }
+        .onChange(of: width) {
+            drawer = false
+            panel = false
+        }
         .background { shortcuts }
         .overlay { commandDialog.motion(Motion.panel, value: asking) }
         // The question is drawn over the workspace, so an open sheet makes way for it.
@@ -81,6 +103,7 @@ struct Workspace: View {
     private func show(_ value: Page?) {
         hideKeyboard()
         drawer = false
+        panel = false
         if value == .terminal {
             sheet = false
             terminal = true
@@ -101,8 +124,8 @@ struct Workspace: View {
         VStack(spacing: 0) {
             IncidentBanner(watch: .shared)
             VStack(spacing: 0) {
-                Header(s: s, mode: vm.commands.mode(for: s), menu: toggleChats, show: { show($0) },
-                       act: perform)
+                Header(s: s, mode: vm.commands.mode(for: s), menu: toggleChats, panel: togglePanel,
+                       show: { show($0) }, act: perform)
                 Dusk.line.frame(height: 1)
             }
             if find.open {
@@ -179,6 +202,23 @@ struct Workspace: View {
         } else {
             drawer = true
         }
+    }
+
+    private func togglePanel() {
+        hideKeyboard()
+        if width == .regular {
+            withMotion(Motion.panel) { column.toggle() }
+        } else {
+            panel.toggle()
+        }
+    }
+
+    // MARK: Side panel
+
+    /// The chat's side panel. Background jobs come in through `jobs:` once the shell runs
+    /// them; until then the Jobs module stays hidden.
+    private func inspector(_ s: Snapshot) -> some View {
+        Inspector(s: s, vm: vm, jobs: [])
     }
 
     // MARK: Chat list

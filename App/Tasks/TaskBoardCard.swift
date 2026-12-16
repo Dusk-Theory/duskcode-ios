@@ -60,17 +60,26 @@ struct TasksPage: View {
                 .padding(18)
         } else {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    ForEach(tasks) { task in
-                        VStack(alignment: .leading, spacing: 6) {
-                            row(mark: task.done ? .done : .waiting, text: task.text, bold: true)
-                            ForEach(task.items) { item in
-                                step(item).padding(.leading, 24)
-                            }
-                        }
+                TaskList(tasks: tasks).padding(18)
+            }
+        }
+    }
+}
+
+/// The tasks one under another, their steps indented under them; the Tasks sheet and the
+/// side panel's Todo.
+struct TaskList: View {
+    let tasks: [AgentTask]
+
+    var body: some View {
+        LazyVStack(alignment: .leading, spacing: 14) {
+            ForEach(tasks) { task in
+                VStack(alignment: .leading, spacing: 6) {
+                    row(mark: task.done ? .done : .waiting, text: task.text, bold: true)
+                    ForEach(task.items) { item in
+                        step(item).padding(.leading, 24)
                     }
                 }
-                .padding(18)
             }
         }
     }

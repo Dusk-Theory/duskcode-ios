@@ -3,12 +3,14 @@ import DuskShell
 import SwiftUI
 
 /// The top bar of the chat column: the chat history on the left, the title and status
-/// (opening the chat sheet), then the new chat button and the ⋯ menu. The context ring
-/// and the message history live in the composer.
+/// (opening the chat sheet), then the new chat button, the ⋯ menu and the side panel. The
+/// context ring and the message history live in the composer.
 struct Header: View {
     let s: Snapshot
     let mode: CommandMode
     let menu: () -> Void
+    /// Show or hide the side panel (`Inspector`).
+    let panel: () -> Void
     let show: (Page) -> Void
     let act: (ChatAction) -> Void
 
@@ -44,6 +46,8 @@ struct Header: View {
             NewChatButton(act: act).equatable()
             ChatMenu(chat: s.active, inProject: s.project != nil, busy: s.generating == s.active,
                      projects: s.projects, act: act).equatable()
+            ActionButton("sidebar_right", label: uiString("side_panel", table: .inspector), action: panel)
+                .accessibilityIdentifier("sidePanel")
         }
         .padding(.horizontal, 4)
         .frame(minHeight: 58)
