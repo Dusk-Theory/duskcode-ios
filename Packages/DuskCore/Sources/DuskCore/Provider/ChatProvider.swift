@@ -33,7 +33,8 @@ public struct CompletionRequest: Sendable, Equatable {
 
 /// What a running completion reports.
 public enum CompletionEvent: Sendable, Equatable {
-    /// More answer text. Between tool rounds the provider itself sends "\n\n".
+    /// More text of the current reply. A reply that ends in tool calls is a note: its text
+    /// goes with its first call (`Command.note`), and the next reply's text starts afresh.
     case delta(String)
     /// The server refused the request and named its real context window.
     case window(Int)
@@ -69,7 +70,8 @@ public struct CompletionHandlers: Sendable {
 
 /// OpenAI-compatible Chat Completions client: URLSession, https only, no redirects.
 public protocol ChatProvider: Sendable {
-    /// POST `{endpoint}/chat/completions` and return the whole answer.
+    /// POST `{endpoint}/chat/completions` and return the answer: the text of the last
+    /// reply, the one without tool calls (the last note when that reply has no text).
     ///
     /// - Body as in `body()`: optional system message, history, `stream`, `tools` from
     ///   `request.tools` when there are any, `max_completion_tokens` when `outputLimit > 0`, `reasoning_effort`

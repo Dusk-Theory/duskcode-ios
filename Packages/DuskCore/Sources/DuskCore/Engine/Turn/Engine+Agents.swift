@@ -143,6 +143,8 @@ extension Engine {
                 }
                 var command = command
                 command.agent = brief.agent
+                // An agent's text between its calls is its own; the chat shows its report.
+                command.note = nil
                 guard let route = try await self?.route(command, turn: serial) else { throw CancellationError() }
                 switch route {
                 case let .done(output):

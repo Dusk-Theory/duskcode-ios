@@ -41,8 +41,16 @@ extension Engine {
         let task: Task<Void, Never>
         var live = 0
         var meter: (input: Int, output: Int)?
+        /// Text of the reply being written: since the last tool call, as a new note or the
+        /// answer starts there.
         var partial = ""
         var pending: (command: Command, reply: Reply)?
+        /// The native call running now, after it was allowed or at once for a read.
+        var running: Command?
+        /// The latest bold title of the reasoning streamed since the last call, and the
+        /// line of reasoning still being written (`CallDescription.reasoningTitle`).
+        var thought: String?
+        var reasoning = ""
         /// The checked call of a pending native tool (`pending.command.tool` set).
         var native: ToolCall?
         /// When progress was last announced, and the announcement still owed for text.
@@ -55,7 +63,14 @@ extension Engine {
         }
 
         var progress: TurnProgress {
-            TurnProgress(chat: chat, live: live, partial: partial, elapsed: elapsed, command: pending?.command)
+            TurnProgress(chat: chat, live: live, partial: partial, elapsed: elapsed, command: pending?.command,
+                         running: running, thought: thought, spent: spent)
+        }
+
+        /// Tokens the turn used, input and output of every call; nil before any call
+        /// reported usage.
+        var spent: Int? {
+            meter.map { Engine.saturating($0.input, $0.output) }
         }
     }
 
@@ -133,6 +148,7 @@ extension Engine {
         notes.append(Connectors.timeNote(dependencies.now()))
         if fullAccess { notes.append(Self.fullAccessNote) }
         if unattended { notes.append(fullAccess ? Self.unattendedFullNote : Self.unattendedNote) }
+        if !dependencies.tools.offered(settings).isEmpty { notes.append(Self.narrationNote) }
         let shared = notes
         // The board outlives summaries and relaunches: a turn starts by seeing it.
         let board = TaskBoard(try store.tasks(chat: chat))
@@ -161,6 +177,7 @@ extension Engine {
             ask: { [weak self] command in
                 // The engine is held only while it routes or runs a call, never while the
                 // call waits for the app or the user.
+                await self?.beginCall(command, turn: serial)
                 guard let route = try await self?.route(command, turn: serial) else { throw CancellationError() }
                 switch route {
                 case let .done(output):
@@ -230,6 +247,12 @@ extension Engine {
         + "Tools that change files, use the network or run commands are not available; read what you need and "
         + "write the result as your answer."
 
+    /// The system prompt's line on writing while tools run (the original's ROOT.md): the
+    /// transcript shows each line as a note and each description as the live status.
+    static let narrationNote = "While you work, write at most one line before a group of tool calls. "
+        + "Give every tool call that takes a `description` one: what it does, in 5-10 words, present tense; "
+        + "the user watches it while the call runs."
+
     /// The system prompt's line about a saved chat's folder.
     static func folderNote(_ folder: String, inProject: Bool) -> String {
         "This chat's folder is \(folder) in the workspace. Save the files you download or make for this "
@@ -244,15 +267,15 @@ extension Engine {
         case let .delta(text):
             turn?.partial += text
             announceText()
-        case .reasoning:
-            // Not shown yet: the transcript has no place for it (a hook for the UI).
-            break
+        case let .reasoning(text):
+            think(text)
         case let .toolWindow(tokens):
             turn?.live = tokens
             announce()
         case let .meter(input, output):
             let sum = turn?.meter ?? (0, 0)
             turn?.meter = (Self.saturating(sum.input, input), Self.saturating(sum.output, output))
+            announce()
         case let .window(limit):
             // The server named its real window: remember it unless the user moved on to
             // another model meanwhile. The turn itself fails with `dusk.window`.
@@ -262,6 +285,35 @@ extension Engine {
             settings.limitSource = "server"
             try? store.configure(settings)
         }
+    }
+
+    /// The provider asks for a call. The first call of a reply ends the text being written:
+    /// that text now goes with the call as its note, and the next reply starts afresh. Not
+    /// announced: the call itself is, a moment later, so the note never leaves the screen.
+    func beginCall(_ command: Command, turn serial: UInt64) {
+        guard var turn, turn.serial == serial, command.position == 1 else { return }
+        turn.flush?.cancel()
+        turn.flush = nil
+        turn.partial = ""
+        turn.thought = nil
+        turn.reasoning = ""
+        self.turn = turn
+    }
+
+    /// Reasoning streamed beside the reply: its latest bold title is what the turn is
+    /// thinking about. Only the line being written is kept.
+    private func think(_ piece: String) {
+        guard var turn else { return }
+        let lines = (turn.reasoning + piece).split(separator: "\n", omittingEmptySubsequences: false)
+        var thought = turn.thought
+        for line in lines {
+            if let title = CallDescription.reasoningTitle(String(line)) { thought = title }
+        }
+        turn.reasoning = String((lines.last ?? "").suffix(512))
+        let changed = thought != turn.thought
+        turn.thought = thought
+        self.turn = turn
+        if changed { announce() }
     }
 
     /// A tool call: show the command and hand back the place its result will arrive at.
@@ -366,7 +418,7 @@ extension Engine {
         (error as? DuskError)?.code ?? error.localizedDescription
     }
 
-    private static func saturating(_ a: Int, _ b: Int) -> Int {
+    static func saturating(_ a: Int, _ b: Int) -> Int {
         let (sum, overflow) = a.addingReportingOverflow(b)
         return overflow ? .max : sum
     }

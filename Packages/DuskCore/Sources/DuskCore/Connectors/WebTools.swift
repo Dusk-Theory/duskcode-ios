@@ -39,7 +39,8 @@ public struct WebTool: AgentTool {
     public static let fetch = WebTool(
         name: "web_fetch", description: fetcher.description,
         schema: ToolSchema([.init("url", .string(maxBytes: 4096), required: true, about: "The https URL to read."),
-                            .init("page", .integer(1...10_000), about: "The page of a long document, from 1.")]),
+                            .init("page", .integer(1...10_000), about: "The page of a long document, from 1."),
+                            CallDescription.field]),
         access: .network, offered: \.webFetch,
         line: { "Fetch " + shown($0.string("url")) },
         perform: { json, context in ToolOutput(text: try await fetcher.run(json, fullAccess: context.fullAccess)) }
@@ -48,7 +49,8 @@ public struct WebTool: AgentTool {
     public static let search = WebTool(
         name: "web_search", description: WebSearchTool(backend: { throw ConnectorError.setup("") }).description,
         schema: ToolSchema([.init("query", .string(maxBytes: 1600), required: true, about: "What to search for."),
-                            .init("count", .integer(1...10), about: "How many results, 5 by default.")]),
+                            .init("count", .integer(1...10), about: "How many results, 5 by default."),
+                            CallDescription.field]),
         access: .network, offered: \.webSearch,
         line: { "Search the web: " + ($0.string("query") ?? "") },
         perform: { json, context in
@@ -61,7 +63,8 @@ public struct WebTool: AgentTool {
     public static let imageSearch = WebTool(
         name: "image_search", description: ImageSearchTool(client: client).description,
         schema: ToolSchema([.init("query", .string(maxBytes: 1200), required: true, about: "What the image should show."),
-                            .init("count", .integer(1...10), about: "How many images, 5 by default.")]),
+                            .init("count", .integer(1...10), about: "How many images, 5 by default."),
+                            CallDescription.field]),
         access: .network, offered: \.images,
         line: { "Search images: " + ($0.string("query") ?? "") },
         perform: { json, _ in ToolOutput(text: try await ImageSearchTool(client: client).run(json)) }
@@ -72,7 +75,8 @@ public struct WebTool: AgentTool {
         name: "display_image", description: DisplayImageTool(client: client, folder: { URL(filePath: "/") }).description,
         schema: ToolSchema([.init("url", .string(maxBytes: 4096), required: true, about: "The https URL of the image."),
                             .init("title", .string(maxBytes: 640)),
-                            .init("caption", .string(maxBytes: 8000))]),
+                            .init("caption", .string(maxBytes: 8000)),
+                            CallDescription.field]),
         access: .write, offered: \.images,
         line: { "Show image " + ($0.string("title") ?? shown($0.string("url"))) },
         perform: { json, context in

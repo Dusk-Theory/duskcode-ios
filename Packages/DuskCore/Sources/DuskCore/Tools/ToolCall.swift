@@ -94,6 +94,8 @@ public struct ToolCall: Sendable, Equatable {
             }
             values[field.name] = try check(value, field)
         }
+        // What the call says it does is for the person watching: the tool never reads it.
+        if CallDescription.takes(schema) { values[CallDescription.name] = nil }
         return ToolCall(tool: tool.name, arguments: ToolArguments(values))
     }
 

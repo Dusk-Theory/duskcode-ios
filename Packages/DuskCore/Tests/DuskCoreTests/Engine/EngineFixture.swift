@@ -370,8 +370,8 @@ struct Fixture {
     }
 }
 
-func call(_ id: Int64, _ text: String, step: Int64 = 1, position: Int = 1, batch: Int = 1) -> Command {
-    Command(id: id, text: text, server: endpoint, timeout: 10, step: step, position: position, batch: batch)
+func call(_ id: Int64, _ text: String, step: Int64 = 1, position: Int = 1, batch: Int = 1, note: String? = nil) -> Command {
+    Command(id: id, text: text, server: endpoint, timeout: 10, step: step, position: position, batch: batch, note: note)
 }
 
 func code(_ work: () async throws -> some Sendable) async -> String? {

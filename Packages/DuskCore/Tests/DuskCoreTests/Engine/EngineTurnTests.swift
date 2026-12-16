@@ -32,7 +32,7 @@ import Testing
     f.provider.run { _, handlers in
         await handlers.event(.delta("so far"))
         await handlers.event(.toolWindow(42))
-        return try await handlers.ask(call(5, "ls"))
+        return try await handlers.ask(call(5, "ls", note: "so far"))
     }
     _ = try await f.engine.execute(.send(text: "look"))
     let command = try await f.command()
@@ -41,7 +41,8 @@ import Testing
         Issue.record("no progress")
         return
     }
-    #expect(progress.partial == "so far" && progress.live == 42 && progress.command == command)
+    // The text before the call went with it as its note.
+    #expect(progress.partial.isEmpty && progress.live == 42 && progress.command == command && command.note == "so far")
     #expect(try await f.refresh().applying(progress).usage.live == 42)
     _ = try await f.engine.submit(ToolResult(id: 5, output: "answer"))
     var end: Snapshot?
@@ -55,14 +56,14 @@ import Testing
     #expect(end?.generating == nil)
 }
 
-@Test func stopKeepsThePartialAnswerAndRecordsThePendingCommand() async throws {
+@Test func stopRecordsThePendingCommandWithItsNote() async throws {
     let f = try await Fixture()
     try await f.connect()
     let cancelled = Flag()
     f.provider.run { _, handlers in
         await handlers.event(.delta("half an answer"))
         do {
-            return try await handlers.ask(call(7, "sleep 100"))
+            return try await handlers.ask(call(7, "sleep 100", note: "half an answer"))
         } catch {
             if error is CancellationError, Task.isCancelled { cancelled.raise() }
             // A provider that goes on after the stop is not listened to any more.
@@ -75,9 +76,9 @@ import Testing
     _ = try await f.command()
     let stopped = try await f.engine.execute(.stop)
     #expect(stopped.generating == nil && stopped.command == nil && stopped.partial.isEmpty && stopped.error == nil)
-    #expect(stopped.messages.map(\.content) == ["work", "half an answer"])
-    #expect(stopped.messages[1].detail == "dusk.stopped")
-    #expect(stopped.messages[0].actions == [ActivityStep(command: "sleep 100", path: "", output: "", stopped: true)])
+    #expect(stopped.messages.map(\.content) == ["work"])
+    #expect(stopped.messages[0].actions == [ActivityStep(command: "sleep 100", path: "", output: "", stopped: true,
+                                                         note: "half an answer")])
     #expect(await code { try await f.engine.submit(ToolResult(id: 7, output: "late")) } == "dusk.finished")
     _ = try await eventually { cancelled.isRaised ? true : nil }
     try await Task.sleep(for: .milliseconds(20))
@@ -108,14 +109,14 @@ import Testing
     try await f.connect()
     f.provider.run { _, handlers in
         await handlers.event(.delta("thinking"))
-        let output = try await handlers.ask(call(3, "make"))
+        let output = try await handlers.ask(call(3, "make", note: "thinking"))
         await handlers.event(.toolWindow(9))
         return "built: \(output)"
     }
     let first = try await f.engine.execute(.send(text: "build it")).active
     let command = try await f.command()
     let watching = try await f.refresh()
-    #expect(watching.partial == "thinking" && watching.generating == first)
+    #expect(watching.partial.isEmpty && watching.command?.note == "thinking" && watching.generating == first)
 
     let other = try await f.engine.execute(.new)
     #expect(other.active != first && other.generating == first)

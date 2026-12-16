@@ -93,6 +93,11 @@ extension Engine {
     private func perform(_ tool: any AgentTool, _ call: ToolCall, _ command: Command, turn serial: UInt64) async throws -> String {
         guard let turn, turn.serial == serial else { throw DuskError.stopped }
         let context = toolContext(turn)
+        // On screen while it runs; `record` takes it off.
+        var running = command
+        running.message = turn.message
+        self.turn?.running = running
+        announce()
         let started = ContinuousClock.now
         var report = Report(code: 0)
         let text: String
@@ -130,6 +135,7 @@ extension Engine {
         try store.record(message: turn.message, activity: ActivityStep(command, output: output, report: report, image: image))
         // An agent's calls fill its own context, not the chat's.
         if command.agent == nil { turn.live += dependencies.tokens.count(command.text) + dependencies.tokens.count(output) }
+        turn.running = nil
         self.turn = turn
         // The step (and whatever the tool changed, such as the board) reaches the screen now.
         if !subscribers.isEmpty, let snapshot = try? snapshot(store, error: nil) { broadcast(.snapshot(snapshot)) }

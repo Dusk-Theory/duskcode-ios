@@ -21,6 +21,7 @@ public struct EditFileTool: AgentTool {
             .init("old_text", .string(maxBytes: 256 * 1024), required: true, about: "The exact text to replace."),
             .init("new_text", .string(maxBytes: FileAccess.maxWriteBytes), required: true, about: "The text to put in its place."),
             .init("replace_all", .boolean, about: "Replace every occurrence instead of exactly one."),
+            CallDescription.field,
         ])
     }
 
@@ -77,6 +78,7 @@ public struct WriteFileTool: AgentTool {
         ToolSchema([
             .init("path", .string(maxBytes: FileScope.maxPathBytes), required: true, about: "Path relative to the project folder."),
             .init("content", .string(maxBytes: FileAccess.maxWriteBytes), required: true, about: "The whole new text of the file."),
+            CallDescription.field,
         ])
     }
 

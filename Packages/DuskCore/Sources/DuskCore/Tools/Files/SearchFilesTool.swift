@@ -26,6 +26,7 @@ public struct SearchFilesTool: AgentTool {
             .init("query", .string(maxBytes: 256), required: true, about: "Text to find, matched literally."),
             .init("path", .string(maxBytes: FileScope.maxPathBytes), about: "Folder to search; default the project folder."),
             .init("name", .string(maxBytes: 128), about: "Only files whose name matches this pattern, e.g. *.swift."),
+            CallDescription.field,
         ])
     }
 

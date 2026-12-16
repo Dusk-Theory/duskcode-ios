@@ -25,6 +25,7 @@ public struct ReadFileTool: AgentTool {
                   about: "Path relative to the project folder."),
             .init("offset", .integer(1...10_000_000), about: "First line to read, counting from 1."),
             .init("limit", .integer(1...Self.maxLines), about: "Lines to read, at most \(Self.maxLines)."),
+            CallDescription.field,
         ])
     }
 
@@ -77,6 +78,7 @@ public struct ListDirTool: AgentTool {
     public var schema: ToolSchema {
         ToolSchema([
             .init("path", .string(maxBytes: FileScope.maxPathBytes), about: "Folder relative to the project folder; default \".\"."),
+            CallDescription.field,
         ])
     }
 

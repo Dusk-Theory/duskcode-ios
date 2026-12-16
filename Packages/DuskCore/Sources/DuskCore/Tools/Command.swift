@@ -32,11 +32,16 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
     /// The agent (`ask_agent`) that made the call; nil for the chat's own calls. Filled by
     /// the engine, shown with the call; the call is decided exactly as the chat's would be.
     public var agent: String?
+    /// What the call does in the model's words (`CallDescription`), tidied; nil without one.
+    public var description: String?
+    /// The text the model wrote in its reply before this call, set on the first call of a
+    /// reply that has text: the interim note the transcript shows above the call's group.
+    public var note: String?
 
     public init(id: Int64, text: String, server: String, timeout: Int, root: String = "",
                 message: Int64 = 0, step: Int64 = 1, position: Int = 1, batch: Int = 1, access: String? = nil,
                 tool: String? = nil, arguments: String? = nil, accessClass: ToolAccess? = nil, unattended: Bool = false,
-                agent: String? = nil) {
+                agent: String? = nil, description: String? = nil, note: String? = nil) {
         self.id = id
         self.text = text
         self.server = server
@@ -52,6 +57,8 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
         self.accessClass = accessClass
         self.unattended = unattended
         self.agent = agent
+        self.description = description
+        self.note = note
     }
 
     /// A terminal command, run by the app's shell.
@@ -74,5 +81,7 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
         accessClass = try c.decodeIfPresent(ToolAccess.self, forKey: .accessClass)
         unattended = try c.decodeIfPresent(Bool.self, forKey: .unattended) ?? false
         agent = try c.decodeIfPresent(String.self, forKey: .agent)
+        description = try c.decodeIfPresent(String.self, forKey: .description)
+        note = try c.decodeIfPresent(String.self, forKey: .note)
     }
 }

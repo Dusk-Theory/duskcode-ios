@@ -41,7 +41,7 @@ VARIABLE_PLURAL = {"Terminal": ["checkpoint", "repeat_pause"]}
 
 # Keys the core hands the app: (table, Swift file under Packages/*/Sources, key prefix). Every
 # string literal of that file that starts with the prefix is a key of the table, and used.
-CORE = [("Chat", "Greeting.swift", "greeting_")]
+CORE = [("Chat", "Greeting.swift", "greeting_"), ("Activity", "ToolPhrase.swift", "phrase_")]
 
 # `enum StringTable` maps the `table:` argument to a catalog file.
 TABLE_ENUM = re.compile(r"enum\s+StringTable\b[^{]*\{(.*?)\n\}", re.S)

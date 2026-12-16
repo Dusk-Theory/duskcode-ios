@@ -32,6 +32,13 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var elapsed: Int64
     /// The command the running turn waits on.
     public var command: Command?
+    /// The native call the running turn runs now (iOS-only key).
+    public var running: Command?
+    /// What the running turn thinks about: the latest title of its reasoning; nil unless
+    /// `active == generating` (iOS-only key).
+    public var thought: String?
+    /// Tokens the running turn used so far; nil before any call reported usage (iOS-only key).
+    public var spent: Int?
     /// A diagnostic from the turn that just ended ("dusk.…" or provider text).
     public var error: String?
     /// The active chat's task board; nil when it is empty (iOS-only key).
@@ -44,7 +51,8 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public init(active: Int64, projects: [Project] = [], policy: Policy = .default, chats: [Chat] = [],
                 messages: [Message] = [], settings: Settings = .default, usage: Usage = Usage(),
                 remote: Bool = false, hasKey: Bool = false, generating: Int64? = nil, partial: String = "",
-                elapsed: Int64 = 0, command: Command? = nil, error: String? = nil, tasks: [AgentTask]? = nil,
+                elapsed: Int64 = 0, command: Command? = nil, running: Command? = nil, thought: String? = nil,
+                spent: Int? = nil, error: String? = nil, tasks: [AgentTask]? = nil,
                 schedules: [Schedule]? = nil, away: [AwayRun]? = nil) {
         self.active = active
         self.projects = projects
@@ -59,6 +67,9 @@ public struct Snapshot: Codable, Sendable, Equatable {
         self.partial = partial
         self.elapsed = elapsed
         self.command = command
+        self.running = running
+        self.thought = thought
+        self.spent = spent
         self.error = error
         self.tasks = tasks
         self.schedules = schedules
@@ -110,19 +121,29 @@ public struct TurnProgress: Codable, Sendable, Equatable {
     public var chat: Int64
     /// Tokens of tool traffic in the working window.
     public var live: Int
-    /// All text streamed so far in this turn.
+    /// Text of the reply being written, since the turn's last tool call.
     public var partial: String
     /// Milliseconds since the turn started, as of this update.
     public var elapsed: Int64
     /// The command the turn waits on, with `root` and `message` filled.
     public var command: Command?
+    /// The native call running now.
+    public var running: Command?
+    /// The latest title of the turn's reasoning.
+    public var thought: String?
+    /// Tokens the turn used; nil before any call reported usage.
+    public var spent: Int?
 
-    public init(chat: Int64, live: Int = 0, partial: String = "", elapsed: Int64 = 0, command: Command? = nil) {
+    public init(chat: Int64, live: Int = 0, partial: String = "", elapsed: Int64 = 0, command: Command? = nil,
+                running: Command? = nil, thought: String? = nil, spent: Int? = nil) {
         self.chat = chat
         self.live = live
         self.partial = partial
         self.elapsed = elapsed
         self.command = command
+        self.running = running
+        self.thought = thought
+        self.spent = spent
     }
 }
 
@@ -144,8 +165,11 @@ extension Snapshot {
         var next = self
         let watching = active == generating
         next.partial = watching ? progress.partial : ""
+        next.thought = watching ? progress.thought : nil
         next.elapsed = progress.elapsed
         next.command = progress.command
+        next.running = progress.running
+        next.spent = progress.spent
         next.error = nil
         if watching { next.usage.live = progress.live }
         return next

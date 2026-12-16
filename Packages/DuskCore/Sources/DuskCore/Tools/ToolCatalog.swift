@@ -131,7 +131,7 @@ public struct TerminalTool: AgentTool {
 
     public var name: String { Self.name }
     public var access: ToolAccess { .shell }
-    public var schema: ToolSchema { ToolSchema([.init("command", .string(maxBytes: Limits.command), required: true)]) }
+    public var schema: ToolSchema { ToolSchema([.init("command", .string(maxBytes: Limits.command), required: true), CallDescription.terminalField]) }
     public var description: String {
         "Run one noninteractive command in the built-in iOS shell in the selected working directory. "
             + "Multiple calls execute in order, each in a fresh shell. "

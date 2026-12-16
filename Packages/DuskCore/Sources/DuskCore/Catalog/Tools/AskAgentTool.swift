@@ -51,6 +51,7 @@ public struct AskAgentTool: AgentTool {
         ToolSchema([
             .init("agent", .string(maxBytes: 64), about: "Agent name, as listed; \(AgentBrief.general) when left out."),
             .init("task", .string(maxBytes: Self.maxTask), required: true, about: "Everything the agent needs."),
+            CallDescription.field,
         ])
     }
 

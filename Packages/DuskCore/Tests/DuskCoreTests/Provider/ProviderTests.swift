@@ -263,12 +263,31 @@ private final class Recorder: Sendable {
     let answer = try await provider().complete(CompletionRequest(settings: settings(server), key: "k", history: [
         Message(role: "user", content: "list"),
     ]), handlers: recorder.handlers)
-    #expect(answer == "Looking.\n\nDone")
-    #expect(recorder.events.get == [.meter(input: 10, output: 3), .delta("\n\n"), .delta("Done"), .meter(input: 20, output: 1)])
+    // The text of the reply with calls is the call's note; the answer is the last reply's.
+    #expect(answer == "Done")
+    #expect(recorder.commands.get.map(\.note) == ["Looking."])
+    #expect(recorder.events.get == [.meter(input: 10, output: 3), .delta("Done"), .meter(input: 20, output: 1)])
     // A missing id is repaired before the round is sent back.
     let second = server.requests.get[1].messages
     #expect(second.last?["tool_call_id"] as? String == "dusk_1")
     #expect(server.requests.get[0].headers["authorization"] == "Bearer k")
+}
+
+@Test func aLastReplyWithoutTextLeavesTheLastNoteAsTheAnswer() async throws {
+    let server = try await FixtureServer { round, _ in
+        if round == 0 {
+            let call: [String: Any] = ["id": "a", "function": ["name": "terminal",
+                                                               "arguments": #"{"command":"ls","description":"List files"}"#]]
+            return .sse([["choices": [["delta": ["content": "All done.", "tool_calls": [call]]]]]])
+        }
+        return .sse([["choices": [["delta": ["content": " "]]]]])
+    }
+    let recorder = Recorder()
+    let answer = try await provider().complete(CompletionRequest(settings: settings(server), key: "", history: []),
+                                               handlers: recorder.handlers)
+    #expect(answer == "All done.")
+    let command = try #require(recorder.commands.get.first)
+    #expect(command.note == "All done." && command.description == "List files" && command.text == "ls")
 }
 
 @Test func toolCallsNeedTheTerminalTool() async throws {

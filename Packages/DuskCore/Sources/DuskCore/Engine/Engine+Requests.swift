@@ -191,6 +191,7 @@ extension Engine {
             active: active, projects: projects, policy: policy, chats: try store.list(), messages: messages,
             settings: settings, usage: usage, remote: remote, hasKey: !(keys[settings.endpoint] ?? "").isEmpty, generating: turn?.chat,
             partial: watched?.partial ?? "", elapsed: turn?.elapsed ?? 0, command: turn?.pending?.command,
+            running: turn?.running, thought: watched?.thought, spent: turn?.spent,
             error: tampering.isEmpty ? error : DuskError.tampered.code,
             tasks: try store.tasks(chat: active).nilIfEmpty,
             schedules: schedules.nilIfEmpty, away: away.nilIfEmpty

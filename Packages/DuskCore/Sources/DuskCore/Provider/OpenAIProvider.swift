@@ -116,9 +116,12 @@ public struct OpenAIProvider: ChatProvider {
         var request = wire.body(s, input.history, input.enclosures, tools: input.tools)
         let pictures = OpenAIChatWire.hasPictures(request)
         let offered = Set(input.tools.map(\.name))
+        let described = Set(input.tools.filter { CallDescription.takes($0.schema) }.map(\.name))
         // A server that refuses the effort level gets the same request once more without it.
         var effortRetry = true
-        var answer = ""
+        // The answer is the text of the last reply, the one without tool calls; the text of
+        // a reply with calls goes with its first call as a note.
+        var lastNote: String?
         var step: Int64 = 0
         var ids = Set<String>()
         var window = ToolWindow(request: request, tokens: tokens)
@@ -139,8 +142,9 @@ public struct OpenAIProvider: ChatProvider {
             }
             effortRetry = false
             var result = try await wire.read(response.bytes, response.http, handlers)
-            answer += result.text
             if result.calls.isEmpty {
+                // A last reply with no text leaves the last note as the answer.
+                let answer = result.text.isBlank ? lastNote ?? "" : result.text
                 guard !answer.isBlank else {
                     throw DuskError.emptyResponse
                 }
@@ -148,7 +152,9 @@ public struct OpenAIProvider: ChatProvider {
             }
             // Validate the entire batch before starting any call. Providers sometimes
             // reuse call_0, even on consecutive rounds.
-            let asked = try result.calls.map { try Self.toolCall($0, offered: offered) }
+            let asked = try result.calls.map { try Self.toolCall($0, offered: offered, described: described) }
+            let note = result.text.isBlank ? nil : result.text
+            if let note { lastNote = note }
             let batch = asked.count
             var calls: [[String: Any]] = result.calls.map { $0 ?? [:] }
             for i in calls.indices {
@@ -165,7 +171,8 @@ public struct OpenAIProvider: ChatProvider {
                 step += 1
                 let command = Command(id: CommandIDs.next(), text: call.text, server: s.endpoint,
                                       timeout: s.commandTimeout, step: step, position: i + 1, batch: batch,
-                                      tool: call.tool, arguments: call.arguments)
+                                      tool: call.tool, arguments: call.arguments, description: call.description,
+                                      note: i == 0 ? note : nil)
                 let output = try await handlers.ask(command)
                 try Task.checkCancellation()
                 group.append(["role": "tool", "tool_call_id": calls[i]["id"] ?? "", "content": output])
@@ -173,24 +180,23 @@ public struct OpenAIProvider: ChatProvider {
             if try window.push(&request, group, s, trimAt: input.trimAt) {
                 await handlers.event(.toolWindow(window.cost))
             }
-            if !result.text.isEmpty {
-                answer += "\n\n"
-                await handlers.event(.delta("\n\n"))
-            }
         }
     }
 
     /// One call of a batch: the terminal's command text, or a native tool's name and raw
-    /// arguments (checked against its schema by the engine). `dusk.unknown_tool` for a name
-    /// the request did not offer.
-    static func toolCall(_ call: [String: Any]?, offered: Set<String>) throws -> (text: String, tool: String?, arguments: String?) {
+    /// arguments (checked against its schema by the engine), with the call's description
+    /// when its tool is one of `described`. `dusk.unknown_tool` for a name the request did
+    /// not offer.
+    static func toolCall(_ call: [String: Any]?, offered: Set<String>, described: Set<String> = [])
+        throws -> (text: String, tool: String?, arguments: String?, description: String?) {
         let function = call?["function"] as? [String: Any]
         let name = function?["name"] as? String ?? ""
         guard offered.contains(name) else { throw DuskError.unknownTool }
-        if name == TerminalTool.name { return (try commandText(call), nil, nil) }
         let arguments = function?["arguments"] as? String ?? ""
+        let description = described.contains(name) ? CallDescription.of(arguments: arguments) : nil
+        if name == TerminalTool.name { return (try commandText(call), nil, nil, description) }
         guard arguments.utf8.count <= ToolCall.maxArgumentBytes else { throw DuskError.invalidCommand }
-        return (name, name, arguments)
+        return (name, name, arguments, description)
     }
 
     static func commandText(_ call: [String: Any]?) throws -> String {
