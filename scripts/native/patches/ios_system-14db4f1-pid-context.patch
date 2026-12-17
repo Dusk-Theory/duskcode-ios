@@ -1,0 +1,42 @@
+Duskcode: each pid remembers the session context of the line that took it (ios_pidContext).
+A background job runs in its own session beside the foreground line, so stopping one line
+cancels only its own commands, not those of a line started after it.
+
+
+--- a/ios_system/ios_system.h
++++ b/ios_system/ios_system.h
+@@ -117,6 +117,8 @@ extern int ios_gettty(void);
+ extern int ios_activePager(void);
+ extern void ios_setContext(const void *context);
+ extern const void* ios_getContext(void);
++// The session context of the caller that took `pid`; NULL for a pid never taken.
++extern const void* ios_pidContext(pid_t pid);
+ extern void ios_setDirectoryURL(NSURL* workingDirectoryURL);
+ extern void newPreviousDirectory(void);
+ extern void makeGlobal(void);
+
+--- a/libc_replacement.c
++++ b/libc_replacement.c
+@@ -303,11 +303,22 @@ void ios_dropWorkerPid(pid_t pid) {
+     atomic_store(&reservedWorkerPid[pid], false);
+ }
+ 
++// The session context (ios_setContext) of the caller that took each pid. Lines of different
++// sessions run at the same time; this tells their commands apart (ios_pidContext).
++extern const void* ios_getContext(void);
++static _Atomic(const void*) pid_contexts[IOS_PID_SLOTS];
++
++const void* ios_pidContext(pid_t pid) {
++    if (pid <= 0 || pid >= IOS_PID_SLOTS) return NULL;
++    return atomic_load(&pid_contexts[pid]);
++}
++
+ // The caller holds pid_mtx. Workers get a slot, not a host thread's cwd or environment.
+ void storeEnvironment(char* envp[]);
+ extern void ios_resetPidWorkerState(pid_t pid);
+ static pid_t claimPidSlot(pid_t pid, bool worker) {
+     if (!worker) last_allocated_pid = pid;
++    atomic_store(&pid_contexts[pid], ios_getContext());
+     reservedWorkerPid[pid] = worker;
+     command_status[pid] = 130; // Cancellation before a recorded exit.
+     ios_resetPidWorkerState(pid);
