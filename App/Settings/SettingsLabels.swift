@@ -85,6 +85,7 @@ extension SettingRow {
         case .outputLimit: uiString("output_limit", table: .settings)
         case .serverTimeout: uiString("server_timeout", table: .settings)
         case .commandTimeout: uiString("command_timeout", table: .settings)
+        case .agentsAtWork: uiString("agents_limit", table: .settings)
         case .window: uiString("context_window", table: .settings)
         case .keys: uiString("stored_keys", table: .settings)
         case .textSize: uiString("text_size", table: .settings)

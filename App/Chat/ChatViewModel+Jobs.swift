@@ -1,5 +1,5 @@
-// Background jobs from the views: Stop in the side panel, and To background on the model's
-// running command.
+// Background work from the views: a job's or an agent's Stop in the side panel, and To
+// background on the model's running command.
 import DuskCore
 import Foundation
 
@@ -9,10 +9,21 @@ extension JobBook {
     static let app = JobBook(file: URL.applicationSupportDirectory.appending(path: "jobs.json"))
 }
 
+extension AgentBook {
+    /// The app's subagents, kept in Application Support so a restart can tell the chat
+    /// which were cut off.
+    static let app = AgentBook(file: URL.applicationSupportDirectory.appending(path: "agents.json"))
+}
+
 extension ChatViewModel {
     /// Stop a job of the active chat; its agent is told it was cancelled.
     func cancelJob(_ id: String) {
         execute(.cancelJob(id: id))
+    }
+
+    /// Stop a subagent and every agent below it; whoever asked it is told.
+    func stopAgent(_ id: String) {
+        execute(.stopAgent(id: id))
     }
 
     /// Whether `command`, the model's command running now, can go to the background.

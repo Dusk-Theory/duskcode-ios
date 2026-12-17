@@ -40,7 +40,7 @@ struct ModuleScreenBody: View {
         VStack(alignment: .leading, spacing: 0) {
             switch module {
             case .overview: ContextPanel(s: s, vm: vm) { vm.execute($0) }.id(s.active)
-            case .agents: AgentRunList(runs: content.agentRuns)
+            case .agents: AgentList(agents: content.agents, s: s, vm: vm)
             case .files: ArtifactsPage(s: s, vm: vm)
             case .changes: ChangeHistory(s: s)
             case .todo: TodoBody(tasks: s.tasks ?? [])
@@ -58,46 +58,6 @@ private struct TodoBody: View {
             Hint(uiString("no_tasks", table: .inspector))
         } else {
             TaskList(tasks: tasks).padding(.horizontal, 6)
-        }
-    }
-}
-
-/// The agents the chat asked, newest first: the agent, its task, its calls and how it ended.
-private struct AgentRunList: View {
-    let runs: [AgentRunRow]
-
-    var body: some View {
-        if runs.isEmpty {
-            Hint(uiString("no_agents", table: .inspector))
-        } else {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(runs.reversed()) { run in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(run.agent).font(Dusk.text(14, .semibold))
-                        Text(run.task)
-                            .font(Dusk.text(13))
-                            .foregroundStyle(Dusk.secondary)
-                            .lineLimit(2)
-                        Text([uiPlural("agent_calls", count: run.calls, table: .inspector), outcome(run), duration(run.elapsed)]
-                            .joined(separator: " · "))
-                            .font(Dusk.text(12))
-                            .foregroundStyle(run.outcome == .done ? Dusk.mint : Dusk.warning)
-                    }
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .combine)
-                    SheetRule()
-                }
-            }
-        }
-    }
-
-    private func outcome(_ run: AgentRunRow) -> String {
-        switch run.outcome {
-        case .done: uiString("tool_done", table: .activity)
-        case .failed: uiString("tool_failed", table: .activity)
-        case .stopped: uiString("core_stopped", table: .diagnostics)
         }
     }
 }

@@ -56,9 +56,9 @@ enum TranscriptLayout {
             let steps: [ActivityStep]
             var answered = false
             if message.role != "assistant" {
-                // The answer of a prompt comes after the finished jobs that joined its turn,
-                // never after another question of the user's.
-                let answer = messages[(index + 1)...].first { $0.role != Message.job }
+                // The answer of a prompt comes after the finished jobs and the agents' messages
+                // that joined its turn, never after another question of the user's.
+                let answer = messages[(index + 1)...].first { !$0.isMail }
                 answered = answer?.role == "assistant"
                 // An answer shows its turn's steps; a running turn shows them live.
                 steps = answered || (live && index >= trailing) ? [] : message.actions

@@ -30,7 +30,8 @@ extension InspectorModule {
         case .overview:
             content.contextPercent.map { uiString("context_share", table: .inspector, $0) }
         case .agents:
-            uiPlural("agent_runs", count: content.agentRuns.count, table: .inspector)
+            content.agentsAtWork > 0 ? uiPlural("agents_working", count: content.agentsAtWork, table: .inspector)
+                : uiPlural("agent_runs", count: content.agents.count, table: .inspector)
         case .files:
             s.project?.name ?? s.chats.first { $0.id == s.active }?.folder
         case .changes:

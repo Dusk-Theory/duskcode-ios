@@ -53,7 +53,8 @@ final class ChatViewModel {
     init(engine: Engine = Engine(dependencies: .live(sealer: { try DatabaseKey().sealer() }, prompts: PromptFiles.library,
                                                      catalog: PromptFiles.catalog,
                                                      instructions: { PromptFiles.instructions($0) }, folders: .app,
-                                                     incidents: AppLog.store, services: .app, jobs: .app)),
+                                                     incidents: AppLog.store, services: .app, jobs: .app,
+                                                     agents: .app)),
          secrets: any SecretStore = KeychainSecretStore(), preferences: ProtectedPreferences? = ProtectedPreferences(),
          database: String? = nil, runs: AgentRuns = AgentRuns()) {
         self.engine = engine

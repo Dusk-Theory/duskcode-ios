@@ -52,6 +52,7 @@ struct LiveRow: View {
         case let .step(title): Shown(text: stepTitle(title), thinking: false)
         case .writing: Shown(text: uiString("writing", table: .activity), thinking: false)
         case let .thinking(thought): Shown(text: thought ?? uiString("thinking", table: .activity), thinking: true)
+        case let .agents(count): Shown(text: uiPlural("agents_at_work", count: count, table: .activity), thinking: true)
         }
     }
 

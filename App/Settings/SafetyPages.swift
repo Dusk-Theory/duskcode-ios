@@ -64,6 +64,16 @@ struct LimitsPage: View {
         Section(SettingRow.commandTimeout.title) {
             seconds($draft.settings.commandTimeout, 1...Settings.maxCommandTimeout, "command_wait")
         }
+        Section {
+            Stepper(value: $draft.settings.maxAgentsAtWork, in: Settings.agentsAtWork) {
+                Text(uiPlural("agents_at_once", count: draft.settings.maxAgentsAtWork, table: .settings))
+                    .font(Dusk.text(14))
+            }
+        } header: {
+            Text(SettingRow.agentsAtWork.title)
+        } footer: {
+            Text(uiString("agents_limit_hint", table: .settings))
+        }
     }
 
     private func seconds(_ value: Binding<Int>, _ range: ClosedRange<Int>, _ key: String) -> some View {

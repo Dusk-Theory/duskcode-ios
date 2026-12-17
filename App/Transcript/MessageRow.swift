@@ -1,6 +1,6 @@
 // One row of the transcript: the user's bubble with its time and status, a finished
-// background job, or the answer under its "Worked for" row; and the turn being worked
-// (`vm.turnStarted`).
+// background job or a subagent's message, or the answer under its "Worked for" row; and
+// the turn being worked (`vm.turnStarted`).
 import DuskCore
 import SwiftUI
 
@@ -12,8 +12,12 @@ struct MessageRow: View {
     var body: some View {
         let message = item.message
         VStack(alignment: .leading, spacing: 0) {
-            if message.role == Message.job {
-                JobBlock(result: JobResult(message.content))
+            if message.isMail {
+                if message.role == Message.job {
+                    JobBlock(result: JobResult(message.content))
+                } else {
+                    AgentBlock(letter: AgentLetter.Read(message.content), s: s, vm: vm)
+                }
                 if !item.steps.isEmpty {
                     TurnActivity(parts: TurnParts(steps: item.steps).parts, s: s, vm: vm)
                     StepImages(steps: item.steps, s: s)
@@ -133,7 +137,8 @@ struct LiveAnswer: View {
                 ResponseText(raw: live.writing, s: s, vm: vm, streaming: true)
                     .padding(.vertical, live.folded ? 2 : 6)
             }
-            LiveRow(words: live.words(thought: s.thought), started: started, spent: s.spent, step: steps.count + 1)
+            LiveRow(words: live.words(thought: s.thought, agentsAtWork: s.agentsAtWork), started: started, spent: s.spent,
+                    step: steps.count + 1)
         }
         .motion(Motion.smooth, value: live.folded)
     }
