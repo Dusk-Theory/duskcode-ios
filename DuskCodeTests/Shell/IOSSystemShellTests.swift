@@ -215,13 +215,14 @@ struct IOSSystemShellTests {
         }
     }
 
-    /// A script that runs itself stops at a depth limit instead of recursing for good.
+    /// A script that runs itself stops when the 24 copies of dash run out instead of recursing
+    /// for good.
     @Test func aScriptThatRunsItselfStops() async throws {
         try await withFolder { folder in
             try "echo level\nsh self.sh\n".write(to: folder.appending(path: "self.sh"), atomically: true, encoding: .utf8)
             let result = try await run("sh self.sh", in: folder)
             #expect(result.code != 0)
-            #expect(result.stdout.components(separatedBy: "level").count - 1 <= 16, "\(result.text)")
+            #expect(result.stdout.components(separatedBy: "level").count - 1 <= 24, "\(result.text)")
         }
     }
 

@@ -24,7 +24,7 @@
 #     curl_ios and tar frameworks that ios_system loads by name (commandDictionary.plist);
 #   - ios_system and its files, shell, text and awk frameworks (shell without wasm3: the app
 #     runs no WebAssembly)
-#     are built from a pinned ios_system commit, and dash (dash..dashE) from a pinned dash_iOS
+#     are built from a pinned ios_system commit, and dash (dash..dashW) from a pinned dash_iOS
 #     commit against it, each with the patches in scripts/native/patches;
 #   - a-Shell's other command frameworks (network_ios, lg2, jq, make, mandoc, bc, unrar,
 #     perl) are the release binaries a-Shell pins, with a privacy manifest added and, where
@@ -122,8 +122,9 @@ DASH_URL=https://codeload.github.com/holzschu/dash_iOS/tar.gz/$DASH_COMMIT
 DASH_SHA256=757cd617518198861591717c055f5a8bcf672fb84854a4ac266d756c15ad9a5f
 AUTOMAKE_URL=https://ftp.gnu.org/gnu/automake/automake-1.19.tar.xz
 AUTOMAKE_SHA256=e3e2c2e3abf37898138db5b6c1d1dc35c9160c5978be7947d2c741705251d445
-# ios_system runs a second dash running at the same time from dashA, and so on.
-DASH="dash dashA dashB dashC dashD dashE"
+# ios_system runs a second dash running at the same time from dashA, and so on, up to its
+# 24 slots (patches/ios_system-*-dash-slots.patch).
+DASH="dash dashA dashB dashC dashD dashE dashF dashG dashH dashI dashJ dashK dashL dashM dashN dashO dashP dashQ dashR dashS dashT dashU dashV dashW"
 
 # a-Shell's command frameworks (github.com/holzschu/a-shell, xcfs/frameworks.json): the
 # commands a-Shell ships next to its shell. Each is the release binary that a-Shell's

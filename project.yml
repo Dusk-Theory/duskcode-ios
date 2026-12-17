@@ -70,6 +70,60 @@ targets:
       - framework: Packages/IOSSystem/Frameworks/dashE.xcframework
         embed: true
         link: false
+      - framework: Packages/IOSSystem/Frameworks/dashF.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashG.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashH.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashI.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashJ.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashK.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashL.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashM.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashN.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashO.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashP.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashQ.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashR.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashS.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashT.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashU.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashV.xcframework
+        embed: true
+        link: false
+      - framework: Packages/IOSSystem/Frameworks/dashW.xcframework
+        embed: true
+        link: false
       - framework: Packages/IOSSystem/Frameworks/network_ios.xcframework
         embed: true
         link: false

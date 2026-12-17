@@ -1,6 +1,6 @@
 // Background jobs in the real built-in shell: a job runs beside foreground commands, a stop
-// reaches only its own line, output is capped per stream, and a running foreground command
-// can be sent to the background.
+// reaches only its own line, output is capped per stream, a running foreground command can
+// be sent to the background, and a full set of jobs still leaves the foreground a dash.
 import DuskCore
 import Foundation
 import Testing
@@ -85,6 +85,37 @@ struct BackgroundJobTests {
         #expect(job.status == .completed && job.output == "exit code: 0\nstdout:\nfirst\nmoved\n", "\(job.output)")
     }
 
+    @Test func eightJobsAndAForegroundCommandAllGetADash() async throws {
+        let book = JobBook()
+        // Each job and the foreground command run a nested `sh -c` too: two dash slots each.
+        let ids = try (0..<JobBook.maxRunningPerChat).map { i in
+            try start(book, "sh -c 'sleep 2'; echo job \(i)")
+        }
+        let foreground = try await shell.run(ShellRequest(command: "sh -c 'sleep 2'; echo fg", cwd: nil, timeout: 30))
+        #expect(foreground.stdout == "fg\n" && foreground.code == 0, "\(foreground.text)")
+        for (i, id) in ids.enumerated() {
+            let job = try await finished(book, id, within: 15)
+            #expect(job.status == .completed && job.output == "exit code: 0\nstdout:\njob \(i)\n", "\(job.output)")
+        }
+    }
+
+    @Test func pastTheDashSlotsACommandFailsWithoutAnAlert() async throws {
+        let ends = Ends()
+        for _ in 0..<26 {
+            let line = try shell.background(ShellRequest(command: "sleep 3", cwd: nil, timeout: 30))
+            line.adopt(output: { data, _ in ends.print(data) }, done: { ends.add($0) })
+        }
+        let deadline = Date().addingTimeInterval(20)
+        while ends.count < 26, Date() < deadline { try await Task.sleep(for: .milliseconds(100)) }
+        let all = ends.all
+        #expect(all.count == 26, "only \(all.count) of 26 lines ended")
+        let failed = all.filter { $0 != .exited(0) }
+        #expect(failed.allSatisfy { if case .exited = $0 { true } else { false } }, "\(failed)")
+        // 26 lines and 24 copies of dash: at least two have none.
+        #expect(failed.count >= 2 && all.count - failed.count >= 20, "\(failed.count) failed")
+        #expect(ends.printed.contains("Too many instances of this command"))
+    }
+
     // MARK: Helpers
 
     private func start(_ book: JobBook, _ command: String, timeout: Int = 30) throws -> String {
@@ -113,4 +144,17 @@ struct BackgroundJobTests {
         }
         throw ShellFailure(message: "job \(id) still runs after \(seconds) s")
     }
+}
+
+/// The ends of background lines, and what they printed, gathered from their threads.
+private final class Ends: @unchecked Sendable {
+    private let lock = NSLock()
+    private var ends: [JobEnd] = []
+    private var output = Data()
+
+    func add(_ end: JobEnd) { lock.withLock { ends.append(end) } }
+    func print(_ data: Data) { lock.withLock { output.append(data) } }
+    var count: Int { lock.withLock { ends.count } }
+    var all: [JobEnd] { lock.withLock { ends } }
+    var printed: String { lock.withLock { String(decoding: output, as: UTF8.self) } }
 }

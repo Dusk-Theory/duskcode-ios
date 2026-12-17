@@ -1,0 +1,27 @@
+Duskcode: 24 dash copies instead of 6, and no alert when all are busy. Background jobs run
+beside the model's and the typed line, so 6 was reachable; past the copies a dash command
+fails with "Too many instances..." on its stderr instead of raising a UIAlert.
+
+--- a/ios_system.m
++++ b/ios_system.m
+@@ -240,8 +240,9 @@
+ static int currentTeXInterpreter = 0;
+ NSArray *TeXcommands = nil; // initialized later
+ // Multiple dash:
+-// limit to 6 (for now)
+-static const int MaxDashCommands = 6; // const so we can allocate an array
++// Duskcode: 24 (dash, dashA to dashW): 8 background jobs, the model's line and the typed
++// line, each with nested `sh -c`, fit with room to spare.
++static const int MaxDashCommands = 24; // const so we can allocate an array
+ int numDashCommands = MaxDashCommands; // Apps can overwrite this
+ static bool dashIsRunning[MaxDashCommands];
+ static int currentDashCommand = 0;
+@@ -5697,7 +5698,7 @@
+                         timeInterval = [now timeIntervalSinceDate:start];
+                     }
+                     if (timeout) {
+-                        display_alert(@"Too many dash scripts", @"There are too many dash scripts running at the same time. Try closing some of them.");
++                        // Duskcode: no alert; the command fails with the message of too_many_scripts.
+                         ios_log("%{public}@", @"Too many dash scripts running simultaneously.\n");
+                         function = &too_many_scripts;
+                         functionName = @"notAValidCommand";

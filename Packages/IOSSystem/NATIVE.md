@@ -19,7 +19,7 @@ rebuilds some components after a full build in the same work directory.
 | `ssh`, `scp`, `sftp`, `ssh_keygen` | one OpenSSH client each (libssh and openbsd-compat linked in; scp and sftp link `ssh`) | OpenSSH 10.6p2 | source |
 | `lua`, `luac` | Lua interpreter (with the Lua library) and compiler | Lua 5.4.9 | source |
 | `vim`, `xxd` | Vim (`huge` features without interpreters, GUI or channels) and xxd | Vim 9.2.1523 | source |
-| `dash`, `dashA` to `dashE` | the shell: every line runs in it (see The shell) | dash_iOS master, commit `9da628f` (2026-12-14), dash 0.5.12 | source, with patches |
+| `dash`, `dashA` to `dashW` | the shell: every line runs in it (see The shell) | dash_iOS master, commit `9da628f` (2026-12-14), dash 0.5.12 | source, with patches |
 | `network_ios` | `ping`, `ping6`, `nc`, `telnet`, `whois`, `dig`, `host`, `nslookup`, `ifconfig` | network_ios 0.2 | release binary |
 | `bc_ios`, `jq`, `make`, `mandoc`, `unrar` | `bc`/`dc`, `jq`, bmake, `man` and its tools, `unrar` | as a-Shell ships them | release binary |
 | `lg2` | libgit2's example client (`lg2 clone`, `lg2 status`, ...) | libgit2 1.1.0 | release binary |
@@ -101,7 +101,7 @@ Counts are as of 2026-12-15, from OSV (`api.osv.dev/v1/query`) and NVD (CVE API 
 | libssh2 | 1.11.0. NVD: 10 (CVE-2023-48795 Terrapin, CVE-2025-15661, CVE-2026-7598, CVE-2026-55199, CVE-2026-58050, CVE-2026-58051, CVE-2026-66032..66035). OSV: 13. Also affected by CVE-2026-55200 (out-of-bounds write in `ssh2_transport_read()`): NVD lists only 1.11.1, but OSV's range starts at the 1.11.0 release commit `1c3f1b7`. | Commit `62acd79` (2026-12-14) of the main branch, 678 commits after the CVE-2026-55200 fix `97acf3d`. OSV commit query: 0. The latest release, 1.11.1, still has these CVEs, fixed only on the main branch, so a pinned commit is used until 1.11.2 is released. |
 | curl | 8.1.2. NVD: 41, OSV: 61, including CVE-2023-38545 (SOCKS5 heap overflow) and CVE-2023-38546. | 8.24.0. OSV: 0, NVD: 0. |
 | libarchive (inside `tar`) | 2.8.3 (2010). NVD: 47, 19 high (for example CVE-2016-1541, CVE-2019-18408, CVE-2021-31566, CVE-2024-48615, CVE-2025-5914). | 3.8.11. OSV: 0, NVD: 0. |
-| ios_system, files, shell, text, awk | 3.0.6, ports of Apple's BSD commands. OSV: 0; no NVD product. | Commit `14db4f1` of the main branch, built from source with six patches (see How the source builds match ios_system). Not yet queried by commit; no NVD product. |
+| ios_system, files, shell, text, awk | 3.0.6, ports of Apple's BSD commands. OSV: 0; no NVD product. | Commit `14db4f1` of the main branch, built from source with seven patches (see How the source builds match ios_system). Not yet queried by commit; no NVD product. |
 | dash | a-Shell's Auxiliary build (2023). | dash_iOS `9da628f` (dash 0.5.12), built from source with five patches. Not yet queried. |
 | OpenSSH | Not shipped. ios_system's `ssh_cmd` is OpenSSH 8.5 against the OpenSSL 1.1 API and does not load with OpenSSL 3. | 10.6p2, the current portable release. OSV (commit `d449e662`, tag `V_10_6_P2`): 0. NVD (`virtualMatchString` 10.6:p2): 2 matches, CVE-2016-0777 and CVE-2016-0778, whose configurations list only 5.x to 7.1; neither applies. |
 | Lua | Not shipped (a-Shell's lua is not in ios_system 3.0.6). | 5.4.9, the current release. OSV (commit `312b9ef`, tag `v5.4.9`): 0. NVD: 10 matches, all for named older versions (5.1 to 5.4.3, for example CVE-2020-15888 in 5.4.0, CVE-2021-44647 in 5.4.3); none applies. |
@@ -183,6 +183,8 @@ explained at its top:
 - `patches/ios_system-14db4f1-pid-context.patch`: each pid remembers the session of the line
   that took it (`ios_pidContext`), so stopping one line cancels only its own commands, not
   those of a background job or a line started after it (see Lines side by side).
+- `patches/ios_system-14db4f1-dash-slots.patch`: 24 dash scripts may run at once instead of
+  6, and a script past them fails without an alert (see Lines side by side).
 
 dash is configured without libedit (the app's terminal edits the line) and with
 `ac_cv_func_strchrnul=no`: `strchrnul` is new in iOS 18.4, and the app runs on iOS 17.
@@ -457,8 +459,10 @@ patch). What a-Shell shares between its windows is shared here too:
   newest background line still running; a job and a foreground line in different folders can
   still see each other's `cd`, and a job sees the baseline restored around foreground
   requests (an `export` of the job may be undone).
-- At most six dash scripts run at once (dash and dashA to dashE). A seventh waits a second,
-  then fails with "Too many dash scripts" (ios_system also shows an alert).
+- At most 24 dash scripts run at once (dash and dashA to dashW, the dash-slots patch): the
+  8 jobs of a chat, the model's line and the typed line fit even when each runs a nested
+  `sh -c`. One more waits a second for a free copy, then fails with "Too many instances of
+  this command are already running" on its stderr, with no alert.
 - An interrupt for Python reaches every running Python command (`python3_ios_interrupt`), so
   stopping one line raises KeyboardInterrupt in a Python command of another. The check for a
   Python command left running after its line runs only while no other line runs.
@@ -523,7 +527,7 @@ commands that print disk space or boot time are removed (see Commands).
 | `openssl`, `curl_ios`, `tar` | FileTimestamp: C617.1 |
 | `ssh`, `scp`, `sftp`, `ssh_keygen`, `vim` | FileTimestamp: C617.1 |
 | `lua`, `luac`, `xxd` | none |
-| `dash`..`dashE`, `network_ios`, `bc_ios`, `jq`, `make`, `mandoc` | FileTimestamp: C617.1 |
+| `dash`..`dashW`, `network_ios`, `bc_ios`, `jq`, `make`, `mandoc` | FileTimestamp: C617.1 |
 | `lg2`, `perl` | FileTimestamp: C617.1; SystemBootTime: 35F9.1 |
 | `unrar` | FileTimestamp: C617.1; DiskSpace: 85F4.1 |
 
