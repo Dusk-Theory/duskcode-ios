@@ -112,6 +112,16 @@ final class ChatViewModel {
     /// published (sheets use it to close). `.toolResult` sends the reviewed output of the
     /// pending command together with its report.
     func execute(_ request: Request, success: @escaping @MainActor () -> Void = {}) {
+        perform(request, success: success, failure: {})
+    }
+
+    /// `execute` for a message that must not be lost: `undelivered` runs when it fails.
+    func deliver(_ request: Request, undelivered: @escaping @MainActor () -> Void) {
+        perform(request, success: {}, failure: undelivered)
+    }
+
+    private func perform(_ request: Request, success: @escaping @MainActor () -> Void,
+                         failure: @escaping @MainActor () -> Void) {
         if request == .stop {
             commands.stop()
             runs.finish()
@@ -125,12 +135,16 @@ final class ChatViewModel {
                 }
                 let previous = state
                 let next = try await apply(request)
+                if case .sendNow = request, previous?.generating != nil {
+                    commands.turnReplaced()
+                    turnStarted = nil
+                }
                 if previous?.generating != nil, next.generating == nil { console.cancelTool() }
                 await publish(next)
                 if needsDiscovery(request, previous, next) { discoverWindow(next) }
                 if request == .delete, let old { drafts[old] = nil }
                 if case let .deleteChat(id) = request { drafts[id] = nil; attached[id] = nil }
-                if case .sendAttached = request, let old { attached[old] = nil }
+                if case let .sendAttached(_, files) = request, let old { attached[old]?.removeAll(where: files.contains) }
                 if old != next.active || changesEstimate(request) {
                     estimate = nil
                     edit(draft)
@@ -139,8 +153,10 @@ final class ChatViewModel {
                 if case let .sendAttached(text, _) = request, draft == text { edit("") }
                 success()
             } catch is CancellationError {
+                failure()
             } catch {
                 self.error = Self.message(error) ?? uiString("request_failed", table: .common)
+                failure()
             }
             runs.reflect(state, commands)
         }
@@ -206,6 +222,21 @@ final class ChatViewModel {
         case let .failure(failure):
             error = Self.message(failure) ?? uiString("request_failed", table: .common)
         }
+    }
+
+    /// Take files off the active chat's next message without deleting them: they wait with a
+    /// queued message.
+    func keepAside(_ files: [Attachment]) {
+        guard let chat = state?.active, !files.isEmpty else { return }
+        attached[chat]?.removeAll(where: files.contains)
+        edit(drafts[chat] ?? "")
+    }
+
+    /// Put files back on the active chat's next message, in front of those there.
+    func putBack(_ files: [Attachment]) {
+        guard let chat = state?.active, !files.isEmpty else { return }
+        attached[chat] = files + (attached[chat] ?? [])
+        edit(drafts[chat] ?? "")
     }
 
     /// Take a file off the next message and delete it.
@@ -355,33 +386,6 @@ final class ChatViewModel {
             guard let self, let catalog = try? await models(endpoint: settings.endpoint, key: nil), !Task.isCancelled,
                   let model = catalog.first(where: { $0.id == settings.remoteModel }), let limit = model.limit else { return }
             execute(.catalogLimit(endpoint: settings.endpoint, model: model.id, limit: limit))
-        }
-    }
-
-    private func needsDiscovery(_ request: Request, _ previous: Snapshot?, _ next: Snapshot) -> Bool {
-        switch request {
-        case .open, .saveProvider, .selectProvider:
-            return true
-        case let .configure(_, _, key):
-            return key != nil || previous?.remote != next.remote || previous?.settings.endpoint != next.settings.endpoint
-                || previous?.settings.remoteModel != next.settings.remoteModel
-        default:
-            return false
-        }
-    }
-
-    private static func startsTurn(_ request: Request) -> Bool {
-        switch request {
-        case .send, .sendAttached, .resend, .runSchedule, .runDue, .ask: true
-        default: false
-        }
-    }
-
-    private func changesEstimate(_ request: Request) -> Bool {
-        switch request {
-        case .context, .pin, .saveProject, .attach, .forgetProject, .configure, .saveProvider, .selectProvider,
-             .forgetProvider: true
-        default: false
         }
     }
 

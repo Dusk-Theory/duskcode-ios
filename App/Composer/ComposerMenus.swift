@@ -158,11 +158,12 @@ struct OutboxList: View {
             ForEach(items) { item in
                 HStack(spacing: 6) {
                     Glyph(symbol: "clock", size: 14, color: Dusk.muted)
-                    Text(item.text.replacingOccurrences(of: "\n", with: " "))
+                    Text(item.draft.text.replacingOccurrences(of: "\n", with: " "))
                         .font(Dusk.text(14))
                         .foregroundStyle(Dusk.secondary)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    attached(item)
                     Menu {
                         Button { edit(item.id) } label: { Label(uiString("edit_queued", table: .composer), systemImage: "pencil") }
                         Button { sendNow(item.id) } label: { Label(uiString("send_now", table: .composer), systemImage: "arrow.up") }
@@ -185,5 +186,18 @@ struct OutboxList: View {
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
         .accessibilityIdentifier("outbox")
+    }
+
+    /// What a queued message carries beside its text, as the desktop's row says it.
+    @ViewBuilder private func attached(_ item: Outbox.Item) -> some View {
+        let count = item.attachments.count + item.draft.pastes.count
+        if count > 0 {
+            HStack(spacing: 2) {
+                Glyph(symbol: "paperclip", size: 12, color: Dusk.muted)
+                Text(verbatim: "+\(uiNumber(count))").font(Dusk.text(12)).foregroundStyle(Dusk.muted)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(uiString("queued_attached", table: .composer, uiNumber(count)))
+        }
     }
 }

@@ -1,7 +1,7 @@
 // The message box as the original lays it out: one card with the chat's mode
 // when it is not Main, the pastes, the field and a row [+] [access] … [history] [context
 // ring] [send/stop]; under it [project] … [model]. On iPad the history and the ring stand in side columns. Typed during a turn, a
-// message waits in a queue and goes when the turn ends. `/commands` open the app's own
+// message waits in a queue (`ComposerQueue`) and goes when the turn ends. `/commands` open the app's own
 // places and `@name` offers the saved snippets; nothing typed here reaches a shell.
 import DuskCore
 import SwiftUI
@@ -28,6 +28,7 @@ struct Composer: View {
 
     private var store: ComposerStore { .shared }
     private var chat: Int64 { s.active }
+    private var queue: ComposerQueue { ComposerQueue(vm: vm, chat: chat) }
     private var busy: Bool { s.generating != nil }
     private var side: Bool { width == .regular }
     private var under: Bool { side || !keyboard }
@@ -36,8 +37,7 @@ struct Composer: View {
         let outbox = store.outbox(chat)
         VStack(spacing: 0) {
             if !outbox.isEmpty {
-                OutboxList(items: outbox.items, edit: editQueued, sendNow: sendNow,
-                           remove: { _ = store.remove($0, chat: chat) })
+                OutboxList(items: outbox.items, edit: editQueued, sendNow: sendNow, remove: queue.remove)
                     .entrance(.rise)
             }
             HStack(alignment: .bottom, spacing: 6) {
@@ -68,7 +68,7 @@ struct Composer: View {
         }
         .onChange(of: s.active, initial: true) { restoreDraft() }
         .onChange(of: s.generating) { _, running in
-            if running == nil { sendQueued() }
+            if running == nil { queue.release() }
         }
     }
 
@@ -155,11 +155,7 @@ struct Composer: View {
                 return true
             },
             escape: { focused = false },
-            upOnEmpty: {
-                guard let text = store.popLast(chat) else { return false }
-                vm.edit(text)
-                return true
-            })
+            upOnEmpty: queue.editLast)
     }
 
     // MARK: Controls
@@ -192,10 +188,7 @@ struct Composer: View {
     @ViewBuilder private var sendButtons: some View {
         let typed = !Draft(text: vm.draft, pastes: store.pastes(chat)).isEmpty || !vm.attachments.isEmpty
         if busy, typed {
-            Button {
-                Haptics.play(.stop)
-                vm.execute(.stop)
-            } label: {
+            Button(action: stop) {
                 RoundedRectangle(cornerRadius: 2.5, style: .continuous).fill(Dusk.secondary).frame(width: 11, height: 11)
                     .frame(width: 32, height: 32)
                     .background(Dusk.raised, in: Circle())
@@ -208,8 +201,7 @@ struct Composer: View {
         }
         Button {
             if busy, !typed {
-                Haptics.play(.stop)
-                vm.execute(.stop)
+                stop()
             } else {
                 submit()
             }
@@ -283,18 +275,12 @@ struct Composer: View {
             show(.provider)
             return
         }
-        let text = draft.flat()
-        let chat = chat
-        // Files go only with a message sent now; queued messages carry text.
         if busy {
-            guard !draft.isEmpty else { return }
-            if store.enqueue(text, chat: chat) {
-                Haptics.play(.send)
-                vm.edit("")
-                store.clear(chat)
-            }
+            if queue.hold(draft) { Haptics.play(.send) }
             return
         }
+        let text = draft.flat()
+        let chat = chat
         let typed = vm.draft
         Haptics.play(.send)
         vm.execute(attachments.isEmpty ? .send(text: text) : .sendAttached(text: text, attachments: attachments)) { [vm] in
@@ -303,28 +289,22 @@ struct Composer: View {
         }
     }
 
-    /// The turn ended: the first queued message goes, unless the turn failed.
-    private func sendQueued() {
-        guard vm.error == nil, s.remote, let text = store.popNext(chat) else { return }
-        vm.execute(.send(text: text))
+    /// Stop gives what waits back to an empty box, as the original's Stop.
+    private func stop() {
+        Haptics.play(.stop)
+        queue.unqueueIntoBox()
+        vm.execute(.stop)
     }
 
     private func editQueued(_ id: Int) {
-        guard let text = store.remove(id, chat: chat) else { return }
         Haptics.play(.tap)
-        vm.edit([vm.draft, text].filter { !$0.isBlank }.joined(separator: "\n"))
+        queue.edit(id)
         focused = true
     }
 
-    /// The message goes first: it is sent now, or the running turn is stopped and it follows.
     private func sendNow(_ id: Int) {
         Haptics.play(.send)
-        store.promote(id, chat: chat)
-        if busy {
-            vm.execute(.stop)
-        } else {
-            sendQueued()
-        }
+        queue.sendNow(id)
     }
 
     private func run(_ command: SlashCommand) {

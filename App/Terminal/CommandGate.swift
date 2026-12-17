@@ -182,6 +182,28 @@ final class CommandGate {
         console.cancelTool()
     }
 
+    /// Send now stopped the running turn and started another: the old turn's command is
+    /// cancelled and nothing the gate knew of it carries over.
+    func turnReplaced() {
+        console.cancelTool()
+        forgetTurn()
+    }
+
+    private func forgetTurn() {
+        stopping = false
+        extended = false
+        started = nil
+        approved = nil
+        undelivered = nil
+        withheld = nil
+        adopted = nil
+        manual = nil
+        lastOutcome = nil
+        checked = nil
+        repeats = 0
+        pause = nil
+    }
+
     /// Retry the exact failed reply. It may be a refusal without a shell execution.
     func submissionFailed(_ result: ToolResult) {
         guard submitted == result.id else { return }
@@ -235,18 +257,7 @@ final class CommandGate {
     /// again when the console becomes idle, so it must be safe to call repeatedly.
     func update(_ s: Snapshot) -> ToolResult? {
         if s.generating == nil {
-            stopping = false
-            extended = false
-            started = nil
-            approved = nil
-            undelivered = nil
-            withheld = nil
-            adopted = nil
-            manual = nil
-            lastOutcome = nil
-            checked = nil
-            repeats = 0
-            pause = nil
+            forgetTurn()
             return nil
         }
         guard let command = s.command else { return nil }

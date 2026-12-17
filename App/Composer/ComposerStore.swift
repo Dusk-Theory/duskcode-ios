@@ -1,7 +1,7 @@
 // What the composer keeps per chat beside the typed text (`vm.draft`): long pastes held as
-// chips and the messages queued while a turn runs. Drafts survive the app being killed
-// (decision D13): a protected file outside the database, excluded from backup. Temporary
-// chats (negative ids) never touch disk: their drafts stay in memory, as does every queue.
+// chips and the messages queued while a turn runs. Drafts and queues survive the app being
+// killed (decision D13): protected files outside the database, excluded from backup.
+// Temporary chats (negative ids) never touch disk: their drafts and queues stay in memory.
 import DuskCore
 import Foundation
 import Observation
@@ -17,10 +17,13 @@ final class ComposerStore {
 
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private let file: URL
+    @ObservationIgnored private let queueFile: URL
 
     private init() {
         file = URL.applicationSupportDirectory.appending(path: "drafts.json")
-        drafts = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Drafts.self, from: $0) } ?? Drafts()
+        queueFile = URL.applicationSupportDirectory.appending(path: "queued.json")
+        drafts = Self.read(Drafts.self, from: file) ?? Drafts()
+        outboxes = Self.read([Int64: Outbox].self, from: queueFile) ?? [:]
     }
 
     // MARK: Drafts
@@ -61,6 +64,11 @@ final class ComposerStore {
         update(Draft(), chat)
     }
 
+    /// Put a whole draft in place, as when a queued message comes back into the box.
+    func set(_ draft: Draft, chat: Int64) {
+        update(draft, chat)
+    }
+
     private func update(_ draft: Draft, _ chat: Int64) {
         if chat < 0 {
             ephemeral[chat] = draft.isEmpty ? nil : draft.bounded()
@@ -73,17 +81,24 @@ final class ComposerStore {
     /// Writes after a short quiet, off the main actor.
     private func scheduleSave() {
         saving?.cancel()
-        let drafts = drafts
-        let file = file
+        let (drafts, file, queueFile) = (drafts, file, queueFile)
+        let queues = outboxes.filter { $0.key >= 0 }
         saving = Task {
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
-            await Task.detached(priority: .utility) { Self.write(drafts, to: file) }.value
+            await Task.detached(priority: .utility) {
+                Self.write(drafts, to: file)
+                Self.write(queues, to: queueFile)
+            }.value
         }
     }
 
-    private nonisolated static func write(_ drafts: Drafts, to file: URL) {
-        guard let data = try? JSONEncoder().encode(drafts) else { return }
+    private nonisolated static func read<T: Decodable>(_ type: T.Type, from file: URL) -> T? {
+        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(type, from: $0) }
+    }
+
+    private nonisolated static func write(_ value: some Encodable, to file: URL) {
+        guard let data = try? JSONEncoder().encode(value) else { return }
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             // Writable while locked (a draft typed just before the lock), readable only after.
@@ -101,38 +116,13 @@ final class ComposerStore {
 
     func outbox(_ chat: Int64) -> Outbox { outboxes[chat] ?? Outbox() }
 
+    /// Change a chat's queue; a saved chat's queue is written as its draft is.
     @discardableResult
-    func enqueue(_ text: String, chat: Int64) -> Bool {
+    func changeOutbox<T>(_ chat: Int64, _ change: (inout Outbox) -> T) -> T {
         var box = outbox(chat)
-        let queued = box.enqueue(text)
-        outboxes[chat] = box
-        return queued
-    }
-
-    func popNext(_ chat: Int64) -> String? {
-        var box = outbox(chat)
-        let item = box.pop()
-        outboxes[chat] = box
-        return item?.text
-    }
-
-    func popLast(_ chat: Int64) -> String? {
-        var box = outbox(chat)
-        let item = box.popLast()
-        outboxes[chat] = box
-        return item?.text
-    }
-
-    func remove(_ id: Int, chat: Int64) -> String? {
-        var box = outbox(chat)
-        let item = box.remove(id)
-        outboxes[chat] = box
-        return item?.text
-    }
-
-    func promote(_ id: Int, chat: Int64) {
-        var box = outbox(chat)
-        box.promote(id)
-        outboxes[chat] = box
+        let result = change(&box)
+        outboxes[chat] = box.isEmpty ? nil : box
+        if chat >= 0 { scheduleSave() }
+        return result
     }
 }
