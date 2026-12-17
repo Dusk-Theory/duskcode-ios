@@ -1,0 +1,36 @@
+Duskcode: rm, chmod and chown walk a tree without changing directory (FTS_NOCHDIR). fts went
+into each folder with fchdir() and removed or changed its entries by relative name, but the
+working directory is the process', and a line running beside it moves it: `rm -r` could then
+remove files of the same names in the other line's folder.
+
+--- a/file_cmds/rm/rm.c
++++ b/file_cmds/rm/rm.c
+@@ -198,7 +198,7 @@
+ 	 */
+ #define	SKIPPED	1
+ 
+-	flags = FTS_PHYSICAL;
++	flags = FTS_PHYSICAL | FTS_NOCHDIR; // Duskcode: the working directory is shared
+ 	if (!needstat)
+ 		flags |= FTS_NOSTAT;
+ 	if (Wflag)
+--- a/file_cmds/chmod/chmod.c
++++ b/file_cmds/chmod/chmod.c
+@@ -289,6 +289,7 @@
+ 		}
+ 	} else
+ 		fts_options = hflag ? FTS_PHYSICAL : FTS_LOGICAL;
++	fts_options |= FTS_NOCHDIR; // Duskcode: the working directory is shared
+ 
+ 	if (hflag)
+ 		change_mode = lchmod;
+--- a/file_cmds/chown/chown.c
++++ b/file_cmds/chown/chown.c
+@@ -150,6 +150,7 @@
+ 		}
+ 	} else
+ 		fts_options = hflag ? FTS_PHYSICAL : FTS_LOGICAL;
++	fts_options |= FTS_NOCHDIR; // Duskcode: the working directory is shared
+ 
+ 	uid = (uid_t)-1;
+ 	gid = (gid_t)-1;
