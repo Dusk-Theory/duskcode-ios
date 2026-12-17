@@ -2,7 +2,7 @@
 
 An on-device coding agent for iPhone and iPad. It talks to any OpenAI-compatible model server and does its work in an embedded [a-Shell](https://github.com/holzschu/a-shell) (`dash` on [ios_system](https://github.com/holzschu/ios_system)) inside the app, with Python, Perl, Lua, vim, curl, ssh and git (`lg2`); no other app, Shortcut or companion server is needed.
 
-Native Swift and SwiftUI, iOS 17+, version 0.9.2, in development. It started as a port of [Duskcode for Android](https://github.com/DroBov1Tya/duskcode-android).
+Native Swift and SwiftUI, iOS 17+, version 0.9.3, in development. It started as a port of [Duskcode for Android](https://github.com/DroBov1Tya/duskcode-android).
 
 <p>
   <img src="docs/screenshots/iphone-chat-worked-for.png" width="240" alt="A finished turn folded into Worked for, with file chips and the answer">
