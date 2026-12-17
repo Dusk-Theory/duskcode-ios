@@ -110,6 +110,9 @@ public enum Request: Sendable, Equatable {
     /// `send` with files the engine stored for the active chat (`Engine.addSource`); the
     /// text may be empty when there are files.
     case sendAttached(text: String, attachments: [Attachment])
+    /// `sendAttached` that does not wait: the running turn, of any chat, is stopped as
+    /// `stop` stops it (the partial answer kept) and the message is answered at once.
+    case sendNow(text: String, attachments: [Attachment])
     /// Ask again for the active chat's last user message, which has no answer: after a
     /// failed turn, and with `images` false without its pictures (`dusk.unsupported_pictures`).
     case resend(images: Bool)
@@ -177,6 +180,7 @@ extension Request {
         case .forgetProvider: "forgetProvider"
         case .unlock: "unlock"
         case .sendAttached: "sendAttached"
+        case .sendNow: "sendNow"
         case .resend: "resend"
         case .saveSchedule: "saveSchedule"
         case .deleteSchedule: "deleteSchedule"
@@ -266,6 +270,9 @@ extension Request: Codable {
         case "sendAttached":
             self = .sendAttached(text: try c.decode(String.self, forKey: .text),
                                  attachments: try c.decode([Attachment].self, forKey: .attachments))
+        case "sendNow":
+            self = .sendNow(text: try c.decode(String.self, forKey: .text),
+                            attachments: try c.decode([Attachment].self, forKey: .attachments))
         case "resend": self = .resend(images: try c.decode(Bool.self, forKey: .images))
         case "saveSchedule": self = .saveSchedule(draft: try c.decode(ScheduleDraft.self, forKey: .draft))
         case "deleteSchedule": self = .deleteSchedule(id: try c.decode(String.self, forKey: .id))
@@ -367,7 +374,7 @@ extension Request: Codable {
         case let .unlock(endpoint, key):
             try c.encode(endpoint, forKey: .endpoint)
             try c.encode(key, forKey: .key)
-        case let .sendAttached(text, attachments):
+        case let .sendAttached(text, attachments), let .sendNow(text, attachments):
             try c.encode(text, forKey: .text)
             try c.encode(attachments, forKey: .attachments)
         case let .resend(images):

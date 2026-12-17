@@ -35,6 +35,17 @@ public struct Draft: Codable, Sendable, Equatable {
         return parts.filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
+    /// This draft, then `later`'s text after a blank line and its pastes after these, as a
+    /// message taken back into a box that holds text already. Pastes past `maxPastes` go
+    /// into the text, fenced as they are sent, so none is lost.
+    public func followed(by later: Draft) -> Draft {
+        let text = [text, later.text].filter { !$0.isBlank }.joined(separator: "\n\n")
+        let pastes = pastes + later.pastes
+        guard pastes.count > Self.maxPastes else { return Draft(text: text, pastes: pastes) }
+        let overflow = Draft(text: text, pastes: Array(pastes.dropFirst(Self.maxPastes)))
+        return Draft(text: overflow.flat(), pastes: Array(pastes.prefix(Self.maxPastes)))
+    }
+
     /// The draft cut to the storage limits: oversize text is dropped from the end, extra chips
     /// are dropped.
     public func bounded() -> Draft {

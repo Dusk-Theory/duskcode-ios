@@ -104,6 +104,42 @@ import Testing
     #expect(try await f.engine.execute(.stop).messages.count == 1)
 }
 
+/// Send now, as the original's: the running turn stops with its partial answer kept and the
+/// message is answered at once, in one request, so the engine is never seen idle between.
+@Test func sendNowInterruptsTheTurnAndAnswersAtOnce() async throws {
+    let f = try await Fixture()
+    try await f.connect()
+    let gate = Gate()
+    f.provider.run { _, handlers in
+        await handlers.event(.delta("partial"))
+        try await gate.wait()
+        return "never"
+    }
+    let chat = try await f.engine.execute(.send(text: "first")).active
+    _ = try await eventually { try await f.refresh().partial == "partial" ? true : nil }
+    let second = Gate()
+    f.provider.run { _, _ in
+        try await second.wait()
+        return "second"
+    }
+    let now = try await f.engine.execute(.sendNow(text: " now ", attachments: []))
+    #expect(now.generating == chat)
+    #expect(now.messages.map(\.content) == ["first", "partial", "now"])
+    #expect(now.messages[1].detail == DuskError.stopped.code)
+    second.open()
+    #expect(try await f.idle().messages.map(\.content) == ["first", "partial", "now", "second"])
+}
+
+/// With nothing running, send now is a plain send.
+@Test func sendNowWhileIdleSends() async throws {
+    let f = try await Fixture()
+    try await f.connect()
+    f.provider.run { _, _ in "answer" }
+    _ = try await f.engine.execute(.sendNow(text: "hello", attachments: []))
+    #expect(try await f.idle().messages.map(\.content) == ["hello", "answer"])
+    #expect(await code { try await f.engine.execute(.sendNow(text: "  ", attachments: [])) } == "dusk.empty_message")
+}
+
 @Test func oneTurnContinuesWhileTheUserSwitchesChats() async throws {
     let f = try await Fixture()
     try await f.connect()

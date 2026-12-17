@@ -79,6 +79,12 @@ extension Engine {
         case let .sendAttached(text, attachments):
             try send(chat: id, text: text.trimmingCharacters(in: .whitespacesAndNewlines), attachments: attachments,
                      settings: try store.settings(), store)
+        case let .sendNow(text, attachments):
+            let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Nothing to send stops nothing.
+            guard !text.isEmpty || !attachments.isEmpty else { throw DuskError.emptyMessage }
+            try stop(store)
+            try send(chat: id, text: text, attachments: attachments, settings: try store.settings(), store)
         case let .resend(images):
             try resend(chat: id, images: images, settings: try store.settings(), store)
         case .stop:

@@ -46,20 +46,84 @@ import Testing
         #expect(done.text == "ask @Проект " && done.cursor == done.text.utf16.count)
     }
 
-    @Test func outboxKeepsOrder() {
+    @Test func outboxKeepsOrderAndWhatTheBoxHeld() {
         var box = Outbox()
-        let queued = box.enqueue("a") && box.enqueue("b") && box.enqueue("c")
-        let blank = box.enqueue("  ")
+        let file = attachment("a")
+        let queued = box.enqueue(Draft(text: "a")) && box.enqueue(Draft(text: "b", pastes: ["p"]))
+            && box.enqueue(Draft(), attachments: [file])
+        let blank = box.enqueue(Draft(text: "  "))
         #expect(queued && !blank)
-        box.promote(3)
-        #expect(box.items.map(\.text) == ["c", "a", "b"])
-        let first = box.pop()?.text
-        let last = box.popLast()?.text
-        let removed = box.remove(1)?.text
-        #expect(first == "c" && last == "b" && removed == "a" && box.isEmpty)
-        for i in 0..<Outbox.capacity { box.enqueue("\(i)") }
-        let over = box.enqueue("over")
-        #expect(!over)
+        #expect(box.items.map(\.draft.text) == ["a", "b", ""] && box.items[2].attachments == [file])
+        let last = box.popLast()
+        let removed = box.remove(1)
+        #expect(last?.attachments == [file] && removed?.draft.text == "a")
+        #expect(box.remove(1) == nil && box.items.map(\.id) == [2])
+        // Unbounded, as the original's queue.
+        for i in 0..<100 { box.enqueue(Draft(text: "\(i)")) }
+        #expect(box.items.count == 101)
+    }
+
+    /// The turn ended: everything waiting goes as one message, a blank line between, pastes
+    /// fenced, files together.
+    @Test func outboxReleasesEverythingAsOneMessage() {
+        var box = Outbox()
+        #expect(box.release() == nil)
+        box.enqueue(Draft(text: "run the linter"))
+        box.enqueue(Draft(text: "and push", pastes: ["log"]), attachments: [attachment("x")])
+        box.enqueue(Draft(), attachments: [attachment("y")])
+        let sent = box.release()
+        #expect(sent?.text == "run the linter\n\nand push\n\n```\nlog\n```")
+        #expect(sent?.attachments.map(\.id) == ["x", "y"] && box.isEmpty)
+    }
+
+    /// Files past one message's limit wait for the next turn's end; nothing is dropped.
+    @Test func outboxReleaseKeepsFilesWithinOneMessage() {
+        var box = Outbox()
+        let many = (0..<DuskCore.Attachment.perMessage).map { attachment("f\($0)") }
+        box.enqueue(Draft(text: "one"), attachments: Array(many.prefix(4)))
+        box.enqueue(Draft(text: "two"), attachments: Array(many.prefix(7)))
+        box.enqueue(Draft(text: "three"))
+        let first = box.release()
+        #expect(first?.text == "one" && first?.attachments.count == 4)
+        let second = box.release()
+        #expect(second?.text == "two\n\nthree" && second?.attachments.count == 7 && box.isEmpty)
+    }
+
+    /// Stop hands everything back as one draft; a box with text keeps it after the message.
+    @Test func outboxDrainsIntoTheBox() {
+        var box = Outbox()
+        box.enqueue(Draft(text: "a", pastes: ["p1"]), attachments: [attachment("x")])
+        box.enqueue(Draft(text: "b", pastes: ["p2"]), attachments: [attachment("y")])
+        let all = box.drain()
+        #expect(all?.draft == Draft(text: "a\n\nb", pastes: ["p1", "p2"]) && box.isEmpty)
+        #expect(all?.attachments.map(\.id) == ["x", "y"] && box.drain() == nil)
+        let typed = Outbox.Item(id: 0, draft: Draft(text: "typed", pastes: ["p3"]), attachments: [attachment("z")])
+        let merged = all?.followed(by: typed)
+        #expect(merged?.draft == Draft(text: "a\n\nb\n\ntyped", pastes: ["p1", "p2", "p3"]))
+        #expect(merged?.attachments.map(\.id) == ["x", "y", "z"])
+    }
+
+    /// Pastes past a draft's limit go into its text instead of being lost.
+    @Test func draftsMergeWithoutLosingPastes() {
+        let full = Draft(text: "a", pastes: (0..<Draft.maxPastes).map { "p\($0)" })
+        let merged = full.followed(by: Draft(text: "", pastes: ["extra"]))
+        #expect(merged.pastes == full.pastes && merged.text == "a\n\n```\nextra\n```")
+        #expect(Draft().followed(by: Draft(text: "b")) == Draft(text: "b"))
+    }
+
+    /// The queue as stored between launches.
+    @Test func outboxSurvivesEncoding() throws {
+        var box = Outbox()
+        box.enqueue(Draft(text: "kept", pastes: ["p"]), attachments: [attachment("x")])
+        let data = try JSONEncoder().encode([Int64(3): box])
+        var back = try JSONDecoder().decode([Int64: Outbox].self, from: data)[3]
+        #expect(back == box)
+        back?.enqueue(Draft(text: "next"))
+        #expect(back?.items.map(\.id) == [1, 2])
+    }
+
+    private func attachment(_ id: String) -> DuskCore.Attachment {
+        Attachment(id: id, kind: .file, name: id, folder: "f", file: id, bytes: 1, tokens: 1)
     }
 
     @Test func draftsFlattenPastesInSafeFences() {

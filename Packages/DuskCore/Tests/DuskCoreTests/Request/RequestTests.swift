@@ -37,8 +37,9 @@ import Testing
         .start(project: 3, temporary: true), .start(project: nil, temporary: false),
         .createProject(project: Project(id: 0, name: "N", path: "n", note: "")),
         .renameChat(id: -2, text: "t"), .deleteChat(id: 5), .pinChat(id: 5, pinned: true),
+        .sendNow(text: "now", attachments: []),
     ]
-    #expect(Set(all.map(\.op)).count == 30)
+    #expect(Set(all.map(\.op)).count == 31)
     for request in all { try roundTrip(request) }
 }
 
