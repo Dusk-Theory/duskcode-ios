@@ -5,8 +5,7 @@ import DuskShell
 import Foundation
 
 enum PromptFiles {
-    /// Application Support/rules (D8): outside Documents, so the Files app does not show
-    /// it, and the command guard (`AccessPolicy`) refuses commands that name `Library/`.
+    /// Application Support/rules (D8): outside Documents, so the Files app does not show it.
     static var library: PromptLibrary {
         PromptLibrary(root: URL.applicationSupportDirectory.appending(path: "rules", directoryHint: .isDirectory))
     }
