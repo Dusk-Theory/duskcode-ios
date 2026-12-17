@@ -2,8 +2,8 @@
 // job, or the model's foreground command, which the user can send to the background while it
 // runs (`detach`, then `adopt`). ios_system keeps the session in a thread-local that the
 // line's commands inherit, so each line's commands know their own streams and a stop reaches
-// only them (`IOSSystemShell.stopLine`). The working directory and the environment stay
-// process-wide, as in a-Shell (Packages/IOSSystem/NATIVE.md).
+// only them (`IOSSystemShell.stopLine`), its environment and folder are its own, and the
+// process' working directory is shared, as in a-Shell (Packages/IOSSystem/NATIVE.md).
 import DuskCore
 import Foundation
 import os

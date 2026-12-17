@@ -1,0 +1,111 @@
+Duskcode: a dash keeps its own folder while other lines run beside it.
+- It starts in the folder its PWD names. It kept PWD only when it was the same folder as ".",
+  the process' working directory, which a line running beside this one may have moved at that
+  moment: the shell then started in the other line's folder.
+- After a command it follows the line's folder (its ios_system session's), not ".".
+- `cd` builds the new folder with strtok_r. strtok keeps its place in one variable for the
+  whole process, so two lines changing folder at once mixed their paths: a line went to a
+  folder of the other.
+
+--- a/src/cd.c
++++ b/src/cd.c
+@@ -216,6 +216,7 @@
+ 	char *p;
+ 	char *cdcomppath;
+ 	const char *lim;
++	char *rest; /* Duskcode: strtok_r, as lines run on several threads at once */
+ 
+ #ifdef __CYGWIN__
+ 	/* On cygwin, thanks to drive letters, some absolute paths do
+@@ -251,7 +252,7 @@
+ 			lim++;
+ 		}
+ 	}
+-	p = strtok(cdcomppath, "/");
++	p = strtok_r(cdcomppath, "/", &rest);
+ 	while (p) {
+ 		switch(*p) {
+ 		case '.':
+@@ -269,7 +270,7 @@
+ 			new = stputs(p, new);
+ 			USTPUTC('/', new);
+ 		}
+-		p = strtok(0, "/");
++		p = strtok_r(0, "/", &rest);
+ 	}
+ 	if (new > lim)
+ 		STUNPUTC(new);
+@@ -318,7 +319,29 @@
+ 	return 0;
+ }
+ 
++#if TARGET_OS_IPHONE
++/*
++ * Duskcode: after a command, follow the line's folder: its ios_system session's (getenv is
++ * ios_getenv, whose PWD is the session's folder), which a command such as `jump` may have
++ * changed. Never ".", the process' working directory, which a line running beside this one
++ * may have moved. The shell's own name for the same folder is kept.
++ */
+ void
++syncpwd(void)
++{
++	const char *line = getenv("PWD");
++	struct stat64 st1, st2;
++
++	if (!line || *line != '/')
++		return;
++	if (curdir != nullstr && stat64(curdir, &st1) == 0 && stat64(line, &st2) == 0 &&
++	    st1.st_dev == st2.st_dev && st1.st_ino == st2.st_ino)
++		return;
++	setpwd(line, 0);
++}
++#endif
++
++void
+ setpwd(const char *val, int setold)
+ {
+ 	char *oldcur, *dir;
+--- a/src/eval.c
++++ b/src/eval.c
+@@ -74,6 +74,7 @@
+ #define EV_NOFORK 4 /* don't wait after starting a command -- required for pipes */
+ #include <fcntl.h>
+ extern void	setpwd(const char *, int);
++extern void	syncpwd(void);
+ #define EXPIPE 5 /* End only the inline producer after its pipe loses the reader. */
+ static FILE *pipeline_stdout;
+ static volatile struct pipeline_job {
+@@ -1340,7 +1341,7 @@
+ 			// reset stdin to non-blocking:
+ 			fcntl(fileno(thread_stdin), F_SETFL, stdinFlagsBefore);
+ 			// set PWD to the proper value (but don't set OLDPWD)
+-			setpwd(NULL, 0);
++			syncpwd(); // Duskcode: the line's folder, not the process'
+ 			break;
+ 		} else {
+ 			char** localEnvironment = listvars(0,VUNSET,NULL);
+--- a/src/var.c
++++ b/src/var.c
+@@ -158,10 +158,22 @@
+ 	setvareq(ppid, VTEXTFIXED);
+ 
+ 	p = lookupvar("PWD");
++#if TARGET_OS_IPHONE
++	/*
++	 * Duskcode: PWD is the line's folder, set by the app or by the dash that started this one.
++	 * "." is the process' working directory, which a line running beside this one may have
++	 * moved: comparing with it would make this shell start in the other line's folder.
++	 */
++	if (p)
++		if (*p != '/' || stat64(p, &st1) || !S_ISDIR(st1.st_mode))
++			p = 0;
++	(void)st2;
++#else
+ 	if (p)
+ 		if (*p != '/' || stat64(p, &st1) || stat64(".", &st2) ||
+ 		    st1.st_dev != st2.st_dev || st1.st_ino != st2.st_ino)
+ 			p = 0;
++#endif
+ 	setpwd(p, 0);
+ }
+ 

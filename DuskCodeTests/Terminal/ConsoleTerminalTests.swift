@@ -9,7 +9,7 @@ import SwiftTerm
 import Testing
 @testable import DuskCode
 
-@MainActor @Suite(.serialized)
+@MainActor @Suite(.serialized, .oneShellTestAtATime)
 struct ConsoleTerminalTests {
     @Test func typedCommandColoursReachTheScreen() async throws {
         try await withConsole { console, folder in

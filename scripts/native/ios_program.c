@@ -70,6 +70,8 @@ extern __thread FILE *thread_stdout;
 extern __thread FILE *thread_stderr;
 extern void ios_exit(int status) __dead2;
 extern char *ios_getenv(const char *name);
+extern pid_t ios_currentPid(void);
+extern void ios_shareCommandEnvironment(pid_t pid);
 
 int dusk_program_main(int argc, char **argv);
 int DUSK_ENTRY(int argc, char **argv) __attribute__((visibility("default")));
@@ -182,6 +184,7 @@ static void release_data(void) {}
 struct child {
     pthread_t thread;
     pid_t pid;
+    pid_t parent; /* the ios_system pid whose environment the child shares */
     int (*entry)(int, char **);
     int argc;
     char **argv;
@@ -422,6 +425,8 @@ static void *child_main(void *argument) {
     thread_stdin = child->in;
     thread_stdout = child->out;
     thread_stderr = child->err;
+    /* A child reads its parent's variables (SSHPASS for scp's ssh), as a forked one would. */
+    ios_shareCommandEnvironment(child->parent);
     /* getopt() state is process-wide; the parent has finished parsing its options. */
     optind = 1;
     optreset = 1;
@@ -488,6 +493,7 @@ pid_t dusk_spawn(int (*entry)(int, char **), char *const argv[], int in_fd, int 
     }
     child->entry = entry;
     child->pid = atomic_fetch_add(&next_child_pid, 1);
+    child->parent = ios_currentPid();
 
     pthread_attr_t attributes;
     pthread_attr_init(&attributes);

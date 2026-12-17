@@ -6,7 +6,7 @@ import Foundation
 import Testing
 @testable import DuskCode
 
-@Suite(.serialized)
+@Suite(.serialized, .oneShellTestAtATime)
 struct NativeCommandsTests {
     private let shell = IOSSystemShell()
 

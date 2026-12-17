@@ -101,8 +101,8 @@ Counts are as of 2026-12-15, from OSV (`api.osv.dev/v1/query`) and NVD (CVE API 
 | libssh2 | 1.11.0. NVD: 10 (CVE-2023-48795 Terrapin, CVE-2025-15661, CVE-2026-7598, CVE-2026-55199, CVE-2026-58050, CVE-2026-58051, CVE-2026-66032..66035). OSV: 13. Also affected by CVE-2026-55200 (out-of-bounds write in `ssh2_transport_read()`): NVD lists only 1.11.1, but OSV's range starts at the 1.11.0 release commit `1c3f1b7`. | Commit `62acd79` (2026-12-14) of the main branch, 678 commits after the CVE-2026-55200 fix `97acf3d`. OSV commit query: 0. The latest release, 1.11.1, still has these CVEs, fixed only on the main branch, so a pinned commit is used until 1.11.2 is released. |
 | curl | 8.1.2. NVD: 41, OSV: 61, including CVE-2023-38545 (SOCKS5 heap overflow) and CVE-2023-38546. | 8.24.0. OSV: 0, NVD: 0. |
 | libarchive (inside `tar`) | 2.8.3 (2010). NVD: 47, 19 high (for example CVE-2016-1541, CVE-2019-18408, CVE-2021-31566, CVE-2024-48615, CVE-2025-5914). | 3.8.11. OSV: 0, NVD: 0. |
-| ios_system, files, shell, text, awk | 3.0.6, ports of Apple's BSD commands. OSV: 0; no NVD product. | Commit `14db4f1` of the main branch, built from source with seven patches (see How the source builds match ios_system). Not yet queried by commit; no NVD product. |
-| dash | a-Shell's Auxiliary build (2023). | dash_iOS `9da628f` (dash 0.5.12), built from source with five patches. Not yet queried. |
+| ios_system, files, shell, text, awk | 3.0.6, ports of Apple's BSD commands. OSV: 0; no NVD product. | Commit `14db4f1` of the main branch, built from source with nine patches (see How the source builds match ios_system). Not yet queried by commit; no NVD product. |
+| dash | a-Shell's Auxiliary build (2023). | dash_iOS `9da628f` (dash 0.5.12), built from source with six patches. Not yet queried. |
 | OpenSSH | Not shipped. ios_system's `ssh_cmd` is OpenSSH 8.5 against the OpenSSL 1.1 API and does not load with OpenSSL 3. | 10.6p2, the current portable release. OSV (commit `d449e662`, tag `V_10_6_P2`): 0. NVD (`virtualMatchString` 10.6:p2): 2 matches, CVE-2016-0777 and CVE-2016-0778, whose configurations list only 5.x to 7.1; neither applies. |
 | Lua | Not shipped (a-Shell's lua is not in ios_system 3.0.6). | 5.4.9, the current release. OSV (commit `312b9ef`, tag `v5.4.9`): 0. NVD: 10 matches, all for named older versions (5.1 to 5.4.3, for example CVE-2020-15888 in 5.4.0, CVE-2021-44647 in 5.4.3); none applies. |
 | Vim, xxd | Not shipped. The ios_system/a-Shell fork is Vim 8.2.5172 (June 2022). OSV (commit `c19f1a34`, tag `v8.2.5172`): 137. | 9.2.1523, the latest tag. OSV (commit `70af076f`): 0. NVD: 14 matches, all for named older versions (5.0 to 9.1.0000, for example CVE-2023-3896 in 9.0.1367, CVE-2025-9389 in 9.1.0000); none applies. Vim takes many patches a week; security fixes land as new patch numbers, so update the pin regularly. |
@@ -185,6 +185,17 @@ explained at its top:
   those of a background job or a line started after it (see Lines side by side).
 - `patches/ios_system-14db4f1-dash-slots.patch`: 24 dash scripts may run at once instead of
   6, and a script past them fails without an alert (see Lines side by side).
+- `patches/ios_system-14db4f1-line-environment.patch`: each line keeps its own environment
+  and folder. Every lookup used the last pid forked, which may be another line's; now a
+  thread's variables are its own command's, and a command starts in, goes back to and takes a
+  relative `chdir()` from its line's folder (see Lines side by side).
+- `patches/ios_system-14db4f1-fts-nochdir.patch`: `rm`, `chmod` and `chown` walk a tree
+  without changing directory, so a line beside them cannot make them remove or change
+  entries of the same names in its folder.
+- `patches/dash-9da628f-line-folder.patch`: dash starts in the folder its `PWD` names, without
+  comparing it with the process' working directory, which another line may have moved; after
+  a command it follows its line's folder (the session's), not the process'; and `cd` builds the new folder with `strtok_r`, since two lines changing folder at once mixed
+  their paths in `strtok`'s one place for the whole process.
 
 dash is configured without libedit (the app's terminal edits the line) and with
 `ac_cv_func_strchrnul=no`: `strchrnul` is new in iOS 18.4, and the app runs on iOS 17.
@@ -452,13 +463,30 @@ foreground command, whose request waits on the queue until it ends or the user s
 the background, and background jobs, which start beside the queue. ios_system keeps the
 session in a thread-local that the line's commands inherit, so each line has its own streams,
 and Stop cancels the commands that took their pid in the line's session (the pid-context
-patch). What a-Shell shares between its windows is shared here too:
+patch).
 
-- The working directory and the environment are the process'. A line sets its folder before
-  it starts, and after a foreground request the process goes back to the folder of the
-  newest background line still running; a job and a foreground line in different folders can
-  still see each other's `cd`, and a job sees the baseline restored around foreground
-  requests (an `export` of the job may be undone).
+- Each line has its own environment. ios_system keeps one per command, copied from the
+  command that started it; the line-environment patch makes every lookup use the calling
+  thread's command instead of the last one forked; a thread a command starts for itself
+  (scp's ssh, `dusk_spawn` in ios_program.c) shares that command's
+  (`ios_shareCommandEnvironment`), and any other thread (the app's) has the process
+  environment. A thread that a prebuilt framework starts for itself (Python's `threading`)
+  has the process environment too: Python copies its line's environment when it starts. The app adds a line's own variables (`PWD`, colours,
+  terminal size: `LineVariables`) to its dash alone. An `export`, `VAR=x cmd` or `setenv` in
+  one line never reaches another, and the baseline restored around foreground requests is
+  the process environment, which no line reads after it started.
+- Each line has its own folder: its session's (`ios_getLogicalPWD`), which `cd`, `chdir()`
+  and the app set. `pwd`, `$PWD`, relative `cd` and the folder a line ends in are the line's.
+- The working directory under them is the process', as between a-Shell's windows: there is
+  no public per-thread working directory (`__pthread_fchdir` is private, and the threads a
+  command starts would not inherit it). Every command starts in its line's folder and goes
+  back to its parent's when it ends, and after a foreground request the process goes back to
+  the folder of the newest background line still running. A relative path that a command
+  opens while a line in another folder starts a command or changes folder can still resolve
+  in that folder; lines in the same folder (the workspace root, usually) never meet. `rm`,
+  `chmod` and `chown` do not change directory as they walk (fts-nochdir patch); a command
+  that changes directory to delete by relative name (Perl's `rmtree`) should not run beside
+  a line in another folder.
 - At most 24 dash scripts run at once (dash and dashA to dashW, the dash-slots patch): the
   8 jobs of a chat, the model's line and the typed line fit even when each runs a nested
   `sh -c`. One more waits a second for a free copy, then fails with "Too many instances of
@@ -475,12 +503,12 @@ so `IOSSystemShell` (with `ProcessBaseline`) starts and ends each request in the
 
 | State | Per request? | How |
 |---|---|---|
-| Environment | yes | Captured once after setup (with the overrides above removed) and restored before and after every request (the app reads it too: `NSTemporaryDirectory()` follows `TMPDIR`): added variables are unset, changed or removed ones reset. `export`, `setenv` and `env VAR=value cmd` work until the request ends. |
+| Environment | yes | Each line's is its own (Lines side by side) and ends with it: `export`, `setenv` and `env VAR=value cmd` work until the request ends. The process environment every line starts from is captured once after setup (with the overrides above removed) and restored before and after every request, for a command that writes it directly (the app reads it too: `NSTemporaryDirectory()` follows `TMPDIR`): added variables are unset, changed or removed ones reset. |
 | `PATH` | yes | Restored with the environment; its value and order are in The shell. A planted file of a listed command's name is run (known issue, The shell). |
 | Aliases | n/a | `alias` and `unalias` are not listed (see Commands). |
 | `umask` | yes | Restored with the environment (dash's `umask` builtin sets it). |
 | C locale (`setlocale`) | yes | Restored with the environment (curl and the BSD commands call `setlocale(LC_ALL, "")`). |
-| Working directory | yes | Set before every command and reset after the request to the workspace, or to the folder of a background line still running (Lines side by side). |
+| Working directory | yes | Each line's folder is its own (its session's); the process' working directory is set before every command and reset after the request to the workspace, or to the folder of a background line still running (Lines side by side). |
 | ios_system session | no | One for typed lines, and a pool lent to the other lines, one each while it runs (Lines side by side). A session holds the working directory (set before every command), the `cd -` history, window size, streams and thread ids; no command can turn them into a setting. Sessions are never closed: `ios_closeSession()` drops a session without freeing it. |
 | Command dictionary | n/a | Read once from the app bundle, immutable; `sideLoading` is off, so `extraCommandsDictionary.plist` is never merged. Only the app can call `replaceCommand`/`addCommandList`. |
 | Signal handlers | no | Commands from the bundled frameworks install handlers (bsdtar `SIGINFO` and `SIGUSR1`, others through `signal`/`sigaction`); ios_system sets `SIGSEGV`, `SIGBUS` and `SIGPIPE` again for every command. The handlers are code in the app's own frameworks and iOS sends the app no terminal signals; restoring them could race with a command of the previous request that is still being stopped. |

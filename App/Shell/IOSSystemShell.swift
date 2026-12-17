@@ -10,13 +10,16 @@
 // threads (`OutputDrain`); stop and time limit cancel the line's commands (`stopLine`). stdin
 // and the tty are /dev/null except for a typed line. The UI keeps the folder a line ended in.
 //
-// One request must not change what later ones do: before and after each, the environment,
-// umask and C locale return to the state captured after setup (`ProcessBaseline`). PATH is
+// Lines run side by side, so each has its own environment: ios_system keeps one per command,
+// copied from the line's dash (line-environment patch), and the app adds the line's own
+// variables there (`LineVariables`), never to the process'. One request must not change what
+// later ones do: before and after each, the process environment, umask and C locale, which
+// every line starts from, return to the state captured after setup (`ProcessBaseline`). PATH is
 // the app's bin (`pkg`, an empty file per listed command), then ~/Library/bin and
 // ~/Documents/bin for pkg's commands; a command of the app always wins over a file of the same
 // name, and the working folder is never searched. `alias` is not listed: ios_system keeps
-// aliases for the whole process. What stays shared (working directory, environment, signal
-// handlers, descriptors, files) is in Packages/IOSSystem/NATIVE.md. A command that cannot be
+// aliases for the whole process. What stays shared (the working directory, signal handlers,
+// descriptors, files) is in Packages/IOSSystem/NATIVE.md. A command that cannot be
 // stopped (its thread still runs 5 s after a stop, `ShellRun`'s watchdog) taints the shell
 // until the app restarts (`ShellTaint`).
 import DuskCore
@@ -206,18 +209,9 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         if !prepared.withLock({ $0 }) { queue.sync { _ = prepare() } }
     }
 
-    /// Before a request: the baseline, and the colour variables of the user's own runs.
-    private static func begin(_ request: ShellRequest) {
+    /// Before a request: the baseline.
+    private static func begin() {
         prepare().restore()
-        if request.colors {
-            // Undone by the restore after the request, like an `export`.
-            setenv("CLICOLOR", "1", 1)
-            setenv("CLICOLOR_FORCE", "1", 1)
-        }
-        if request.colors || request.input != nil {
-            setenv("TERM", "xterm-256color", 1)
-            setenv("COLORTERM", "truecolor", 1)
-        }
     }
 
     /// After a request: the baseline again, since the app reads the environment and umask
@@ -230,7 +224,7 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
     }
 
     private func runTyped(_ request: ShellRequest, _ run: ShellRun) -> ShellOutput? {
-        Self.begin(request)
+        Self.begin()
         lock.withLock {
             current = run
             currentInput = request.input
@@ -249,7 +243,7 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
     /// The model's line (or a code block's) on its own thread; the queue waits for its end, or
     /// for the user to send it to the background.
     private func runLine(_ request: ShellRequest, _ run: ShellRun, _ context: SessionID) -> ShellOutput? {
-        Self.begin(request)
+        Self.begin()
         let line = ShellLine(session: context, background: false)
         lock.withLock {
             current = run
@@ -308,13 +302,10 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         ios_settty(keyboard?.tty ?? stdinFile)
         let size = keyboard == nil ? Self.defaultSize : Self.sizeLock.withLock { Self.windowSize }
         ios_setWindowSize(Int32(clamping: size.columns), Int32(clamping: size.rows), context.pointer)
-        if keyboard != nil {
-            setenv("COLUMNS", String(size.columns), 1)
-            setenv("LINES", String(size.rows), 1)
-        }
         run.begin()
 
-        let (status, ended) = runLine(request.command, cwd: cwd, stderr: stderrFile)
+        let variables = LineVariables(request, cwd: cwd, size: keyboard == nil ? nil : size)
+        let (status, ended) = runLine(request.command, cwd: cwd, variables: variables, stderr: stderrFile)
 
         run.commandReturned()
         // Closing the write ends lets the readers see EOF once everything is drained. A
@@ -338,9 +329,11 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         return output
     }
 
-    /// Runs `line` in dash, in `cwd`, on the streams set for the request. Returns its status
-    /// and the folder dash ended in (`dashScript`), nil when the line did not say.
-    private func runLine(_ line: String, cwd: URL, stderr: UnsafeMutablePointer<FILE>) -> (Int32, URL?) {
+    /// Runs `line` in dash, in `cwd`, with `variables` added to its environment, on the streams
+    /// set for the request. Returns its status and the folder dash ended in (`dashScript`), nil
+    /// when the line did not say.
+    private func runLine(_ line: String, cwd: URL, variables: LineVariables,
+                         stderr: UnsafeMutablePointer<FILE>) -> (Int32, URL?) {
         let record = FileManager.default.temporaryDirectory.appending(path: "duskcode-cwd-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: record) }
         guard let command = Self.dashCommand(["-c", Self.dashScript(line, recordingTo: record)]) else {
@@ -350,17 +343,17 @@ final class IOSSystemShell: Shell, @unchecked Sendable {
         let path = cwd.path(percentEncoded: false)
         FileManager.default.changeCurrentDirectoryPath(path)
         ios_setDirectoryURL(cwd)
-        // dash's `pwd` prints PWD as it is: no trailing slash, as a shell has it.
-        setenv("PWD", path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path, 1)
-        let status = Self.runInDash(command)
+        let status = Self.runInDash(command, variables: variables.all)
         let ended = try? String(contentsOf: record, encoding: .utf8)
         return (status, ended.map { URL(filePath: $0, directoryHint: .isDirectory) })
     }
 
     /// Runs `command` (a `dashCommand`) through ios_system on the calling thread's streams and
-    /// waits for it, as dash itself waits for the commands it starts.
-    static func runInDash(_ command: String) -> Int32 {
+    /// waits for it, as dash itself waits for the commands it starts. `variables` go to dash's
+    /// own environment: between ios_fork() and its start, ios_setenv() reaches the forked pid.
+    static func runInDash(_ command: String, variables: [(String, String)] = []) -> Int32 {
         let pid = ios_fork()
+        for (name, value) in variables { ios_setenv(name, value, 1) }
         var code = ios_system(command)
         fflush(thread_stdout)
         fflush(thread_stderr)

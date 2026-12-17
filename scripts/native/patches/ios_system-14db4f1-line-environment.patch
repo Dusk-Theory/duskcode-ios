@@ -1,0 +1,229 @@
+Duskcode: each line keeps its own environment and folder. Background jobs, the model's line and
+the typed line run side by side, but every lookup used current_pid, the last pid forked, which
+may be another line's: a command read and changed another line's variables (HOME, PATH,
+SSHPASS), forked from them, and went back to the folder another line was in when it forked.
+Now a thread's pid is its command's (or, between ios_fork() and the command's start, the pid
+it forked), and 0, the process environment, on a thread that runs no command. The folder of a
+line is its session's: a new pid goes back to it when it ends, a command starts in it, a
+relative chdir() is taken from it, and ios_setDirectoryURL() sets it whatever the process'
+working directory is. The working directory itself stays the process'.
+
+--- a/libc_replacement.c
++++ b/libc_replacement.c
+@@ -234,6 +234,8 @@
+ 
+ static int pid_overflow = 0;
+ static pid_t current_pid = 0;
++pid_t ios_currentPid(void); // Duskcode: declared before claimPidSlot uses it
++extern void ios_lineDirectory(char *directory);
+ static _Atomic(pthread_t) ordinaryReservationOwner;
+ // We need to lock current_pid during operations
+ pthread_mutex_t pid_mtx = PTHREAD_MUTEX_INITIALIZER;
+@@ -269,10 +271,12 @@
+ 
+ 
+ void makeGlobal(void) {
++    pid_t current_pid = ios_currentPid(); // Duskcode: this thread's environment
+     copyEnvironment[current_pid] = environment[current_pid];
+     environment[current_pid] = NULL; // makes it really global
+ }
+ void makeLocal(void) {
++    pid_t current_pid = ios_currentPid();
+     environment[current_pid] = copyEnvironment[current_pid];
+     copyEnvironment[current_pid] = NULL;
+ }
+@@ -285,7 +289,7 @@
+ 
+ void newPreviousDirectory(void) {
+     // Called when a command calls "cd". Actually changes the directory for that command.
+-    getwd(previousDirectory[current_pid]);
++    getwd(previousDirectory[ios_currentPid()]);
+ }
+ 
+ static bool pidSlotAvailable(pid_t pid) {
+@@ -315,13 +319,13 @@
+     if (worker) {
+         pthread_mutex_unlock(&pid_mtx);
+     } else {
+-        pid_t parent = current_pid;
++        pid_t parent = ios_currentPid(); // Duskcode: the forking thread's, not the last forked
+         char **currentEnvironment = environmentVariables(parent);
+         current_pid = pid;
+         numVariablesSet[pid] = 0;
+         environment[pid] = NULL;
+         storeEnvironment(currentEnvironment);
+-        getwd(previousDirectory[pid]);
++        ios_lineDirectory(previousDirectory[pid]); // Duskcode: the line's folder, not the process'
+         previousPid[pid] = parent;
+         atomic_store(&ordinaryReservationOwner, pthread_self());
+         // Ordinary command registration releases pid_mtx.
+@@ -396,6 +400,7 @@
+ 
+ 
+ char* libc_getenv(const char* variableName) {
++    pid_t current_pid = ios_currentPid(); // Duskcode: this thread's environment
+     if (environment[current_pid] != NULL) {
+         if (variableName == NULL) { return NULL; }
+         // fprintf(stderr, "libc_getenv: %s\n", variableName); fflush(stderr);
+@@ -472,14 +477,15 @@
+ }
+ 
+ int ios_setenv_parent(const char* variableName, const char* value, int overwrite) {
+-    return ios_setenv_pid(variableName, value, overwrite, previousPid[current_pid]);
++    return ios_setenv_pid(variableName, value, overwrite, previousPid[ios_currentPid()]);
+ }
+ 
+ int ios_setenv(const char* variableName, const char* value, int overwrite) {
+-    return ios_setenv_pid(variableName, value, overwrite, current_pid);
++    return ios_setenv_pid(variableName, value, overwrite, ios_currentPid());
+ }
+ 
+ int ios_putenv(char* string) {
++    pid_t current_pid = ios_currentPid(); // Duskcode: this thread's environment
+     if (environment[current_pid] != NULL) {
+         unsigned length;
+         char     *temp;
+@@ -571,11 +577,11 @@
+ }
+ 
+ int ios_unsetenv_parent(const char* variableName) {
+-    return ios_unsetenv_pid(variableName, previousPid[current_pid]);
++    return ios_unsetenv_pid(variableName, previousPid[ios_currentPid()]);
+ }
+ 
+ int ios_unsetenv(const char* variableName) {
+-    return ios_unsetenv_pid(variableName, current_pid);
++    return ios_unsetenv_pid(variableName, ios_currentPid());
+ }
+ 
+ 
+@@ -720,10 +726,27 @@
+     }
+ }
+ 
++// Duskcode: the pid whose environment the calling thread reads and writes. Several lines run
++// side by side, so current_pid, the last pid forked, may be another line's. Between ios_fork()
++// and its command's start it is that pid (the caller holds pid_mtx); on a command's thread it is
++// the command's own; on a thread a command started for itself, the command's
++// (ios_shareCommandEnvironment); on any other thread (the app's) none, 0: the process'.
++extern pid_t ios_commandPid(void);
++static __thread pid_t sharedPid = 0;
+ pid_t ios_currentPid(void) {
+-    return current_pid;
++    pid_t reserved = ios_callerReservedPid();
++    if (reserved > 0) return reserved;
++    pid_t own = ios_commandPid();
++    if (own > 0 && own < IOS_FIRST_WORKER_PID) return own;
++    return own >= IOS_FIRST_WORKER_PID ? current_pid : sharedPid;
+ }
+ 
++// Duskcode: a thread that a command starts for itself (scp's ssh) shares that command's
++// environment, as a thread of a process does: ios_currentPid() is `pid` on it.
++void ios_shareCommandEnvironment(pid_t pid) {
++    sharedPid = pid > 0 && pid < IOS_FIRST_WORKER_PID ? pid : 0;
++}
++
+ // Note to self: do not redefine getpid() unless you have a way to make it consistent even when a "process" starts a new thread.
+ // 0MQ and asyncio rely on this.
+ pid_t fork(void) { return ios_nextAvailablePid(false); } // increases current_pid by 1.
+--- a/ios_system.m
++++ b/ios_system.m
+@@ -2107,6 +2107,38 @@
+ }
+ 
+ extern void ios_getoptReset(void); // restarts getopt for a new command (getopt.c)
++// Duskcode: the folder of the calling thread's line (its session's), else the process'. Lines run
++// side by side and the working directory is the process': it may be another line's.
++void ios_lineDirectory(char *directory) {
++    if (currentSession != NULL && currentSession->currentDir[0] == '/') strcpy(directory, currentSession->currentDir);
++    else getwd(directory);
++}
++
++// Duskcode: a command starts in its line's folder, which a line beside it may have left. Called
++// before the command's pid is published, while the forking thread still holds pid_mtx.
++static void enterLineDirectory(sessionParameters *session) {
++    if (session == NULL || session->currentDir[0] != '/') return;
++    char here[MAXPATHLEN];
++    if (getcwd(here, sizeof(here)) != NULL && strcmp(here, session->currentDir) == 0) return;
++    [NSFileManager.defaultManager changeCurrentDirectoryPath:@(session->currentDir)];
++}
++
++// Duskcode: `path` as a folder of the calling thread's line: a relative path is taken from the
++// line's folder, not from the process' working directory, which may be another line's.
++static NSString *lineRelativePath(const char *path) {
++    NSString *dir = @(path);
++    if (path[0] == '/' || currentSession == NULL || currentSession->currentDir[0] != '/') return dir;
++    return [@(currentSession->currentDir) stringByAppendingPathComponent:dir];
++}
++
++// Duskcode: the physical path of the folder just entered, read from `dir` itself rather than
++// from the process' working directory, which a line beside this one may change at any time.
++static NSString *enteredDirectory(NSString *dir) {
++    char resolved[MAXPATHLEN];
++    if (realpath(dir.UTF8String, resolved) != NULL) return @(resolved);
++    return [NSFileManager.defaultManager currentDirectoryPath];
++}
++
+ static void* run_function(void* parameters) {
+     functionParameters *p = (functionParameters *) parameters;
+     currentWebAssemblyCommandOrder = p->webAssemblyOrder;
+@@ -2123,6 +2155,7 @@
+         (!strcmp(p->argv[0], "wasm") || !strcmp(p->argv[0], "wasmkit") || !strcmp(p->argv[0], "wasm3")) &&
+         (p->hostCommand || ios_getenv("ASHELL_IOS_SOCKET_INPUT")) && ios_getenv("TMUX_PANE");
+ 
++    enterLineDirectory(p->session); // Duskcode
+     if (!p->registeredRootImage) ios_storeThreadId(pthread_self());
+     if (p->storeRootThread && (p->session != NULL)) {
+         ios_log("Storing thread_id: %p as root_thread\n", pthread_self());
+@@ -2747,7 +2780,7 @@
+     // NSLog(@"chdir_nolock: %s thread %x\n", path, pthread_self());
+     // Same function as chdir, except it does not lock. To be called from ios_releaseThread*()
+     // NSFileManager *fileManager = [[NSFileManager alloc] init];
+-    NSString* newDir = @(path);
++    NSString* newDir = lineRelativePath(path); // Duskcode
+     BOOL isDir;
+     // Check for permission and existence:
+     if (![NSFileManager.defaultManager fileExistsAtPath:newDir isDirectory:&isDir]) {
+@@ -2767,7 +2800,7 @@
+     // We managed to change the directory.
+     // Was that allowed?
+     // Allowed "cd" = below miniRoot *or* below localMiniRoot
+-    NSString* resultDir = [NSFileManager.defaultManager currentDirectoryPath];
++    NSString* resultDir = enteredDirectory(newDir); // Duskcode
+     if (resultDir == nil) {
+         resultDir = newDir;
+     }
+@@ -2803,7 +2836,7 @@
+     // hence the mutex_lock here.
+     pthread_mutex_lock(&pid_mtx);
+     // NSFileManager *fileManager = [[NSFileManager alloc] init];
+-    NSString* newDir = @(path);
++    NSString* newDir = lineRelativePath(path); // Duskcode
+     BOOL isDir;
+     // Check for permission and existence:
+     if (![NSFileManager.defaultManager fileExistsAtPath:newDir isDirectory:&isDir]) {
+@@ -2829,7 +2862,7 @@
+     // We managed to change the directory.
+     // Was that allowed?
+     // Allowed "cd" = below miniRoot *or* below localMiniRoot
+-    NSString* resultDir = [NSFileManager.defaultManager currentDirectoryPath];
++    NSString* resultDir = enteredDirectory(newDir); // Duskcode
+     // NSLog(@"After changing directory, result= %s\n", resultDir.UTF8String);
+ 
+     if (__allowed_cd_to_path(resultDir)) {
+@@ -3894,10 +3927,12 @@
+     // NSFileManager *fileManager = [[NSFileManager alloc] init];
+     [NSFileManager.defaultManager changeCurrentDirectoryPath:[workingDirectoryURL path]];
+     if (currentSession != NULL) {
+-        NSString* currentSessionDir = [NSString stringWithCString:currentSession->currentDir encoding:NSUTF8StringEncoding];
+-        if ([currentSessionDir isEqualToString:[NSFileManager.defaultManager currentDirectoryPath]]) return;
++        // Duskcode: compared with the session's own folder, not the process': a line beside
++        // this one may have moved the process', and the session kept a folder of its last line.
++        const char *path = [[workingDirectoryURL path] UTF8String];
++        if (strcmp(currentSession->currentDir, path) == 0) return;
+         strcpy(currentSession->previousDirectory, currentSession->currentDir);
+-        strcpy(currentSession->currentDir, [[workingDirectoryURL path] UTF8String]);
++        strcpy(currentSession->currentDir, path);
+     }
+ }
+ 

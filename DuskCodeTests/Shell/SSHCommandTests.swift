@@ -14,7 +14,7 @@ import Foundation
 import Testing
 @testable import DuskCode
 
-@Suite(.serialized, .enabled(if: SSHServer.configured))
+@Suite(.serialized, .enabled(if: SSHServer.configured), .oneShellTestAtATime)
 struct SSHCommandTests {
     private let shell = IOSSystemShell()
 

@@ -6,7 +6,7 @@ import Foundation
 import Testing
 @testable import DuskCode
 
-@Suite(.serialized)
+@Suite(.serialized, .oneShellTestAtATime)
 struct PythonCommandTests {
     /// Its own taint: a test that leaves a command running must not stop other suites' shells.
     private let taint = ShellTaint()
