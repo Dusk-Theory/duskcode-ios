@@ -31,7 +31,8 @@ public enum InspectorModule: String, CaseIterable, Sendable, Identifiable {
 public struct InspectorContent: Sendable, Equatable {
     /// The next request's share of the context window in percent; nil while the window is unknown.
     public let contextPercent: Int?
-    public let agentRuns: [AgentRunRow]
+    /// The chat's agents, each under the one that asked it.
+    public let agents: [AgentRow]
     /// Distinct files the chat's steps changed.
     public let changedFiles: Int
     /// Some step changed files, or tried to and lost track (`Changes.partial`).
@@ -45,7 +46,7 @@ public struct InspectorContent: Sendable, Equatable {
     public init(_ s: Snapshot, usage: Usage? = nil) {
         let limit = s.settings.autoLimit
         contextPercent = limit > 0 ? (usage ?? s.usage).total * 100 / limit : nil
-        agentRuns = AgentRunRow.runs(in: s.messages)
+        agents = AgentTree.rows(s.agents ?? [])
         let steps = s.messages.flatMap(\.actions).compactMap(\.report.changes)
         changedFiles = Set(steps.flatMap(\.files).map(\.path)).count
         hasChanges = steps.contains { !$0.files.isEmpty || $0.partial }
@@ -61,7 +62,7 @@ public struct InspectorContent: Sendable, Equatable {
         switch module {
         // A chat is always shown.
         case .overview: true
-        case .agents: !agentRuns.isEmpty
+        case .agents: !agents.isEmpty
         case .files: hasFiles
         case .changes: hasChanges
         case .todo: tasks.all > 0
@@ -81,6 +82,8 @@ public struct InspectorContent: Sendable, Equatable {
 
     /// Jobs still running.
     public var runningJobs: Int { jobs.filter(\.running).count }
+    /// Agents at work or waiting for a slot.
+    public var agentsAtWork: Int { agents.filter(\.record.status.busy).count }
 }
 
 /// How far the board is: its steps, or its tasks when no task has steps (the original's

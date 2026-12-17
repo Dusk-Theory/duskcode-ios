@@ -7,8 +7,9 @@ extension Engine {
     struct Turn {
         let serial: UInt64
         let chat: Int64
-        /// The user message of the turn; tool steps are stored with it.
-        let message: Int64
+        /// The message the turn answers: the user's, or the first message from its agents
+        /// that started the round after an answer; tool steps are stored with it.
+        var message: Int64
         /// Project path, "" without a project.
         let root: String
         /// What the file tools may touch: the project and the chat's folder.
@@ -28,8 +29,6 @@ extension Engine {
         /// agent asked in this turn gets too.
         let notes: [String]
         let trimAt: Int
-        /// The agent working inside an `ask_agent` call now; nil while the chat works.
-        var agent: String?
         /// Started by a schedule or Shortcuts: nobody is there to approve, so anything that
         /// would wait for the user is refused at once (`ToolGate`, D23).
         let unattended: Bool
@@ -53,6 +52,10 @@ extension Engine {
         var reasoning = ""
         /// The checked call of a pending native tool (`pending.command.tool` set).
         var native: ToolCall?
+        /// The chat answered and waits for its agents (`awaitAgents`): the answer is stored.
+        var awaiting = false
+        /// The last answer is stored already: the end of the turn stores no other.
+        var answered = false
         /// When progress was last announced, and the announcement still owed for text.
         var announced: ContinuousClock.Instant
         var flush: Task<Void, Never>?
@@ -83,6 +86,9 @@ extension Engine {
         try checkSources(attachments, folder: prepared.folder)
         let detail = dependencies.textStats(text).map { "dusk.stats:\($0):\(draft):\(prepared.settings.remoteModel)" }
             ?? prepared.settings.remoteModel
+        // What the chat's agents wrote that no turn took comes first: the user writes after it.
+        takeAgentMail(chat: chat, store)
+        agentMail[chat] = 0
         try store.append(chat: chat, role: "user", content: text, detail: "", elapsed: nil, created: stamp)
         let message = try store.lastMessage(chat)
         if !attachments.isEmpty { try store.addAttachments(message: message, attachments) }
@@ -95,7 +101,7 @@ extension Engine {
     func resend(chat: Int64, images: Bool, settings stored: Settings, _ store: any ChatStore) throws {
         guard turn == nil else { throw DuskError.busy }
         var history = try store.history(chat)
-        guard let last = history.popLast(), last.role == "user" || last.role == Message.job else { throw DuskError.stale }
+        guard let last = history.popLast(), last.role == "user" || last.isMail else { throw DuskError.stale }
         let draft = dependencies.tokens.count(last.content) + last.attachments.reduce(0) { $0 + $1.cost(full: images) }
         var prepared = try prepare(store, chat: chat, settings: stored, draft: draft, text: last.content, without: last.id)
         prepared.history.append(last)
@@ -189,7 +195,10 @@ extension Engine {
                     return output
                 }
             },
-            inbox: { [weak self] in await self?.inbox(turn: serial) ?? [] }
+            inbox: { [weak self] in
+                guard let self else { return [] }
+                return await self.inbox(turn: serial) + self.agentInbox(turn: serial)
+            }
         )
         let tools = dependencies.tools
         let services = dependencies.services
@@ -203,7 +212,14 @@ extension Engine {
             request.tools = tools.specs(settings, unattended: unattended, mode: mode)
             let result: Result<String, any Error>
             do {
-                result = .success(try await provider.complete(request, handlers: handlers))
+                var answer = try await provider.complete(request, handlers: handlers)
+                // The chat answered while its agents work: their messages start the next round.
+                while let history = await self?.awaitAgents(turn: serial, answer: answer) {
+                    request.history = history
+                    if let enclosures = await self?.enclosures(history, images: images) { request.enclosures = enclosures }
+                    answer = try await provider.complete(request, handlers: handlers)
+                }
+                result = .success(answer)
             } catch {
                 result = .failure(error)
             }
@@ -225,6 +241,8 @@ extension Engine {
                     trimAt: prepared.trimAt, unattended: unattended,
                     endpoint: prepared.settings.endpoint, model: prepared.settings.remoteModel, detail: detail,
                     started: now, task: task, announced: now)
+        // Agents of this chat that wait for its turn start now.
+        wakeWaiting()
     }
 
     /// The chat's session folder, made at its first send; nil for a chat without one.
@@ -354,6 +372,7 @@ extension Engine {
         turn.pending = nil
         turn.native = nil
         self.turn = turn
+        pendingFreed()
         guard reply.fulfil(output) else { throw DuskError.cancelled }
         announce()
         return Receipt(chat: turn.chat, message: turn.message, live: turn.live, action: action)
@@ -367,15 +386,20 @@ extension Engine {
         var failure: String?
         do {
             let answer = try result.get()
-            let detail = turn.meter.map { "dusk.meter:\($0.input):\($0.output):\(turn.detail)" } ?? turn.detail
-            try store.append(chat: turn.chat, role: "assistant", content: answer, detail: detail, elapsed: turn.elapsed,
-                             created: stamp)
+            if !turn.answered {
+                try store.append(chat: turn.chat, role: "assistant", content: answer, detail: answerDetail(turn),
+                                 elapsed: turn.elapsed, created: stamp)
+            }
         } catch is CancellationError {
             failure = DuskError.interrupted.code
         } catch {
             failure = Self.describe(error)
         }
-        if let failure { reportTurn(failure, model: turn.model, endpoint: turn.endpoint) }
+        if let failure {
+            reportTurn(failure, model: turn.model, endpoint: turn.endpoint)
+            // Nothing is left to read what its agents would write.
+            stopAgents(chat: turn.chat)
+        }
         // Whoever listens is told now; otherwise the next request brings the news.
         if !subscribers.isEmpty, let snapshot = try? snapshot(store, error: failure) {
             broadcast(.snapshot(snapshot))
@@ -384,11 +408,16 @@ extension Engine {
         }
         // Jobs that finished after the turn's last round start the next one.
         if !dependencies.jobs.waiting.isEmpty { jobsChanged() }
+        if !dependencies.agents.wakingChats.isEmpty { deliverAgentMail() }
     }
 
-    func stop(_ store: any ChatStore) throws {
+    /// Stop the running turn. A stop the user asked for (`agents`) also stops every agent
+    /// below the chat, so none reports back and starts it again; a message sent at once
+    /// (`sendNow`) only takes the turn's place, as the original's `send_now`.
+    func stop(_ store: any ChatStore, agents: Bool = true) throws {
         guard let turn else { return }
         abandon(turn)
+        if agents { stopAgents(chat: turn.chat) }
         if let command = turn.pending?.command {
             try store.record(message: turn.message, activity: ActivityStep(command, output: "", stopped: true))
         }
@@ -410,6 +439,13 @@ extension Engine {
         turn.pending?.reply.cancel()
         self.turn = nil
         approved.removeAll()
+        pendingFreed()
+        agentsMoved()
+    }
+
+    /// What a stored answer of `turn` carries for the screen: the turn's usage and model.
+    func answerDetail(_ turn: Turn) -> String {
+        turn.meter.map { "dusk.meter:\($0.input):\($0.output):\(turn.detail)" } ?? turn.detail
     }
 
     // MARK: Helpers

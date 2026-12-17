@@ -68,8 +68,9 @@ private struct ModeChat {
     }
 }
 
+/// An agent's request carries the agents' own tools.
 private func isAgent(_ request: CompletionRequest) -> Bool {
-    request.history.count == 1 && request.history[0].content.hasPrefix("task:")
+    request.tools.contains { $0.name == MessageParentTool.name }
 }
 
 @Test func planRefusesAWriteAndACommandEvenWithFullAccess() async throws {
@@ -105,24 +106,30 @@ private func isAgent(_ request: CompletionRequest) -> Bool {
     defer { withExtendedLifetime(chat) {} }
     f.provider.run { request, handlers in
         guard isAgent(request) else {
+            if let letter = request.history.last(where: { $0.role == Message.agent }) {
+                return "agent: " + AgentLetter.Read(letter.content).body
+            }
             let command = try await handlers.ask(call(1, "ls"))
             let read = try await handlers.ask(tool(2, "read_file"))
-            let report = try await handlers.ask(tool(3, AskAgentTool.name, #"{"agent":"helper","task":"task: fix it"}"#))
-            return [request.tools.map(\.name).joined(separator: ","), command, read, report].joined(separator: "|")
+            let asked = try await handlers.ask(tool(3, AskAgentTool.name, #"{"agent":"helper","task":"fix it"}"#))
+            return [request.tools.map(\.name).joined(separator: ","), command, read, asked].joined(separator: "|")
         }
         // The agent writes: within the chat's tools, and still asked in Manual approve.
         return request.tools.map(\.name).joined(separator: ",") + " " + (try await handlers.ask(tool(101, "write_file")))
     }
     _ = try await f.engine.execute(.send(text: "lead it"))
     let waiting = try await f.command()
-    #expect(waiting.id == 101 && waiting.agent == "helper" && waiting.accessClass == .write)
+    let agent = try #require(try await f.refresh().agents?.first)
+    #expect(waiting.id == 101 && waiting.agent == agent.name && waiting.accessClass == .write)
     _ = try await f.engine.execute(.approveTool(id: 101))
     let done = try await f.idle()
-    let parts = try #require(done.messages.last?.content).components(separatedBy: "|")
+    let first = try #require(done.messages.first { $0.role == "assistant" }?.content)
+    let parts = first.components(separatedBy: "|")
     #expect(parts[0] == "ask_agent")
     #expect(parts[1].hasPrefix("Refused by Duskcode: terminal is not available in orchestrator mode."))
     #expect(parts[2].hasPrefix("Refused by Duskcode: read_file is not available in orchestrator mode."))
-    #expect(parts[3].contains("terminal,read_file,write_file echo: x"))
+    #expect(parts[3].hasPrefix(agent.name + " (agent helper, thread "))
+    #expect(done.messages.last?.content == "agent: terminal,read_file,write_file,message_parent,agent_state echo: x")
     #expect(chat.writes.runs.value == 1)
 }
 

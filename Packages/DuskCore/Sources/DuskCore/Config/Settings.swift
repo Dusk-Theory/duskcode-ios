@@ -68,6 +68,9 @@ public struct Settings: Codable, Sendable, Equatable {
     public var modePrompts: [ChatMode: String]
     /// Settings › Notifications › Sound: a turn's alerts ring (iOS-only key, on by default).
     public var notificationSound: Bool
+    /// Settings › Limits › Agents at work: subagents running at once in all chats, from
+    /// `agentsAtWork` (the original's `max_agents_at_work`, 8 by default; iOS-only key).
+    public var maxAgentsAtWork: Int
     /// Which one-time migrations the stored record has had (iOS-only key): a record without
     /// it is 0 and is brought to `Settings.currentRevision` by `migrated()` when the store reads it.
     public var revision: Int
@@ -81,7 +84,8 @@ public struct Settings: Codable, Sendable, Equatable {
                 theme: String = ThemeCatalog.defaultID, themeMode: String = "system", labels: Bool = true,
                 connectors: ConnectorSettings = .default, toolsOff: [String] = [], mcp: [MCPServer] = [],
                 catalog: CatalogSettings = .default, mode: ChatMode = .main, modePrompts: [ChatMode: String] = [:],
-                notificationSound: Bool = true, revision: Int = Settings.currentRevision) {
+                notificationSound: Bool = true, maxAgentsAtWork: Int = Settings.defaultAgentsAtWork,
+                revision: Int = Settings.currentRevision) {
         self.effort = effort
         self.prompt = prompt
         self.sendEffort = sendEffort
@@ -112,6 +116,7 @@ public struct Settings: Codable, Sendable, Equatable {
         self.mode = mode
         self.modePrompts = modePrompts
         self.notificationSound = notificationSound
+        self.maxAgentsAtWork = maxAgentsAtWork
         self.revision = revision
     }
 
@@ -149,6 +154,7 @@ public struct Settings: Codable, Sendable, Equatable {
         mode = (try? c.decodeIfPresent(ChatMode.self, forKey: .mode)) ?? d.mode
         modePrompts = (try? c.decodeIfPresent([ChatMode: String].self, forKey: .modePrompts)) ?? d.modePrompts
         notificationSound = try c.decodeIfPresent(Bool.self, forKey: .notificationSound) ?? d.notificationSound
+        maxAgentsAtWork = try c.decodeIfPresent(Int.self, forKey: .maxAgentsAtWork) ?? d.maxAgentsAtWork
         // Missing means the record predates the marker, not today's default.
         revision = try c.decodeIfPresent(Int.self, forKey: .revision) ?? 0
     }
@@ -158,7 +164,7 @@ public struct Settings: Codable, Sendable, Equatable {
         case outputLimit, timeout, terminalTool, commandTimeout, steps, wrapCode
         case profiles, provider, consented, instructionsOff
         case theme, themeMode, labels, toolsOff
-        case connectors, mcp, catalog, mode, modePrompts, notificationSound, revision
+        case connectors, mcp, catalog, mode, modePrompts, notificationSound, maxAgentsAtWork, revision
     }
 
     /// The keys Android knows always; the iOS-only keys only when they hold something, so
@@ -195,6 +201,7 @@ public struct Settings: Codable, Sendable, Equatable {
         if mode != .main { try c.encode(mode, forKey: .mode) }
         if !modePrompts.isEmpty { try c.encode(modePrompts, forKey: .modePrompts) }
         if !notificationSound { try c.encode(notificationSound, forKey: .notificationSound) }
+        if maxAgentsAtWork != Self.defaultAgentsAtWork { try c.encode(maxAgentsAtWork, forKey: .maxAgentsAtWork) }
         if revision > 0 { try c.encode(revision, forKey: .revision) }
     }
 }
@@ -226,6 +233,10 @@ extension Settings {
         return settings
     }
 
+    /// Subagents at work at once: the original's bounds and default.
+    public static let agentsAtWork = 1...32
+    public static let defaultAgentsAtWork = 8
+
     /// The policy threshold used while no chat policy applies (not stored).
     public static let defaultTrimAt = 85
 
@@ -238,6 +249,7 @@ extension Settings {
         guard autoLimit == 0 || outputLimit <= autoLimit, outputLimit >= 0, (0...999_999).contains(steps) else {
             throw DuskError.invalidLimits
         }
+        guard Self.agentsAtWork.contains(maxAgentsAtWork) else { throw DuskError.invalidLimits }
         guard profiles.count <= ProviderProfile.limit, consented.count <= 256,
               instructionsOff.count <= 10_000, toolsOff.count <= 64, toolsOff.allSatisfy({ $0.utf8.count <= 64 }) else {
             throw DuskError.invalidLimits

@@ -62,20 +62,27 @@ private func diff(_ path: String) -> FileDiff {
     #expect(!InspectorContent(Snapshot(active: 1, tasks: [])).hasContent(.todo))
 }
 
-@Test func agentRunsCountTheCallsRecordedBeforeThem() {
-    let actions = [
-        step("read_file"),
-        step("read_file", agent: "scout"),
-        step("list_files", agent: "scout"),
-        step(AskAgentTool.name, arguments: #"{"agent":"scout","task":"Map the repo\nthen report"}"#),
-        step(AskAgentTool.name, arguments: #"{"task":"Review"}"#, code: 1),
-        // Cut arguments that no longer parse keep the summary line.
-        step(AskAgentTool.name, arguments: #"{"agent":"scout","ta"#, stopped: true),
-    ]
-    let runs = InspectorContent(Snapshot(active: 1, messages: [Message(role: "user", content: "", actions: actions)])).agentRuns
-    #expect(runs.map(\.agent) == ["scout", AgentBrief.general, AgentBrief.general])
-    #expect(runs.map(\.task) == ["Map the repo", "Review", "Ask scout: look around"])
-    #expect(runs.map(\.calls) == [2, 0, 0])
-    #expect(runs.map(\.outcome) == [.done, .failed, .stopped])
-    #expect(runs.map(\.id) == [3, 4, 5])
+@Test func agentsListEachUnderItsAskerWithWhatItDoes() {
+    func record(_ id: String, parent: String? = nil, status: AgentStatus = .working) -> AgentRecord {
+        var record = AgentRecord(id: id, chat: 1, parent: parent, agent: "scout", depth: parent == nil ? 1 : 2,
+                                 task: "Map \(id)\nthen report", started: 0)
+        record.status = status
+        return record
+    }
+    var busy = record("a")
+    busy.current = Command(id: 1, text: "ls src", server: "", timeout: 0)
+    var noted = record("c", status: .finished)
+    noted.note = "done reading"
+    // The child's asker comes later in the book's order; it still stands under it.
+    let records = [record("b", parent: "c"), busy, noted, record("d", parent: "gone")]
+    let content = InspectorContent(Snapshot(active: 1, agents: records))
+    #expect(content.agents.map(\.id) == ["a", "c", "b", "d"])
+    #expect(content.agents.map(\.task) == ["Map a", "Map c", "Map b", "Map d"])
+    #expect(content.agents.map(\.activity) == ["ls src", nil, nil, nil])
+    #expect(content.agentsAtWork == 3)
+    #expect(content.hasContent(.agents))
+    #expect(!InspectorContent(Snapshot(active: 1)).hasContent(.agents))
+    let steps = [step("read_file"), step("read_file", agent: busy.name), step("list_files", agent: "Other-01")]
+    let row = content.agents[0]
+    #expect(row.steps(in: [Message(role: "user", content: "", actions: steps)]).map(\.tool) == ["read_file"])
 }

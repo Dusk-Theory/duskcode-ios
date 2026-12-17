@@ -59,7 +59,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
     case skills, agents
     case scheduledTasks
     case accessMode, steps
-    case outputLimit, serverTimeout, commandTimeout, window
+    case outputLimit, serverTimeout, commandTimeout, agentsAtWork, window
     case keys
     case textSize, wrapCode, haptics
     case language
@@ -83,7 +83,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .agents: .agents
         case .scheduledTasks: .scheduled
         case .accessMode, .steps: .approvals
-        case .outputLimit, .serverTimeout, .commandTimeout, .window: .limits
+        case .outputLimit, .serverTimeout, .commandTimeout, .agentsAtWork, .window: .limits
         case .keys: .secrets
         case .textSize, .wrapCode, .haptics: .appearance
         case .language: .language
@@ -119,6 +119,7 @@ public enum SettingRow: String, CaseIterable, Sendable, Identifiable {
         case .outputLimit: "output tokens limit"
         case .serverTimeout: "timeout server wait"
         case .commandTimeout: "timeout command wait"
+        case .agentsAtWork: "agents subagents parallel at once limit slots background"
         case .window: "context window tokens"
         case .keys: "keys secrets tokens keychain api"
         case .textSize: "text size zoom font"

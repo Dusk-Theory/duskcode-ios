@@ -329,7 +329,7 @@ struct Fixture {
     /// `access` is the app's default access mode (`ToolServices.defaultAccess`).
     init(stats: Bool = false, incidents: (any IncidentSink)? = nil, tools: ToolCatalog = .standard,
          folders: ChatFolders? = nil, catalog: CatalogLibrary? = nil, access: String = "ask",
-         jobs: JobBook = JobBook()) async throws {
+         jobs: JobBook = JobBook(), agents: AgentBook = AgentBook()) async throws {
         let store = store
         engine = Engine(dependencies: Engine.Dependencies(
             openStore: { _ in store }, provider: provider, tokens: WordCounter(), planner: SimplePlanner(),
@@ -337,7 +337,7 @@ struct Fixture {
             textStats: { stats ? Int64($0.unicodeScalars.count) : nil }, folders: folders, catalog: catalog,
             incidents: incidents, tools: tools,
             services: ToolServices(secrets: MemorySecretStore(), openURL: { _, _ in .declined }, defaultAccess: { access }),
-            jobs: jobs))
+            jobs: jobs, agents: agents))
         _ = try await engine.execute(.open(path: ":memory:", plugins: ""))
     }
 

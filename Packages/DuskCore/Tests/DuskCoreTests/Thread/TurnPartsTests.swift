@@ -73,4 +73,6 @@ private func step(_ command: String, note: String? = nil, description: String? =
     #expect(TurnParts(steps: [], current: nil, writing: "Hi").words(thought: "x") == .writing)
     #expect(TurnParts(steps: [], current: nil, writing: "").words(thought: "Planning") == .thinking("Planning"))
     #expect(TurnParts(steps: [], current: nil, writing: "").words(thought: nil) == .thinking(nil))
+    #expect(TurnParts(steps: [], current: nil, writing: "").words(thought: "x", agentsAtWork: 2) == .agents(2))
+    #expect(TurnParts(steps: [], current: nil, writing: "Hi").words(thought: nil, agentsAtWork: 2) == .writing)
 }

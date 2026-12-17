@@ -70,6 +70,8 @@ public actor Engine {
         public var mcp: MCPHub
         /// The background jobs of the chats; the app runs their commands.
         public var jobs: JobBook
+        /// The chats' subagents; the engine runs them (`Engine+Agents.swift`).
+        public var agents: AgentBook
 
         public init(openStore: @escaping @Sendable (_ path: String) throws -> any ChatStore,
                     provider: any ChatProvider, tokens: any TokenCounter, planner: any ContextPlanner,
@@ -80,7 +82,8 @@ public actor Engine {
                     prompts: PromptLibrary? = nil, catalog: CatalogLibrary? = nil,
                     instructions: @escaping @Sendable (_ project: Project) -> (file: String, text: String)? = { _ in nil },
                     incidents: (any IncidentSink)? = nil, tools: ToolCatalog = .standard,
-                    services: ToolServices = .none, mcp: MCPHub = MCPHub(), jobs: JobBook = JobBook()) {
+                    services: ToolServices = .none, mcp: MCPHub = MCPHub(), jobs: JobBook = JobBook(),
+                    agents: AgentBook = AgentBook()) {
             self.openStore = openStore
             self.provider = provider
             self.tokens = tokens
@@ -99,6 +102,7 @@ public actor Engine {
             self.services = services
             self.mcp = mcp
             self.jobs = jobs
+            self.agents = agents
         }
 
         /// The real subsystems. `sealer` is asked for the database key each time the store
@@ -108,7 +112,7 @@ public actor Engine {
                                 instructions: @escaping @Sendable (_ project: Project) -> (file: String, text: String)? = { _ in nil },
                                 folders: ChatFolders? = nil, incidents: (any IncidentSink)? = nil,
                                 tools: ToolCatalog = .standard, services: ToolServices = .none,
-                                jobs: JobBook = JobBook()) -> Dependencies {
+                                jobs: JobBook = JobBook(), agents: AgentBook = AgentBook()) -> Dependencies {
             let tokens = O200kTokenCounter()
             let mcp = MCPHub()
             let catalog = (library.map { tools.with(library: $0) } ?? tools).with(source: mcp)
@@ -130,7 +134,8 @@ public actor Engine {
                 tools: catalog,
                 services: services,
                 mcp: mcp,
-                jobs: jobs
+                jobs: jobs,
+                agents: agents
             )
         }
     }
@@ -153,6 +158,20 @@ public actor Engine {
     var approved: [Int64: Allowed] = [:]
     /// Scheduled tasks that came due while the app was away, until the user dismisses them.
     var away: [AwayRun] = []
+    /// The provider loops of the agents at work, by agent id (`Engine+AgentRun.swift`).
+    var agentTasks: [String: Task<Void, Never>] = [:]
+    /// What each agent at work can call, by agent id.
+    var agentTools: [String: Set<String>] = [:]
+    /// What each agent wrote since its last call: what a stop reports it had so far.
+    var agentText: [String: String] = [:]
+    /// Messages from agents each chat took since the user last wrote (`AgentBook.maxMessagesPerTurn`).
+    var agentMail: [Int64: Int] = [:]
+    /// The turn waiting for its agents, resumed whenever an agent changes (`awaitAgents`).
+    var agentWaits: [CheckedContinuation<Void, Never>] = []
+    /// Calls waiting for the turn's one place for a command (`waitForPending`).
+    var pendingWaits: [CheckedContinuation<Void, Never>] = []
+    /// A snapshot for the agents' news is on its way (`broadcastState`).
+    var stateQueued = false
 
     public init(dependencies: Dependencies) {
         self.dependencies = dependencies
@@ -161,6 +180,7 @@ public actor Engine {
     deinit {
         turn?.flush?.cancel()
         turn?.task.cancel()
+        for task in agentTasks.values { task.cancel() }
         for continuation in subscribers.values { continuation.finish() }
     }
 
@@ -181,6 +201,7 @@ public actor Engine {
                 store = ChatRouter(saved: try dependencies.openStore(path))
                 dependencies.folders?.sweepTemporary()
                 dependencies.jobs.observe { [weak self] in Task { await self?.jobsChanged() } }
+                dependencies.agents.observe { [weak self] in Task { await self?.agentsChanged() } }
             }
             guard let store else { throw DuskError.notOpen }
             try apply(request, store)

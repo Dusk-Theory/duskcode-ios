@@ -31,6 +31,8 @@ public enum LiveWords: Equatable, Sendable {
     /// Nothing runs and nothing is written yet; the reasoning's latest title when the
     /// provider streams one.
     case thinking(String?)
+    /// The chat answered and waits for this many of its agents (the original's "agents at work").
+    case agents(Int)
 }
 
 public struct TurnParts: Equatable, Sendable {
@@ -46,8 +48,8 @@ public struct TurnParts: Equatable, Sendable {
 
     /// The parts of a finished turn from its steps. A step with a note starts a new group
     /// after that note. Rows written before notes were kept have none, so an old turn is
-    /// one group, its notes inside the stored answer as they always were. An agent's own
-    /// calls stay in the group of the `ask_agent` call they serve.
+    /// one group, its notes inside the stored answer as they always were. A subagent's
+    /// calls join the group they fall in: their notes are the agent's, not the chat's.
     public init(steps: [ActivityStep]) {
         self.init(steps: steps, current: nil, writing: "")
     }
@@ -103,10 +105,12 @@ public struct TurnParts: Equatable, Sendable {
         command.description.map(StepTitle.described) ?? .phrase(ToolPhrase.key(command))
     }
 
-    /// The live row's words: the call in flight, else writing, else thinking.
-    public func words(thought: String?) -> LiveWords {
+    /// The live row's words: the call in flight, else writing, else the agents the turn
+    /// waits for (`agentsAtWork`), else thinking.
+    public func words(thought: String?, agentsAtWork: Int = 0) -> LiveWords {
         if let current { return .step(Self.title(current)) }
         if !writing.isEmpty { return .writing }
+        if agentsAtWork > 0 { return .agents(agentsAtWork) }
         return .thinking(thought)
     }
 

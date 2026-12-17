@@ -30,8 +30,8 @@ struct OpenAIChatWire: WireFormat {
             messages.append(["role": "system", "content": s.prompt])
         }
         for message in history {
-            // A job's message is the app speaking for the user (the original's job mail).
-            let role = message.role == Message.job ? "user" : message.role
+            // A job's or an agent's message is the app speaking for the user (the original's mail).
+            let role = message.isMail ? "user" : message.role
             messages.append(["role": role, "content": Self.content(message, enclosures[message.id] ?? [])])
         }
         var request: [String: Any] = ["model": s.remoteModel, "messages": messages]

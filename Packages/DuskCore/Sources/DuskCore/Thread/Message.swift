@@ -1,7 +1,8 @@
 import Foundation
 
-/// `role` is "user", "assistant" or "job" (`Message.job`: what a finished background job
-/// left for its chat, sent to the model as a user message). `detail` is a display-only tag, see Diagnostics
+/// `role` is "user", "assistant", "job" (`Message.job`: what a finished background job
+/// left for its chat) or "agent" (`Message.agent`: what a subagent wrote to it); the last two
+/// go to the model as user messages. `detail` is a display-only tag, see Diagnostics
 /// (`dusk.stats:<chars>:<tokens>:<model>`, `dusk.meter:<in>:<out>:<rest>`, `dusk.stopped`).
 /// `elapsed` is milliseconds, nil for user messages and legacy rows. `actions` may be
 /// missing in JSON and then decodes as empty. `created` is Unix milliseconds, nil for rows
@@ -10,6 +11,12 @@ import Foundation
 public struct Message: Codable, Sendable, Equatable, Identifiable {
     /// The role of a background job's message (`JobResult` reads its content).
     public static let job = "job"
+    /// The role of a message from one of the chat's subagents (`AgentLetter.Read` reads it).
+    public static let agent = "agent"
+
+    /// What the app hands the model for someone else (a job, an agent): sent as a user
+    /// message, never the user's own words.
+    public var isMail: Bool { role == Self.job || role == Self.agent }
 
     public var role: String
     public var content: String

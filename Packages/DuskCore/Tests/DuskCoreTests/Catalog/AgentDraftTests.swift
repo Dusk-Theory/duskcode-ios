@@ -53,7 +53,7 @@ private let valid = AgentDraft(name: "doc-writer", description: "Writes docs: RE
     long.name = String(repeating: "a", count: AgentDraft.maxName)
     try long.copy(taken: []).validate()
     #expect(AgentDraft.offered(ToolCatalog.standard.with(library: CatalogFixture().library)) == ToolCatalog.standard.names
-        .filter { $0 != TasksTool.name } + [LoadSkillTool.name])
+        .filter { $0 != TasksTool.name } + [LoadSkillTool.name, AskAgentTool.name])
 }
 
 @Test func anAgentWrittenInTheFormIsStoredSealedAndAskable() async throws {

@@ -1,57 +1,40 @@
-// Agents: the brief (tools within the chat's, never another agent), the listing of
-// `ask_agent`, and a run through the engine with its approvals, unattended refusals and
-// budget.
+// Agents in the catalog: the brief (tools within the chat's, the original's notes, its
+// own tools), the listing of `ask_agent` and whom each thread may ask. Their runs are in
+// Agents/AgentRunTests.swift.
 import Foundation
 import Testing
 @testable import DuskCore
 
-private func tool(_ id: Int64, _ name: String, _ arguments: String) -> Command {
-    Command(id: id, text: name, server: endpoint, timeout: 10, tool: name, arguments: arguments)
-}
-
-private func ask(_ agent: String, _ task: String = "look around") -> Command {
-    tool(1, AskAgentTool.name, #"{"agent":"\#(agent)","task":"\#(task)"}"#)
-}
-
-/// A chat with the agent `helper` (tools: echo, poke, terminal, ask_agent) beside `general`.
-/// Its folders live as long as the value.
-private struct AgentChat {
-    let catalog = CatalogFixture()
-    let f: Fixture
-
-    init(access: String = "ask") async throws {
-        try catalog.ship(.agent, "helper", skillText("helper", "Helps.", front: "tools: [echo, poke, terminal, ask_agent]\n",
-                                                     body: "You help."))
-        let tools = ToolCatalog([TerminalTool(), EchoTool(), EchoTool(name: "poke", access: .write)])
-        f = try await Fixture(tools: tools, catalog: catalog.library, access: access)
-        try await f.connect()
-    }
-}
-
-/// The agent's request is the one whose only message is its task.
-private func isAgent(_ request: CompletionRequest) -> Bool {
-    !request.tools.contains { $0.name == AskAgentTool.name }
-}
-
 @Test func aBriefKeepsTheAgentWithinTheChatsTools() throws {
     let offered = ["terminal", "read_file", "tasks", "ask_agent", "load_skill"]
     let node = try CatalogNode.parse(skillText(
-        "r", front: "tools: [read_file, terminal, ask_agent, web_fetch, load_skill]\nskills: [tdd, off]\n", body: "Review."), kind: .agent, name: "r")
+        "r", front: "tools: [read_file, terminal, ask_agent, web_fetch, load_skill]\nskills: [tdd, off]\n", body: "Review."),
+        kind: .agent, name: "r")
+    let own = [MessageParentTool.name, AgentStateTool.name]
     let brief = AgentBrief.make(node, master: "Master.", offered: offered, skillsOn: ["tdd"])
-    // Ordered as the chat's, nothing the chat lacks, never another agent.
-    #expect(brief.tools == ["terminal", "read_file", "load_skill"])
+    // Ordered as the chat's, nothing the chat lacks, no board, no agents unless it delegates.
+    #expect(brief.tools == ["terminal", "read_file", "load_skill"] + own)
     #expect(brief.prompt == "Review." && brief.agent == "r")
-    #expect(brief.notes.count == 2 && brief.notes[1].contains("tdd.") && !brief.notes[1].contains("off"))
+    #expect(brief.notes == [AgentBrief.leaf + "\n\n" + AgentBrief.rules, brief.notes[1]])
+    #expect(brief.notes[1].contains("tdd.") && !brief.notes[1].contains("off"))
+    // One that may ask keeps the tool; its links get the words on whom it asks.
+    let asking = AgentBrief.make(node, master: "", offered: offered, skillsOn: [], delegates: true)
+    #expect(asking.tools == ["terminal", "read_file", "ask_agent", "load_skill"] + own)
+    #expect(asking.notes == [AgentBrief.leaf + "\n\n" + AgentBrief.rules])
+    let linked = try CatalogNode.parse(skillText("l", front: "links: [scout]\n", body: "Lead."), kind: .agent, name: "l")
+    #expect(AgentBrief.make(linked, master: "", offered: offered, skillsOn: [], delegates: true).notes
+        == [AgentBrief.links + "\n\n" + AgentBrief.rules])
 
-    // No list: every tool the chat has, except the board and agents.
+    // No list: every tool the chat has, except the board; asks only when it delegates.
     let general = AgentBrief.make(nil, master: "Master.", offered: offered, skillsOn: [])
-    #expect(general.tools == ["terminal", "read_file", "load_skill"] && general.prompt == "Master.")
+    #expect(general.tools == ["terminal", "read_file", "load_skill"] + own && general.prompt == "Master.")
     #expect(general.agent == AgentBrief.general && general.notes == [AgentBrief.rules])
+    #expect(AgentBrief.make(nil, master: "", offered: offered, skillsOn: [], delegates: true).tools.contains("ask_agent"))
 
     // Skills are pointed to only when the agent can load them.
     let noLoader = AgentBrief.make(node, master: "", offered: ["read_file"], skillsOn: ["tdd"])
-    #expect(noLoader.tools == ["read_file"] && noLoader.notes == [AgentBrief.rules])
-    #expect(AgentBrief.make(node, master: "", offered: [], skillsOn: []).tools.isEmpty)
+    #expect(noLoader.tools == ["read_file"] + own && noLoader.notes.count == 1)
+    #expect(AgentBrief.make(node, master: "", offered: [], skillsOn: []).tools == own)
 }
 
 @Test func askAgentListsReachableAgentsGeneralFirstWithinItsCaps() throws {
@@ -77,101 +60,28 @@ private func isAgent(_ request: CompletionRequest) -> Bool {
     #expect(AskAgentTool.listing(many).split(separator: "\n").count == AskAgentTool.maxListed + 1)
 }
 
-@Test func anAgentWorksInItsOwnContextAndReportsBack() async throws {
-    let chat = try await AgentChat()
-    let f = chat.f
-    defer { withExtendedLifetime(chat) {} }
-    f.provider.run { request, handlers in
-        guard isAgent(request) else { return try await handlers.ask(ask("helper", "find the bug")) }
-        let echoed = try await handlers.ask(tool(101, "echo", #"{"text":"hi"}"#))
-        let nested = try await handlers.ask(ask("general"))
-        return "found it after " + echoed + "; " + nested
+@Test func anAgentAsksItsLinksAndGeneralOnlyWithoutAToolList() throws {
+    let f = CatalogFixture()
+    try f.ship(.agent, "scout", skillText("scout"))
+    try f.ship(.agent, "lead", skillText("lead", front: "links: [scout]\n"))
+    try f.ship(.agent, "tight", skillText("tight", front: "links: [scout]\ntools: [read_file]\n"))
+    let library = f.library
+    let catalog = CatalogSettings.default
+    func node(_ name: String) throws -> CatalogNode {
+        try #require(library.enabled(.agent, catalog).first { $0.name == name })
     }
-    _ = try await f.engine.execute(.send(text: "go"))
-    let done = try await f.idle()
-    let child = try #require(f.provider.requests.last)
-    #expect(child.history.map(\.content) == ["find the bug"] && child.history.map(\.role) == ["user"])
-    #expect(child.settings.prompt.hasPrefix("You help.\n\n" + AgentBrief.rules))
-    #expect(child.tools.map(\.name) == ["terminal", "echo", "poke"])
-    let report = try #require(done.messages.last?.content)
-    #expect(report.hasPrefix("Report of agent helper (2 tool calls)") && report.contains("found it after echo: hi"))
-    #expect(report.contains("Refused: helper may not use ask_agent."))
-    // The chat's activity shows the agent's call, then the chat's own.
-    let steps = done.messages[0].actions
-    #expect(steps.map(\.tool) == ["echo", "ask_agent"] && steps.map(\.agent) == ["helper", nil])
+    #expect(AskAgentTool.reachable(library, catalog, asker: try node("lead")).map(\.name) == ["general", "scout"])
+    #expect(AskAgentTool.reachable(library, catalog, asker: try node("tight")).map(\.name) == ["scout"])
+    #expect(AskAgentTool.reachable(library, catalog, asker: try node("scout")).map(\.name) == ["general"])
 }
 
-@Test func anAgentsWriteStillAsksAndAnUnknownAgentIsAnError() async throws {
-    let chat = try await AgentChat()
-    let f = chat.f
-    defer { withExtendedLifetime(chat) {} }
-    f.provider.run { request, handlers in
-        guard isAgent(request) else {
-            let missing = try await handlers.ask(tool(2, AskAgentTool.name, #"{"agent":"nobody","task":"x"}"#))
-            return missing + "|" + (try await handlers.ask(ask("helper")))
-        }
-        return try await handlers.ask(tool(102, "poke", #"{"text":"w"}"#))
-    }
-    _ = try await f.engine.execute(.send(text: "go"))
-    let waiting = try await f.command()
-    #expect(waiting.id == 102 && waiting.agent == "helper" && waiting.accessClass == .write)
-    _ = try await f.engine.execute(.approveTool(id: 102))
-    let done = try await f.idle()
-    let answer = try #require(done.messages.last?.content)
-    #expect(answer.hasPrefix("Error: no agent nobody") && answer.contains("echo: w"))
-}
-
-@Test func anUnattendedAgentOnlyReads() async throws {
-    let chat = try await AgentChat()
-    let f = chat.f
-    defer { withExtendedLifetime(chat) {} }
-    f.provider.run { request, handlers in
-        guard isAgent(request) else { return try await handlers.ask(ask("helper")) }
-        let command = try await handlers.ask(call(103, "ls"))
-        return request.tools.map(\.name).joined(separator: ",") + "|" + command
-    }
-    let state = try await f.engine.execute(.createProject(project: Project(id: 0, name: "Demo", path: "demo", note: "")))
-    _ = try await f.engine.execute(.ask(project: try #require(state.project?.id), text: "check"))
-    let done = try await f.idle()
-    let answer = try #require(done.messages.last?.content)
-    #expect(answer.contains("echo|Refused: helper may not use terminal."))
-}
-
-@Test func anAgentStopsAtItsCallBudget() async throws {
-    let chat = try await AgentChat()
-    let f = chat.f
-    defer { withExtendedLifetime(chat) {} }
-    f.provider.run { request, handlers in
-        guard isAgent(request) else { return try await handlers.ask(ask("helper")) }
-        for id in 200..<300 { _ = try await handlers.ask(tool(Int64(id), "echo", #"{"text":"x"}"#)) }
-        return "never"
-    }
-    _ = try await f.engine.execute(.send(text: "go"))
-    let done = try await f.idle()
-    let answer = try #require(done.messages.last?.content)
-    #expect(answer.hasPrefix("Agent helper stopped before its report: it used its \(AgentBudget.standard.calls) tool calls."))
-    let echoes = done.messages[0].actions.filter { $0.agent == "helper" }
-    #expect(echoes.count == AgentBudget.standard.calls)
-}
-
-@Test func anAgentInFullAccessHasTheLargerBudget() async throws {
-    #expect(AgentBudget.of(fullAccess: true) == AgentBudget(calls: 200, grace: 3, time: .seconds(3600), tokens: 4_000_000,
-                                                            report: 64_000))
-    #expect(AgentBudget.of(fullAccess: false) == .standard)
-    let chat = try await AgentChat(access: "bypass")
-    let f = chat.f
-    defer { withExtendedLifetime(chat) {} }
-    let calls = AgentBudget.standard.calls + 10
-    f.provider.run { request, handlers in
-        guard isAgent(request) else { return try await handlers.ask(ask("helper")) }
-        for id in 200..<(200 + calls) { _ = try await handlers.ask(tool(Int64(id), "echo", #"{"text":"x"}"#)) }
-        return "all done"
-    }
-    _ = try await f.engine.execute(.send(text: "go"))
-    let done = try await f.idle()
-    let answer = try #require(done.messages.last?.content)
-    #expect(answer.hasPrefix("Report of agent helper (\(calls) tool calls)"))
-    #expect(answer.hasSuffix("all done"))
+@Test func askAgentChecksItsArguments() throws {
+    let tool = AskAgentTool(library: CatalogFixture().library)
+    func ask(_ raw: String) throws -> AgentAsk { try AskAgentTool.ask(try ToolCall.parse(raw, for: tool).arguments) }
+    #expect(try ask(#"{"task":"look","agent":" ","thread":"Fable-3a","effort":"high"}"#)
+        == AgentAsk(agent: nil, task: "look", thread: "Fable-3a", effort: "high"))
+    #expect(throws: ToolFailure.self) { try ask(#"{"task":"  "}"#) }
+    #expect(throws: ToolFailure.self) { try ask(#"{"task":"x","effort":"huge"}"#) }
 }
 
 extension CatalogNode {

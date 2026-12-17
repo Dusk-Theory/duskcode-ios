@@ -48,12 +48,16 @@ extension Engine {
             do {
                 var command = command
                 command.name = try backgroundName(command, chat: current.chat)
+                try await waitForPending(serial)
                 return .waiting(try present(command, turn: serial), id: command.id, native: false)
             } catch let failure as ToolFailure {
                 return .done(try record(command, output: Self.failed(failure), report: Report(code: 1), turn: serial))
             }
         }
-        guard !command.isTerminal else { return .waiting(try present(command, turn: serial), id: command.id, native: false) }
+        guard !command.isTerminal else {
+            try await waitForPending(serial)
+            return .waiting(try present(command, turn: serial), id: command.id, native: false)
+        }
         guard let name = command.tool, let tool = dependencies.tools.tool(named: name) else { throw DuskError.unknownTool }
         var command = command
         command.accessClass = tool.access
@@ -68,6 +72,7 @@ extension Engine {
             return .done(try record(command, output: ToolGate.unattendedRefusal, report: Report(code: 1), turn: serial))
         }
         guard ToolGate.runsUnasked(tool.access) else {
+            try await waitForPending(serial)
             return .waiting(try present(command, native: call, turn: serial), id: command.id, native: true)
         }
         return .done(try await perform(tool, call, command, turn: serial))
@@ -90,6 +95,7 @@ extension Engine {
         turn.pending = nil
         turn.native = nil
         self.turn = turn
+        pendingFreed()
         approved[id] = Allowed(tool: tool, call: call, command: command)
         guard reply.fulfil("") else {
             approved[id] = nil
@@ -134,8 +140,8 @@ extension Engine {
 
     /// Store the step of a native call with the turn's message and show it; the turn goes
     /// on with `output`.
-    private func record(_ command: Command, output: String, report: Report, image: String? = nil,
-                        turn serial: UInt64) throws -> String {
+    func record(_ command: Command, output: String, report: Report, image: String? = nil,
+                turn serial: UInt64) throws -> String {
         guard var turn, turn.serial == serial, let store else { throw DuskError.stopped }
         var command = command
         command.root = turn.root
@@ -185,7 +191,7 @@ extension Engine {
         let full = fullAccess(turn)
         return ToolContext(chat: chat, scope: full ? turn.fullScope ?? turn.scope : turn.scope, reads: reads,
                            differ: dependencies.differ, board: board, connectors: turn.connectors,
-                           catalog: turn.settings.catalog, agents: agentRunner(turn.serial), services: services,
+                           catalog: turn.settings.catalog, agents: agentRunner(chat: chat, asker: nil), services: services,
                            now: dependencies.now, fullAccess: full, jobs: dependencies.jobs)
     }
 

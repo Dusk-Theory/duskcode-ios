@@ -51,6 +51,12 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var jobs: [JobRecord]?
     /// Background jobs running in all chats; nil when none (iOS-only key).
     public var runningJobs: Int?
+    /// The active chat's subagents, oldest first; nil when none (iOS-only key). `current`
+    /// is the call each makes now, in this process only.
+    public var agents: [AgentRecord]?
+    /// The running turn answered and waits for its agents (the original's "agents at
+    /// work"); nil otherwise (iOS-only key).
+    public var awaiting: Bool?
 
     public init(active: Int64, projects: [Project] = [], policy: Policy = .default, chats: [Chat] = [],
                 messages: [Message] = [], settings: Settings = .default, usage: Usage = Usage(),
@@ -58,7 +64,7 @@ public struct Snapshot: Codable, Sendable, Equatable {
                 elapsed: Int64 = 0, command: Command? = nil, running: Command? = nil, thought: String? = nil,
                 spent: Int? = nil, error: String? = nil, tasks: [AgentTask]? = nil,
                 schedules: [Schedule]? = nil, away: [AwayRun]? = nil, jobs: [JobRecord]? = nil,
-                runningJobs: Int? = nil) {
+                runningJobs: Int? = nil, agents: [AgentRecord]? = nil, awaiting: Bool? = nil) {
         self.active = active
         self.projects = projects
         self.policy = policy
@@ -81,6 +87,8 @@ public struct Snapshot: Codable, Sendable, Equatable {
         self.away = away
         self.jobs = jobs
         self.runningJobs = runningJobs
+        self.agents = agents
+        self.awaiting = awaiting
     }
 }
 
@@ -98,6 +106,12 @@ extension Snapshot {
         guard let chat = chats.first(where: { $0.id == id }) else { return nil }
         if let project = chat.project { return projects.first { $0.id == project }?.path }
         return chat.temporary ? "" : chat.folder ?? ""
+    }
+
+    /// The active chat's agents at work or waiting for a slot while its turn waits for
+    /// them; 0 otherwise.
+    public var agentsAtWork: Int {
+        awaiting == true ? (agents ?? []).filter(\.status.busy).count : 0
     }
 
     /// Where the active chat's commands run, defaulting to the workspace.

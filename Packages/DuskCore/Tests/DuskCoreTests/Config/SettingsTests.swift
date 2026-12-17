@@ -31,6 +31,11 @@ import Testing
     #expect(throws: DuskError.invalidTimeout) { try Settings(commandTimeout: 0).validate(remote: false) }
     try Settings(commandTimeout: 3600).validate(remote: false)
     try Settings(commandTimeout: 1).validate(remote: false)
+    // Agents at work: the original's 1...32, 8 by default.
+    #expect(Settings().maxAgentsAtWork == 8)
+    #expect(throws: DuskError.invalidLimits) { try Settings(maxAgentsAtWork: 0).validate(remote: false) }
+    #expect(throws: DuskError.invalidLimits) { try Settings(maxAgentsAtWork: 33).validate(remote: false) }
+    try Settings(maxAgentsAtWork: 32).validate(remote: false)
     #expect(throws: DuskError.invalidLimits) { try Settings(autoLimit: 100, outputLimit: 101).validate(remote: false) }
     #expect(throws: DuskError.invalidLimits) { try Settings(steps: 1_000_000).validate(remote: false) }
 }
@@ -63,4 +68,12 @@ import Testing
     let off = try decode(#"{"notificationSound":false}"#)
     #expect(!off.notificationSound)
     #expect(try !decode(encoded(off)).notificationSound)
+}
+
+@Test func agentsAtWorkIsStoredOnlyWhenChanged() throws {
+    let decode = { (json: String) in try JSONDecoder().decode(Settings.self, from: Data(json.utf8)) }
+    let encoded = { (settings: Settings) in String(decoding: try JSONEncoder().encode(settings), as: UTF8.self) }
+    #expect(try decode("{}").maxAgentsAtWork == Settings.defaultAgentsAtWork)
+    #expect(try !encoded(Settings()).contains("maxAgentsAtWork"))
+    #expect(try decode(encoded(Settings(maxAgentsAtWork: 3))).maxAgentsAtWork == 3)
 }

@@ -83,7 +83,7 @@ extension Engine {
             let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
             // Nothing to send stops nothing.
             guard !text.isEmpty || !attachments.isEmpty else { throw DuskError.emptyMessage }
-            try stop(store)
+            try stop(store, agents: false)
             try send(chat: id, text: text, attachments: attachments, settings: try store.settings(), store)
         case let .resend(images):
             try resend(chat: id, images: images, settings: try store.settings(), store)
@@ -115,6 +115,8 @@ extension Engine {
             } catch {
                 throw DuskError.stale
             }
+        case let .stopAgent(agent):
+            try stopAgent(agent)
         }
     }
 
@@ -135,7 +137,9 @@ extension Engine {
     /// Removing the folder is best effort: the chat is deleted either way.
     private func deleteChat(_ chat: Int64, _ store: any ChatStore) throws {
         if let turn, turn.chat == chat { abandon(turn) }
+        stopAgents(chat: chat)
         dependencies.jobs.forget(chat: chat)
+        dependencies.agents.forget(chat: chat)
         let folder = try store.folder(chat: chat)
         try store.delete(chat)
         reads.forget(chat: chat)
@@ -209,7 +213,8 @@ extension Engine {
             error: tampering.isEmpty ? error : DuskError.tampered.code,
             tasks: try store.tasks(chat: active).nilIfEmpty,
             schedules: schedules.nilIfEmpty, away: away.nilIfEmpty,
-            jobs: dependencies.jobs.jobs(chat: active).nilIfEmpty, runningJobs: running > 0 ? running : nil
+            jobs: dependencies.jobs.jobs(chat: active).nilIfEmpty, runningJobs: running > 0 ? running : nil,
+            agents: dependencies.agents.agents(chat: active).nilIfEmpty, awaiting: turn?.awaiting == true ? true : nil
         )
     }
 
