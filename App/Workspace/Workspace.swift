@@ -215,10 +215,9 @@ struct Workspace: View {
 
     // MARK: Side panel
 
-    /// The chat's side panel. Background jobs come in through `jobs:` once the shell runs
-    /// them; until then the Jobs module stays hidden.
+    /// The chat's side panel.
     private func inspector(_ s: Snapshot) -> some View {
-        Inspector(s: s, vm: vm, jobs: [])
+        Inspector(s: s, vm: vm)
     }
 
     // MARK: Chat list

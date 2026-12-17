@@ -47,13 +47,18 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var schedules: [Schedule]?
     /// Scheduled tasks that came due while the app was away; nil when none (iOS-only key).
     public var away: [AwayRun]?
+    /// The active chat's background jobs, oldest first; nil when none (iOS-only key).
+    public var jobs: [JobRecord]?
+    /// Background jobs running in all chats; nil when none (iOS-only key).
+    public var runningJobs: Int?
 
     public init(active: Int64, projects: [Project] = [], policy: Policy = .default, chats: [Chat] = [],
                 messages: [Message] = [], settings: Settings = .default, usage: Usage = Usage(),
                 remote: Bool = false, hasKey: Bool = false, generating: Int64? = nil, partial: String = "",
                 elapsed: Int64 = 0, command: Command? = nil, running: Command? = nil, thought: String? = nil,
                 spent: Int? = nil, error: String? = nil, tasks: [AgentTask]? = nil,
-                schedules: [Schedule]? = nil, away: [AwayRun]? = nil) {
+                schedules: [Schedule]? = nil, away: [AwayRun]? = nil, jobs: [JobRecord]? = nil,
+                runningJobs: Int? = nil) {
         self.active = active
         self.projects = projects
         self.policy = policy
@@ -74,6 +79,8 @@ public struct Snapshot: Codable, Sendable, Equatable {
         self.tasks = tasks
         self.schedules = schedules
         self.away = away
+        self.jobs = jobs
+        self.runningJobs = runningJobs
     }
 }
 

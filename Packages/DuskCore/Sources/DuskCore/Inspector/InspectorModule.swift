@@ -17,7 +17,7 @@ public enum InspectorModule: String, CaseIterable, Sendable, Identifiable {
     case changes
     /// The chat's task board (`tasks`).
     case todo
-    /// The chat's background shell jobs (`BackgroundJob`).
+    /// The chat's background commands (`Snapshot.jobs`).
     case jobs
 
     public var id: String { rawValue }
@@ -37,12 +37,12 @@ public struct InspectorContent: Sendable, Equatable {
     /// Some step changed files, or tried to and lost track (`Changes.partial`).
     public let hasChanges: Bool
     public let tasks: TaskProgress
-    public let jobs: [BackgroundJob]
+    public let jobs: [JobRecord]
     /// The chat has a project or a session folder to browse.
     public let hasFiles: Bool
 
     /// `usage` is what the composer counts with the draft; the snapshot's own without it.
-    public init(_ s: Snapshot, usage: Usage? = nil, jobs: [BackgroundJob] = []) {
+    public init(_ s: Snapshot, usage: Usage? = nil) {
         let limit = s.settings.autoLimit
         contextPercent = limit > 0 ? (usage ?? s.usage).total * 100 / limit : nil
         agentRuns = AgentRunRow.runs(in: s.messages)
@@ -50,7 +50,7 @@ public struct InspectorContent: Sendable, Equatable {
         changedFiles = Set(steps.flatMap(\.files).map(\.path)).count
         hasChanges = steps.contains { !$0.files.isEmpty || $0.partial }
         tasks = TaskProgress(s.tasks ?? [])
-        self.jobs = jobs
+        jobs = s.jobs ?? []
         hasFiles = s.project != nil || s.chats.first { $0.id == s.active }?.folder != nil
     }
 

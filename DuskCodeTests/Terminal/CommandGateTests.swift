@@ -195,6 +195,23 @@ struct CommandGateTests {
         #expect(!console.busy && gate.needsApproval(command))
     }
 
+    @Test func aBackgroundCommandStartsAJobAndAnswersAtOnce() async throws {
+        let terminal = Terminal(shell: shell, diff: { _, _, _ in Changes(files: [], partial: false) })
+        let console = Console(terminal: terminal, storage: nil, defaults: nil)
+        let book = JobBook()
+        let gate = CommandGate(console: console, jobs: JobRunner(book: book, terminal: terminal))
+        gate.choose(Snapshot(active: 1), .bypass)
+        var s = turn()
+        s.command?.background = true
+        s.command?.name = "List files"
+        let result = try #require(gate.update(s))
+        let job = try #require(book.jobs(chat: 1).first)
+        #expect(result.output == "background job started: job_id=\(job.id)" && result.report?.code == 0)
+        #expect(job.name == "List files" && job.status == .completed)
+        #expect(!console.busy && gate.update(s) == nil)
+        #expect(await shell.requests.isEmpty)
+    }
+
     private func makeGate() -> (CommandGate, Console) {
         let terminal = Terminal(shell: shell, diff: { _, _, _ in Changes(files: [], partial: false) })
         let console = Console(terminal: terminal, storage: nil, defaults: nil)
@@ -222,4 +239,16 @@ private actor RecordingShell: Shell {
     }
 
     func cancel() async {}
+
+    /// A job that ends as soon as it is adopted.
+    nonisolated func background(_ request: ShellRequest) throws -> any BackgroundLine { EndedLine() }
+}
+
+private struct EndedLine: BackgroundLine {
+    func adopt(output: @escaping @Sendable (Data, Bool) -> Void, done: @escaping @Sendable (JobEnd) -> Void) {
+        output(Data("ok\n".utf8), false)
+        done(.exited(0))
+    }
+
+    func cancel() {}
 }

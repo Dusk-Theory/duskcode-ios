@@ -172,11 +172,13 @@ public struct OpenAIProvider: ChatProvider {
                 let command = Command(id: CommandIDs.next(), text: call.text, server: s.endpoint,
                                       timeout: s.commandTimeout, step: step, position: i + 1, batch: batch,
                                       tool: call.tool, arguments: call.arguments, description: call.description,
-                                      note: i == 0 ? note : nil)
+                                      note: i == 0 ? note : nil, background: call.background, name: call.name)
                 let output = try await handlers.ask(command)
                 try Task.checkCancellation()
                 group.append(["role": "tool", "tool_call_id": calls[i]["id"] ?? "", "content": output])
             }
+            // A safe boundary: what finished in the background meanwhile joins here.
+            for text in await handlers.inbox() { group.append(["role": "user", "content": text]) }
             if try window.push(&request, group, s, trimAt: input.trimAt) {
                 await handlers.event(.toolWindow(window.cost))
             }
@@ -185,18 +187,22 @@ public struct OpenAIProvider: ChatProvider {
 
     /// One call of a batch: the terminal's command text, or a native tool's name and raw
     /// arguments (checked against its schema by the engine), with the call's description
-    /// when its tool is one of `described`. `dusk.unknown_tool` for a name the request did
+    /// when its tool is one of `described`, and for the terminal whether it asks for the
+    /// background and the job's name as given. `dusk.unknown_tool` for a name the request did
     /// not offer.
     static func toolCall(_ call: [String: Any]?, offered: Set<String>, described: Set<String> = [])
-        throws -> (text: String, tool: String?, arguments: String?, description: String?) {
+        throws -> (text: String, tool: String?, arguments: String?, description: String?, background: Bool, name: String?) {
         let function = call?["function"] as? [String: Any]
         let name = function?["name"] as? String ?? ""
         guard offered.contains(name) else { throw DuskError.unknownTool }
         let arguments = function?["arguments"] as? String ?? ""
         let description = described.contains(name) ? CallDescription.of(arguments: arguments) : nil
-        if name == TerminalTool.name { return (try commandText(call), nil, nil, description) }
+        if name == TerminalTool.name {
+            let job = TerminalTool.background(arguments)
+            return (try commandText(call), nil, nil, description, job.background, job.name)
+        }
         guard arguments.utf8.count <= ToolCall.maxArgumentBytes else { throw DuskError.invalidCommand }
-        return (name, name, arguments, description)
+        return (name, name, arguments, description, false, nil)
     }
 
     static func commandText(_ call: [String: Any]?) throws -> String {

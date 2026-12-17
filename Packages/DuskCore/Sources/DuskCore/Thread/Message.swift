@@ -1,12 +1,16 @@
 import Foundation
 
-/// `role` is "user" or "assistant". `detail` is a display-only tag, see Diagnostics
+/// `role` is "user", "assistant" or "job" (`Message.job`: what a finished background job
+/// left for its chat, sent to the model as a user message). `detail` is a display-only tag, see Diagnostics
 /// (`dusk.stats:<chars>:<tokens>:<model>`, `dusk.meter:<in>:<out>:<rest>`, `dusk.stopped`).
 /// `elapsed` is milliseconds, nil for user messages and legacy rows. `actions` may be
 /// missing in JSON and then decodes as empty. `created` is Unix milliseconds, nil for rows
 /// from before v5 (iOS-only key). `attachments` are the files sent with a user message
 /// (iOS-only key, omitted when empty).
 public struct Message: Codable, Sendable, Equatable, Identifiable {
+    /// The role of a background job's message (`JobResult` reads its content).
+    public static let job = "job"
+
     public var role: String
     public var content: String
     public var detail: String

@@ -48,6 +48,7 @@ public struct ToolCatalog: Sendable {
     /// The app's tools. A new tool is one line here (see `AgentTool`).
     public static let standard = ToolCatalog([
         TerminalTool(),
+        JobsTool(),
         ReadFileTool(),
         ListDirTool(),
         SearchFilesTool(),
@@ -131,13 +132,34 @@ public struct TerminalTool: AgentTool {
 
     public var name: String { Self.name }
     public var access: ToolAccess { .shell }
-    public var schema: ToolSchema { ToolSchema([.init("command", .string(maxBytes: Limits.command), required: true), CallDescription.terminalField]) }
+    public var schema: ToolSchema {
+        ToolSchema([
+            .init("command", .string(maxBytes: Limits.command), required: true), CallDescription.terminalField,
+            .init("name", .string(maxBytes: 1024), about: "With background=true, required: what the job does in 2-6 "
+                + "words, such as \"Run the test suite\". The user's list of jobs shows it."),
+            .init("background", .boolean, about: "Return immediately and deliver completion to this agent "
+                + "automatically. Defaults to false."),
+        ])
+    }
     public var description: String {
         "Run one noninteractive command in the built-in iOS shell in the selected working directory. "
             + "Multiple calls execute in order, each in a fresh shell. "
             + "The app handles permissions. Full-screen programs (vim, less, top) do not run: use cat, sed or grep. "
             + "Nothing reads the keyboard: give ssh a remote command (ssh host 'cmd', scp, sftp -b), and when "
-            + "the user gives you a password or key in chat, use it (sshpass -p PASSWORD ssh ..., or SSHPASS=...)."
+            + "the user gives you a password or key in chat, use it (sshpass -p PASSWORD ssh ..., or SSHPASS=...). "
+            + "Set background=true with a name (2-6 words saying what it does, such as \"Run the test suite\") to "
+            + "start a long command and continue immediately. Returns job_id after spawn; the result joins this agent "
+            + "automatically at a safe boundary, even after this turn ends. Jobs survive turn cancellation; use "
+            + "jobs(action=cancel) to stop one. At most 8 jobs per chat and 64 in the app; commands are limited to "
+            + "16 KiB. Incomplete jobs are never restarted after application restart."
+    }
+
+    /// Whether a call's arguments JSON asks for the background, and the name it gives.
+    static func background(_ arguments: String) -> (background: Bool, name: String?) {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(arguments.utf8)) as? [String: Any] else {
+            return (false, nil)
+        }
+        return (object["background"] as? Bool ?? false, object["name"] as? String)
     }
 
     public func summary(_ arguments: ToolArguments) -> String { arguments.string("command") ?? "" }

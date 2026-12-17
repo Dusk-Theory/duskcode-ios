@@ -152,7 +152,13 @@ final class Console {
             }
         }
         job = Task { [weak self] in
-            var completed = try? await action(events)
+            var completed: Execution?
+            var detached = false
+            do {
+                completed = try await action(events)
+            } catch is ShellDetached {
+                detached = true
+            } catch {}
             if Task.isCancelled { completed = nil }
             awake?.end()
             output.show(buffer.take())
@@ -163,10 +169,11 @@ final class Console {
                 output.finish(final: completed[keyPath: shows])
                 if let request { reviewed = (request.id, completed) }
             } else {
-                end = .stopped
+                end = detached ? .failed : .stopped
                 output.finish(final: "")
             }
             screen.write(TerminalText.ending(end))
+            if detached { screen.write(output: Array(TerminalText.alert(uiString("moved_to_background", table: .terminal)).utf8)) }
             keyboard = nil
             runningTool = false
             job = nil

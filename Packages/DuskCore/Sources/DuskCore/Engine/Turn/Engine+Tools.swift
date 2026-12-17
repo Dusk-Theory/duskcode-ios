@@ -44,6 +44,15 @@ extension Engine {
         if command.isTerminal, ToolGate.decide(.shell, mode: mode, unattended: current.unattended) == .refuse {
             return .done(try record(command, output: ToolGate.unattendedRefusal, report: Report(code: 1), turn: serial))
         }
+        if command.isTerminal, command.background {
+            do {
+                var command = command
+                command.name = try backgroundName(command, chat: current.chat)
+                return .waiting(try present(command, turn: serial), id: command.id, native: false)
+            } catch let failure as ToolFailure {
+                return .done(try record(command, output: Self.failed(failure), report: Report(code: 1), turn: serial))
+            }
+        }
         guard !command.isTerminal else { return .waiting(try present(command, turn: serial), id: command.id, native: false) }
         guard let name = command.tool, let tool = dependencies.tools.tool(named: name) else { throw DuskError.unknownTool }
         var command = command
@@ -177,7 +186,7 @@ extension Engine {
         return ToolContext(chat: chat, scope: full ? turn.fullScope ?? turn.scope : turn.scope, reads: reads,
                            differ: dependencies.differ, board: board, connectors: turn.connectors,
                            catalog: turn.settings.catalog, agents: agentRunner(turn.serial), services: services,
-                           now: dependencies.now, fullAccess: full)
+                           now: dependencies.now, fullAccess: full, jobs: dependencies.jobs)
     }
 
     private func board(_ chat: Int64) throws -> [AgentTask] {

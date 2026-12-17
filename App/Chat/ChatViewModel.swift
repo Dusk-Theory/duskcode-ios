@@ -15,6 +15,8 @@ final class ChatViewModel {
     let runs: AgentRuns
     let console: Console
     let commands: CommandGate
+    /// Runs background commands (`JobBook` keeps them).
+    let jobs: JobRunner
     /// Provider keys in the Keychain.
     let keys: ProviderKeys
     /// Model lists by endpoint, and the models picked lately.
@@ -51,7 +53,7 @@ final class ChatViewModel {
     init(engine: Engine = Engine(dependencies: .live(sealer: { try DatabaseKey().sealer() }, prompts: PromptFiles.library,
                                                      catalog: PromptFiles.catalog,
                                                      instructions: { PromptFiles.instructions($0) }, folders: .app,
-                                                     incidents: AppLog.store, services: .app)),
+                                                     incidents: AppLog.store, services: .app, jobs: .app)),
          secrets: any SecretStore = KeychainSecretStore(), preferences: ProtectedPreferences? = ProtectedPreferences(),
          database: String? = nil, runs: AgentRuns = AgentRuns()) {
         self.engine = engine
@@ -65,7 +67,8 @@ final class ChatViewModel {
             ProtectedPreferences.dropLegacy(from: .standard)
             preferences.dropRetired()
         }
-        commands = CommandGate(console: console, preferences: preferences)
+        jobs = JobRunner(book: engine.jobs, terminal: console.terminal)
+        commands = CommandGate(console: console, preferences: preferences, jobs: jobs)
         console.onIdle = { [weak self] in self?.reevaluate() }
         runs.onOpen = { [weak self] in self?.openRun() }
         updates = Task { [weak self] in
@@ -260,7 +263,7 @@ final class ChatViewModel {
     }
 
     /// Let the command gate look at the current state again.
-    private func reevaluate() {
+    func reevaluate() {
         enqueue { [self] in
             guard let state else { return }
             await publish(state)

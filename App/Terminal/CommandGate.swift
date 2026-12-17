@@ -60,6 +60,8 @@ enum DefaultAccess {
 final class CommandGate {
     @ObservationIgnored private let console: Console
     @ObservationIgnored private let preferences: ProtectedPreferences?
+    /// Starts background commands; nil runs every command in the console.
+    @ObservationIgnored private let jobs: JobRunner?
 
     private(set) var mode: CommandMode {
         didSet { DefaultAccess.hold(mode) }
@@ -72,6 +74,8 @@ final class CommandGate {
     private var approved: Command?
     private var undelivered: ToolResult?
     private var withheld: Int64?
+    /// What the model reads for its command the user sent to the background.
+    private var adopted: ToolResult?
     @ObservationIgnored private var started: Int64?
     private var submitted: Int64?
     private var stopping = false
@@ -81,9 +85,10 @@ final class CommandGate {
     @ObservationIgnored private var repeats = 0
 
     /// `preferences` nil keeps the mode in memory only.
-    init(console: Console, preferences: ProtectedPreferences? = nil) {
+    init(console: Console, preferences: ProtectedPreferences? = nil, jobs: JobRunner? = nil) {
         self.console = console
         self.preferences = preferences
+        self.jobs = jobs
         mode = preferences?.string(.commandMode).flatMap(CommandMode.init(rawValue:)) ?? .ask
         DefaultAccess.hold(mode)
     }
@@ -164,6 +169,12 @@ final class CommandGate {
     /// What the model reads for a native tool call the user declined.
     static let declined = "The user declined this tool call. Do not repeat it; ask the user or take another way."
 
+    /// The user sent the running command to the background (`JobRunner.adopt`): `result` goes
+    /// to the model in place of its output.
+    func adopt(_ result: ToolResult) {
+        adopted = result
+    }
+
     func stop() {
         pause = nil
         approved = nil
@@ -230,6 +241,7 @@ final class CommandGate {
             approved = nil
             undelivered = nil
             withheld = nil
+            adopted = nil
             manual = nil
             lastOutcome = nil
             checked = nil
@@ -239,6 +251,10 @@ final class CommandGate {
         }
         guard let command = s.command else { return nil }
         if stopping || submitted == command.id { return nil }
+        if let adopted, adopted.id == command.id {
+            submitted = command.id
+            return adopted
+        }
         let policy = policy(command)
         // An unattended turn (D23): outside Full access the engine never shows one of its
         // calls that would wait, so this only backs it up. In Full access its commands run
@@ -272,6 +288,12 @@ final class CommandGate {
             return ToolResult(id: command.id, output: "Refused by Duskcode: the command no longer matches the running turn.")
         }
         if pause != nil { return nil }
+        if command.background, let jobs, let chat = s.generating {
+            // It runs beside the turn: the model reads its id at once.
+            submitted = command.id
+            let output = jobs.start(command, chat: chat)
+            return ToolResult(id: command.id, output: output, report: Report(code: output.hasPrefix("Error: ") ? 1 : 0))
+        }
         if started != command.id {
             if console.busy { return nil }
             started = command.id

@@ -8,6 +8,7 @@ import SwiftUI
 struct ModuleBody: View {
     let module: InspectorModule
     let s: Snapshot
+    let vm: ChatViewModel
     let content: InspectorContent
 
     static let tall: CGFloat = 360
@@ -18,7 +19,7 @@ struct ModuleBody: View {
                 switch module {
                 case .changes: ChangeHistory(s: s)
                 case .todo: TodoBody(tasks: s.tasks ?? [])
-                case .jobs: JobList(jobs: content.jobs)
+                case .jobs: JobList(jobs: content.jobs, vm: vm)
                 // Heavy modules open as screens, never here.
                 case .overview, .agents, .files: EmptyView()
                 }
@@ -43,7 +44,7 @@ struct ModuleScreenBody: View {
             case .files: ArtifactsPage(s: s, vm: vm)
             case .changes: ChangeHistory(s: s)
             case .todo: TodoBody(tasks: s.tasks ?? [])
-            case .jobs: JobList(jobs: content.jobs)
+            case .jobs: JobList(jobs: content.jobs, vm: vm)
             }
         }
     }
@@ -98,39 +99,5 @@ private struct AgentRunList: View {
         case .failed: uiString("tool_failed", table: .activity)
         case .stopped: uiString("core_stopped", table: .diagnostics)
         }
-    }
-}
-
-/// The chat's background jobs: the command and how it stands.
-private struct JobList: View {
-    let jobs: [BackgroundJob]
-
-    var body: some View {
-        if jobs.isEmpty {
-            Hint(uiString("no_jobs", table: .inspector))
-        } else {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(jobs) { job in
-                    HStack(spacing: 8) {
-                        Glyph(job.running ? "play" : "check", size: 14, color: job.running ? Dusk.amber : Dusk.muted)
-                        Text(job.command)
-                            .font(Dusk.mono(13))
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(status(job))
-                            .font(Dusk.text(12))
-                            .foregroundStyle(job.exitCode.map { $0 == 0 ? Dusk.mint : Dusk.warning } ?? Dusk.secondary)
-                    }
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 8)
-                    .accessibilityElement(children: .combine)
-                }
-            }
-        }
-    }
-
-    private func status(_ job: BackgroundJob) -> String {
-        if job.running { return uiString("running", table: .common) }
-        return job.exitCode.map { uiString("exit_code", table: .activity, $0) } ?? uiString("core_stopped", table: .diagnostics)
     }
 }

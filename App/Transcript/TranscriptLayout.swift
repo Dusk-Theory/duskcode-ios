@@ -37,9 +37,10 @@ struct TranscriptDay: Identifiable {
 }
 
 enum TranscriptLayout {
-    /// `live`: a turn of this chat is running, so the last question's steps belong to it.
+    /// `live`: a turn of this chat is running, so the steps of its prompts belong to it.
     static func days(_ messages: [Message], live: Bool) -> [TranscriptDay] {
-        let lastAnswer = messages.lastIndex { $0.role != "user" }
+        let lastAnswer = messages.lastIndex { $0.role == "assistant" }
+        let trailing = turnStart(messages[...])
         var days: [TranscriptDay] = []
         var items: [TranscriptItem] = []
         var day: Date?
@@ -52,19 +53,31 @@ enum TranscriptLayout {
                 day = start
             }
             let next = index + 1 < messages.count ? messages[index + 1] : nil
-            let user = message.role == "user"
             let steps: [ActivityStep]
-            if user {
+            var answered = false
+            if message.role != "assistant" {
+                // The answer of a prompt comes after the finished jobs that joined its turn,
+                // never after another question of the user's.
+                let answer = messages[(index + 1)...].first { $0.role != Message.job }
+                answered = answer?.role == "assistant"
                 // An answer shows its turn's steps; a running turn shows them live.
-                let unanswered = next == nil || next?.role == "user"
-                steps = unanswered && !(live && next == nil) ? message.actions : []
+                steps = answered || (live && index >= trailing) ? [] : message.actions
             } else {
-                steps = index > 0 && messages[index - 1].role == "user" ? messages[index - 1].actions : []
+                steps = messages[turnStart(messages[..<index])..<index].flatMap(\.actions)
             }
-            items.append(TranscriptItem(message: message, steps: steps, answered: user && next?.role == "assistant",
+            let user = message.role == "user"
+            items.append(TranscriptItem(message: message, steps: steps, answered: user && answered,
                                         lastAnswer: index == lastAnswer, joined: user && next?.role == "user"))
         }
         if !items.isEmpty { days.append(TranscriptDay(date: day, items: items)) }
         return days
+    }
+
+    /// Where the turn of the prompts that end `messages` starts: the user's last question
+    /// after the last answer, else the first finished job after it, which began a turn of
+    /// its own. Messages from there on belong to that turn, and so do their steps.
+    static func turnStart(_ messages: ArraySlice<Message>) -> Int {
+        let afterAnswer = (messages.lastIndex { $0.role == "assistant" }).map { $0 + 1 } ?? messages.startIndex
+        return messages[afterAnswer...].lastIndex { $0.role == "user" } ?? afterAnswer
     }
 }

@@ -39,7 +39,7 @@ final class Terminal: Sendable {
     /// `colors` asks programs for ANSI colour (the user's runs); `events` gets output as it
     /// streams; `input` is the terminal's keyboard for a line the user typed. `output` is
     /// plain text whatever the command printed. Never throws for a failing command: the failure is the `output`.
-    /// Throws only `CancellationError`.
+    /// Throws only `CancellationError`, and `ShellDetached` once the user sent the command to the background.
     func execute(_ command: String, timeout: Int, root: String = "", colors: Bool = false, input: ShellInput? = nil,
                  events: @escaping ShellEvents = { _ in }) async throws -> Execution {
         try await tracked(root: root) {
@@ -53,6 +53,8 @@ final class Terminal: Sendable {
                                               events: events)
             } catch is CancellationError {
                 throw CancellationError()
+            } catch let detached as ShellDetached {
+                throw detached
             } catch {
                 if Task.isCancelled { throw CancellationError() }
                 result = ShellResult(code: nil, text: uiString("execution_error", table: .terminal, error.localizedDescription))

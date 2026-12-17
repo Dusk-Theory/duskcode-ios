@@ -51,6 +51,8 @@ final class AgentRuns {
     @ObservationIgnored private var cancel: (() -> Void)?
     @ObservationIgnored private var warn: ((String) -> Void)?
     @ObservationIgnored private var background = UIBackgroundTaskIdentifier.invalid
+    /// Held while background jobs run (`holdJobs`).
+    @ObservationIgnored private var jobsTask = UIBackgroundTaskIdentifier.invalid
     /// The system's progress UI for the run, on iOS 26.
     @ObservationIgnored private let continued = ContinuedRun()
     /// Text of the last progress notification, so each is posted once.
@@ -100,6 +102,8 @@ final class AgentRuns {
         if let state {
             shownChat = state.active
             sound = state.settings.notificationSound
+            // Background jobs keep the process, and so does the turn their results start.
+            holdJobs((state.runningJobs ?? 0) > 0 || (state.generating != nil && progress == nil))
         }
         guard let run = progress else { return }
         guard let state, let generating = state.generating else {
@@ -186,6 +190,20 @@ final class AgentRuns {
         guard background != .invalid else { return }
         UIApplication.shared.endBackgroundTask(background)
         background = .invalid
+    }
+
+    /// Background time for jobs, apart from a run's: when the system ends it, the jobs go on
+    /// for as long as the app is not suspended.
+    private func holdJobs(_ busy: Bool) {
+        guard busy else {
+            if jobsTask != .invalid { UIApplication.shared.endBackgroundTask(jobsTask) }
+            jobsTask = .invalid
+            return
+        }
+        guard jobsTask == .invalid else { return }
+        jobsTask = UIApplication.shared.beginBackgroundTask(withName: "Duskcode jobs") { [weak self] in
+            MainActor.assumeIsolated { self?.holdJobs(false) }
+        }
     }
 
     /// The system ends the background time: stop the run as Android's `onTimeout` does.

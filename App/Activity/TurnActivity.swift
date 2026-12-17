@@ -47,7 +47,10 @@ struct TurnActivity: View {
             .duskHover()
             .accessibilityIdentifier("workedFor")
             if !open, !files.isEmpty { FileChips(files: files) }
-            if let current, !open { LiveCommand(step: current) }
+            if let current, !open {
+                LiveCommand(step: current, toBackground: vm.canSendToBackground(current.command)
+                    ? { vm.sendToBackground(current.command) } : nil)
+            }
             if open { details }
         }
         .padding(.bottom, 6)
@@ -164,6 +167,8 @@ private struct FileChips: View {
 /// The command the turn waits on: its status and first lines.
 struct LiveCommand: View {
     let step: LiveStep
+    /// Sends the running command to the background; nil when it cannot go.
+    var toBackground: (() -> Void)?
 
     @Environment(\.zoom) private var zoom
 
@@ -175,6 +180,17 @@ struct LiveCommand: View {
                      + uiString("step_position", table: .terminal, step.command.step, step.command.position, step.command.batch))
                     .font(Dusk.text(12 * zoom))
                     .foregroundStyle(Dusk.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let toBackground {
+                    Button(uiString("to_background", table: .activity)) {
+                        Haptics.play(.tap)
+                        toBackground()
+                    }
+                    .font(Dusk.text(12 * zoom, .medium))
+                    .foregroundStyle(Dusk.accent)
+                    .buttonStyle(.pressable(.button))
+                    .accessibilityHint(uiString("to_background_hint", table: .activity))
+                }
             }
             Text(step.command.text)
                 .font(Dusk.mono(13 * zoom))

@@ -10,8 +10,6 @@ import SwiftUI
 struct Inspector: View {
     let s: Snapshot
     let vm: ChatViewModel
-    /// The chat's background jobs; empty until the jobs lane provides them.
-    let jobs: [BackgroundJob]
 
     /// The heavy module whose screen is open, kept while it has nothing to show.
     @State private var screen: InspectorModule?
@@ -30,7 +28,7 @@ struct Inspector: View {
     private static let slide = 0.18
 
     var body: some View {
-        let content = InspectorContent(s, usage: vm.estimate, jobs: jobs)
+        let content = InspectorContent(s, usage: vm.estimate)
         // A screen whose module has nothing for this chat, or turned light, gives way to
         // the list (the original's `right_screen_shown`).
         let shown = screen.flatMap { content.hasContent($0) && content.heavy($0) ? $0 : nil }
@@ -63,7 +61,7 @@ struct Inspector: View {
                         heavy ? move(to: module) : fold(module)
                     }
                     if open {
-                        ModuleBody(module: module, s: s, content: content)
+                        ModuleBody(module: module, s: s, vm: vm, content: content)
                             .padding(.bottom, 10)
                             .entrance(.rise)
                     }

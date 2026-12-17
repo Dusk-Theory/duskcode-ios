@@ -36,6 +36,8 @@ final class ShellRun: @unchecked Sendable {
     private var notes = ""
     /// The output so far ends with a newline.
     private var endsLine = false
+    /// Where the output goes once the line runs in the background (`divert`).
+    private var tap: (@Sendable (Data, Stream) -> Void)?
 
     init(limit: Int, keeps: Bool = true, events: @escaping ShellEvents = { _ in },
          kill: @escaping @Sendable () -> Void = {},
@@ -127,13 +129,17 @@ final class ShellRun: @unchecked Sendable {
     }
 
     func append(_ data: Data, to stream: Stream) {
-        if keeps {
-            lock.withLock {
+        // One look under the lock: a chunk is either kept before `divert` or tapped after it.
+        let diverted = lock.withLock { () -> (@Sendable (Data, Stream) -> Void)? in
+            if let tap { return tap }
+            if keeps {
                 if stream == .stdout { stdout.append(data) } else { stderr.append(data) }
                 merged.append(data)
                 endsLine = data.last == 0x0A
             }
+            return nil
         }
+        if let diverted { return diverted(data, stream) }
         events(.output(data))
     }
 
@@ -147,6 +153,18 @@ final class ShellRun: @unchecked Sendable {
             return line
         }
         events(.output(Data(line.utf8)))
+    }
+
+    /// The line goes on in the background: what it printed so far goes to `tap` first, then
+    /// everything it prints, and nothing more to `events` or the result.
+    func divert(to tap: @escaping @Sendable (Data, Stream) -> Void) {
+        lock.withLock {
+            let omitted = { (count: Int) in uiString("output_omitted", table: .terminal, uiNumber(count)) }
+            for (window, stream) in [(stdout, Stream.stdout), (stderr, .stderr)] where window.keptBytes > 0 {
+                tap(Data(window.text(marker: omitted).utf8), stream)
+            }
+            self.tap = tap
+        }
     }
 
     func output(status: Int32, elapsed: Int64) -> ShellOutput {

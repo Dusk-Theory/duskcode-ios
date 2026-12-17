@@ -256,6 +256,23 @@
         }
       }
     },
+    "job_result" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Background job"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фоновая задача"
+          }
+        }
+      }
+    },
     "no_changes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -985,6 +1002,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Думаю"
+          }
+        }
+      }
+    },
+    "to_background" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To background"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В фон"
+          }
+        }
+      }
+    },
+    "to_background_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The agent goes on; the result comes when it ends"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агент продолжает; результат придёт, когда команда завершится"
           }
         }
       }

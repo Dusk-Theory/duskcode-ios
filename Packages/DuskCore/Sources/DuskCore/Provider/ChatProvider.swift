@@ -57,11 +57,16 @@ public struct CompletionHandlers: Sendable {
     /// name). Suspends until the tool, the user or the command gate answers; throws when the
     /// turn is stopped. `command.root` and `command.message` are left empty by the provider.
     public var ask: @Sendable (Command) async throws -> String
+    /// Asked after each round of tool calls: messages that join the turn there, sent to the
+    /// model as user messages after the round's results (finished background jobs).
+    public var inbox: @Sendable () async -> [String]
 
     public init(event: @escaping @Sendable (CompletionEvent) async -> Void,
-                ask: @escaping @Sendable (Command) async throws -> String) {
+                ask: @escaping @Sendable (Command) async throws -> String,
+                inbox: @escaping @Sendable () async -> [String] = { [] }) {
         self.event = event
         self.ask = ask
+        self.inbox = inbox
     }
 
     /// For calls that neither stream to the UI nor use tools (summaries).

@@ -131,6 +131,9 @@ public enum Request: Sendable, Equatable {
     case ask(project: Int64, text: String)
     /// Forget `Snapshot.away`.
     case dismissAway
+    /// Stop background job `id` of the active chat (`Snapshot.jobs`); its agent is told it
+    /// was cancelled. `dusk.stale` for a job the chat does not have.
+    case cancelJob(id: String)
 }
 
 extension Request {
@@ -181,6 +184,7 @@ extension Request {
         case .runDue: "runDue"
         case .ask: "ask"
         case .dismissAway: "dismissAway"
+        case .cancelJob: "cancelJob"
         }
     }
 }
@@ -270,6 +274,7 @@ extension Request: Codable {
         case "ask":
             self = .ask(project: try c.decode(Int64.self, forKey: .project), text: try c.decode(String.self, forKey: .text))
         case "dismissAway": self = .dismissAway
+        case "cancelJob": self = .cancelJob(id: try c.decode(String.self, forKey: .id))
         default:
             throw DecodingError.dataCorruptedError(forKey: .op, in: c, debugDescription: "unknown op \(op)")
         }
@@ -367,6 +372,8 @@ extension Request: Codable {
             try c.encode(attachments, forKey: .attachments)
         case let .resend(images):
             try c.encode(images, forKey: .images)
+        case let .cancelJob(id):
+            try c.encode(id, forKey: .id)
         }
     }
 }

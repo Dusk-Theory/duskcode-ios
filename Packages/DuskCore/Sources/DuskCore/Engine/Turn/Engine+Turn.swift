@@ -95,7 +95,7 @@ extension Engine {
     func resend(chat: Int64, images: Bool, settings stored: Settings, _ store: any ChatStore) throws {
         guard turn == nil else { throw DuskError.busy }
         var history = try store.history(chat)
-        guard let last = history.popLast(), last.role == "user" else { throw DuskError.stale }
+        guard let last = history.popLast(), last.role == "user" || last.role == Message.job else { throw DuskError.stale }
         let draft = dependencies.tokens.count(last.content) + last.attachments.reduce(0) { $0 + $1.cost(full: images) }
         var prepared = try prepare(store, chat: chat, settings: stored, draft: draft, text: last.content, without: last.id)
         prepared.history.append(last)
@@ -188,7 +188,8 @@ extension Engine {
                     guard let output = try await self?.resume(id, answer: answer, turn: serial) else { throw CancellationError() }
                     return output
                 }
-            }
+            },
+            inbox: { [weak self] in await self?.inbox(turn: serial) ?? [] }
         )
         let tools = dependencies.tools
         let services = dependencies.services
@@ -381,6 +382,8 @@ extension Engine {
         } else if let failure {
             unreported = failure
         }
+        // Jobs that finished after the turn's last round start the next one.
+        if !dependencies.jobs.waiting.isEmpty { jobsChanged() }
     }
 
     func stop(_ store: any ChatStore) throws {

@@ -59,12 +59,34 @@ protocol Shell: Sendable {
     func resize(columns: Int, rows: Int)
     /// The running program reads the tty rather than stdin (`ShellInput.send(_:toTTY:)`).
     var pagerActive: Bool { get }
+    /// Start `request` beside whatever runs and return at once: a background job. Nothing
+    /// flows until the caller `adopt`s it. Throws when it cannot start.
+    func background(_ request: ShellRequest) throws -> any BackgroundLine
+    /// The model's command running now, sent to the background: its `run` call returns at
+    /// once (`ShellDetached`) and the line goes on. nil when nothing can be sent.
+    func detach() -> (any BackgroundLine)?
 }
+
+/// A line running in the background, owned by whoever adopted it.
+protocol BackgroundLine: Sendable {
+    /// From now on its output (what it printed so far first; `true` for stderr) and its end,
+    /// once, go here.
+    func adopt(output: @escaping @Sendable (Data, Bool) -> Void, done: @escaping @Sendable (JobEnd) -> Void)
+    /// Stop it; it ends as cancelled.
+    func cancel()
+}
+
+/// What `Shell.run` throws for a command sent to the background while it ran.
+struct ShellDetached: Error {}
 
 extension Shell {
     func interrupt() {}
     func resize(columns: Int, rows: Int) {}
     var pagerActive: Bool { false }
+    func background(_ request: ShellRequest) throws -> any BackgroundLine {
+        throw ShellFailure(message: "background jobs are not available in this shell")
+    }
+    func detach() -> (any BackgroundLine)? { nil }
 
     /// Run and wait without live events.
     func run(_ request: ShellRequest) async throws -> ShellOutput {

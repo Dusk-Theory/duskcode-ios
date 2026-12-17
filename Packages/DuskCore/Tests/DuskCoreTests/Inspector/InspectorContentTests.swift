@@ -27,8 +27,9 @@ private func diff(_ path: String) -> FileDiff {
                      chats: [Chat(id: 1, title: "Work", project: 9)],
                      messages: [Message(role: "user", content: "go", actions: actions)],
                      settings: Settings(autoLimit: 1000), usage: Usage(history: 250),
-                     tasks: [AgentTask(id: "1", text: "Plan")])
-    var content = InspectorContent(s, jobs: [BackgroundJob(id: "j", command: "make", running: true, started: 0)])
+                     tasks: [AgentTask(id: "1", text: "Plan")],
+                     jobs: [JobRecord(id: "j", chat: 1, name: "Build", command: "make", status: .running, started: 0)])
+    var content = InspectorContent(s)
     #expect(content.modules == [.overview, .files, .changes, .todo, .jobs])
     #expect(content.contextPercent == 25)
     #expect(content.changedFiles == 2)
@@ -37,7 +38,8 @@ private func diff(_ path: String) -> FileDiff {
     // The composer's count with the draft wins over the snapshot's.
     content = InspectorContent(s, usage: Usage(history: 500))
     #expect(content.contextPercent == 50)
-    #expect(!content.hasContent(.jobs))
+    s.jobs = nil
+    #expect(!InspectorContent(s).hasContent(.jobs))
 
     s.projects = []
     s.chats = [Chat(id: 1, title: "Work")]

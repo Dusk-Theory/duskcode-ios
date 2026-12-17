@@ -666,6 +666,23 @@
         }
       }
     },
+    "moved_to_background" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved to the background: its result goes to the agent when it ends."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перенесено в фон: результат получит агент, когда команда завершится."
+          }
+        }
+      }
+    },
     "output_abandoned" : {
       "extractionState" : "manual",
       "localizations" : {

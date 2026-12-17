@@ -103,6 +103,12 @@ extension Engine {
             try ask(project: project, text: text, store)
         case .dismissAway:
             away.removeAll()
+        case let .cancelJob(job):
+            do {
+                _ = try dependencies.jobs.cancel(chat: id, id: job)
+            } catch {
+                throw DuskError.stale
+            }
         }
     }
 
@@ -123,6 +129,7 @@ extension Engine {
     /// Removing the folder is best effort: the chat is deleted either way.
     private func deleteChat(_ chat: Int64, _ store: any ChatStore) throws {
         if let turn, turn.chat == chat { abandon(turn) }
+        dependencies.jobs.forget(chat: chat)
         let folder = try store.folder(chat: chat)
         try store.delete(chat)
         reads.forget(chat: chat)
@@ -187,6 +194,7 @@ extension Engine {
                          project: attached.flatMap { id in projects.first { $0.id == id } }, policy: policy, draft: 0).plan.usage
         let watched = turn.flatMap { $0.chat == active ? $0 : nil }
         usage.live = watched?.live ?? 0
+        let running = dependencies.jobs.running
         return Snapshot(
             active: active, projects: projects, policy: policy, chats: try store.list(), messages: messages,
             settings: settings, usage: usage, remote: remote, hasKey: !(keys[settings.endpoint] ?? "").isEmpty, generating: turn?.chat,
@@ -194,7 +202,8 @@ extension Engine {
             running: turn?.running, thought: watched?.thought, spent: turn?.spent,
             error: tampering.isEmpty ? error : DuskError.tampered.code,
             tasks: try store.tasks(chat: active).nilIfEmpty,
-            schedules: schedules.nilIfEmpty, away: away.nilIfEmpty
+            schedules: schedules.nilIfEmpty, away: away.nilIfEmpty,
+            jobs: dependencies.jobs.jobs(chat: active).nilIfEmpty, runningJobs: running > 0 ? running : nil
         )
     }
 

@@ -68,6 +68,8 @@ public actor Engine {
         public var services: ToolServices
         /// The MCP servers' sessions and tool lists; `tools` offers its tools.
         public var mcp: MCPHub
+        /// The background jobs of the chats; the app runs their commands.
+        public var jobs: JobBook
 
         public init(openStore: @escaping @Sendable (_ path: String) throws -> any ChatStore,
                     provider: any ChatProvider, tokens: any TokenCounter, planner: any ContextPlanner,
@@ -78,7 +80,7 @@ public actor Engine {
                     prompts: PromptLibrary? = nil, catalog: CatalogLibrary? = nil,
                     instructions: @escaping @Sendable (_ project: Project) -> (file: String, text: String)? = { _ in nil },
                     incidents: (any IncidentSink)? = nil, tools: ToolCatalog = .standard,
-                    services: ToolServices = .none, mcp: MCPHub = MCPHub()) {
+                    services: ToolServices = .none, mcp: MCPHub = MCPHub(), jobs: JobBook = JobBook()) {
             self.openStore = openStore
             self.provider = provider
             self.tokens = tokens
@@ -96,6 +98,7 @@ public actor Engine {
             self.tools = (catalog.map { tools.with(library: $0) } ?? tools).with(source: mcp)
             self.services = services
             self.mcp = mcp
+            self.jobs = jobs
         }
 
         /// The real subsystems. `sealer` is asked for the database key each time the store
@@ -104,7 +107,8 @@ public actor Engine {
                                 catalog library: CatalogLibrary? = nil,
                                 instructions: @escaping @Sendable (_ project: Project) -> (file: String, text: String)? = { _ in nil },
                                 folders: ChatFolders? = nil, incidents: (any IncidentSink)? = nil,
-                                tools: ToolCatalog = .standard, services: ToolServices = .none) -> Dependencies {
+                                tools: ToolCatalog = .standard, services: ToolServices = .none,
+                                jobs: JobBook = JobBook()) -> Dependencies {
             let tokens = O200kTokenCounter()
             let mcp = MCPHub()
             let catalog = (library.map { tools.with(library: $0) } ?? tools).with(source: mcp)
@@ -125,7 +129,8 @@ public actor Engine {
                 incidents: incidents,
                 tools: catalog,
                 services: services,
-                mcp: mcp
+                mcp: mcp,
+                jobs: jobs
             )
         }
     }
@@ -175,9 +180,13 @@ public actor Engine {
             if case let .open(path, _) = request, store == nil {
                 store = ChatRouter(saved: try dependencies.openStore(path))
                 dependencies.folders?.sweepTemporary()
+                dependencies.jobs.observe { [weak self] in Task { await self?.jobsChanged() } }
             }
             guard let store else { throw DuskError.notOpen }
             try apply(request, store)
+            // Messages of finished jobs wait for an idle engine with a provider: this request
+            // may have made one (a stop, a key). The screen gets this request's state first.
+            if turn == nil, remote, !dependencies.jobs.waiting.isEmpty { Task { self.jobsChanged() } }
             let snapshot = try snapshot(store, error: unreported)
             unreported = nil
             return snapshot

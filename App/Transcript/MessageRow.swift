@@ -1,5 +1,6 @@
-// One row of the transcript: the user's bubble with its time and status, or the answer under
-// its "Worked for" row; and the turn being worked (`vm.turnStarted`).
+// One row of the transcript: the user's bubble with its time and status, a finished
+// background job, or the answer under its "Worked for" row; and the turn being worked
+// (`vm.turnStarted`).
 import DuskCore
 import SwiftUI
 
@@ -11,7 +12,13 @@ struct MessageRow: View {
     var body: some View {
         let message = item.message
         VStack(alignment: .leading, spacing: 0) {
-            if item.user {
+            if message.role == Message.job {
+                JobBlock(result: JobResult(message.content))
+                if !item.steps.isEmpty {
+                    TurnActivity(parts: TurnParts(steps: item.steps).parts, s: s, vm: vm)
+                    StepImages(steps: item.steps, s: s)
+                }
+            } else if item.user {
                 Bubble(item: item, url: vm.sourceURL)
                     .arrives(sentDate(message).map { -$0.timeIntervalSinceNow < 2 } ?? false)
                     .messageMenu(message, s: s, vm: vm)
@@ -97,9 +104,12 @@ struct LiveAnswer: View {
     let vm: ChatViewModel
 
     var body: some View {
-        let question = s.messages.last { $0.role == "user" }
-        let steps = question?.actions ?? []
-        let ours = { (command: Command?) in command.flatMap { $0.message == question?.id ? $0 : nil } }
+        // The turn's prompts: the question, or the finished jobs that began it, and those
+        // that joined it since. Its steps are kept with the one it began with.
+        let prompts = s.messages[TranscriptLayout.turnStart(s.messages[...])...]
+        let steps = prompts.flatMap(\.actions)
+        let ids = Set(prompts.map(\.id))
+        let ours = { (command: Command?) in command.flatMap { ids.contains($0.message) ? $0 : nil } }
         let command = ours(s.command) ?? ours(s.running)
         let live = TurnParts(steps: steps, current: command, writing: s.partial)
         let current = command.map { LiveStep(command: $0, status: status($0)) }
@@ -111,7 +121,10 @@ struct LiveAnswer: View {
             } else if !live.parts.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     TurnPartsList(parts: live.parts, s: s, vm: vm, current: current)
-                    if let current { LiveCommand(step: current) }
+                    if let current {
+                        LiveCommand(step: current, toBackground: vm.canSendToBackground(current.command)
+                            ? { vm.sendToBackground(current.command) } : nil)
+                    }
                 }
                 .transition(.asymmetric(insertion: .opacity, removal: .opacity.combined(with: .scale(scale: 0.97, anchor: .top))))
             }

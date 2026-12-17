@@ -24,12 +24,15 @@ public struct ToolContext: Sendable {
     /// The chat runs in Full access: web_fetch may reach plain http, any port and the
     /// user's own network. The file tools learn it from `scope` (`FileScope.isFull`).
     public let fullAccess: Bool
+    /// The background jobs (`jobs`); nil where there are none.
+    public let jobs: JobBook?
 
     public init(chat: Int64, scope: FileScope? = nil, reads: ReadLedger = ReadLedger(), differ: any Differ,
                 board: TaskBoardAccess = .none, connectors: ConnectorSettings = .default, catalog: CatalogSettings = .default,
                 agents: AgentRunner = .none, services: ToolServices = .none, now: @escaping @Sendable () -> Date = { Date() },
-                fullAccess: Bool = false) {
+                fullAccess: Bool = false, jobs: JobBook? = nil) {
         self.fullAccess = fullAccess
+        self.jobs = jobs
         self.chat = chat
         self.scope = scope
         self.reads = reads

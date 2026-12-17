@@ -37,11 +37,17 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
     /// The text the model wrote in its reply before this call, set on the first call of a
     /// reply that has text: the interim note the transcript shows above the call's group.
     public var note: String?
+    /// A terminal command the model asked to run in the background (`background=true`): the
+    /// app starts it as a job and answers with its id at once.
+    public var background: Bool
+    /// The job's name: as the model gave it, checked by the engine before the command shows.
+    public var name: String?
 
     public init(id: Int64, text: String, server: String, timeout: Int, root: String = "",
                 message: Int64 = 0, step: Int64 = 1, position: Int = 1, batch: Int = 1, access: String? = nil,
                 tool: String? = nil, arguments: String? = nil, accessClass: ToolAccess? = nil, unattended: Bool = false,
-                agent: String? = nil, description: String? = nil, note: String? = nil) {
+                agent: String? = nil, description: String? = nil, note: String? = nil, background: Bool = false,
+                name: String? = nil) {
         self.id = id
         self.text = text
         self.server = server
@@ -59,6 +65,8 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
         self.agent = agent
         self.description = description
         self.note = note
+        self.background = background
+        self.name = name
     }
 
     /// A terminal command, run by the app's shell.
@@ -83,5 +91,7 @@ public struct Command: Codable, Sendable, Equatable, Identifiable {
         agent = try c.decodeIfPresent(String.self, forKey: .agent)
         description = try c.decodeIfPresent(String.self, forKey: .description)
         note = try c.decodeIfPresent(String.self, forKey: .note)
+        background = try c.decodeIfPresent(Bool.self, forKey: .background) ?? false
+        name = try c.decodeIfPresent(String.self, forKey: .name)
     }
 }
