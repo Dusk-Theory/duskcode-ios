@@ -97,7 +97,7 @@ App/                                       1
   Shell/                                  11
     Containment/                           3
     Home/                                  2
-    Lines/                                 3
+    Lines/                                 4
     Python/                                1
     SSH/                                   1
   Tasks/                                   1
@@ -554,7 +554,7 @@ Packages/DuskCore/Sources/DuskShell/       0
   Permission/                              3
   Project/                                 3
   Script/                                  1
-  Terminal/                                9
+  Terminal/                               10
 ```
 
 - `Permission/` — решение по каждой команде модели (`CommandPolicy`): выполнить самому,
@@ -668,7 +668,7 @@ Packages/DuskCore/Tests/DuskShellTests/    2
   Permission/                              2
   Project/                                 3
   Script/                                  2
-  Terminal/                                5
+  Terminal/                                6
 ```
 
 - `Terminal/` — разбор ANSI, текст экрана и безопасный вывод, редактор строки, байты клавиш.

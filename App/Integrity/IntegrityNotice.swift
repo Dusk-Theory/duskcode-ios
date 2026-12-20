@@ -30,6 +30,7 @@ struct IntegrityBanner: View {
 
 /// The Settings row: the state, what it means, and which heuristics fired.
 struct IntegrityNotice: View {
+    @State private var runtime: GuestRuntime?
     @State private var container: IntegrityCheck.Container?
     @State private var signals: [IntegrityCheck.Signal]?
 
@@ -38,7 +39,14 @@ struct IntegrityNotice: View {
         StatusRow(title: uiString("integrity", table: .setup), state: signals == nil ? .unknown : modified ? .missing : .ok,
                   label: uiString(modified ? "integrity_modified" : "integrity_stock", table: .setup))
         .task {
-            (signals, container) = await Task.detached { (IntegrityCheck.signals, IntegrityCheck.container) }.value
+            (signals, container, runtime) = await Task.detached {
+                (IntegrityCheck.signals, IntegrityCheck.container, GuestRuntime.current)
+            }.value
+        }
+        if let runtime {
+            Hint(uiString(runtime.apt ? "shell_native_apt" : "shell_native", table: .setup) + " · " + runtime.path)
+        } else if signals != nil {
+            Hint(uiString("shell_embedded", table: .setup))
         }
         if let container {
             Hint(uiString(container == .nyxian ? "container_nyxian" : "container_packages", table: .setup))

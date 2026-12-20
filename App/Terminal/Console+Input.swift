@@ -30,12 +30,14 @@ extension Console {
 
     /// A program, not the line editor, reads the keys now.
     private var programHasKeyboard: Bool {
-        InteractiveMode.isOn || screen.isAlternate
+        terminal.shell.rawInput || InteractiveMode.isOn || screen.isAlternate
     }
 
     func input(_ bytes: [UInt8]) {
         if let keyboard {
-            if terminal.pagerActive {
+            if terminal.shell.rawInput && bytes == [3] {
+                terminal.interrupt()
+            } else if terminal.pagerActive {
                 keyboard.send(bytes, toTTY: true)
             } else if programHasKeyboard {
                 keyboard.send(bytes)
@@ -131,7 +133,7 @@ extension Console {
         let base = folder.isEmpty ? workspace : workspace.appending(path: folder, directoryHint: .isDirectory)
         let head = String(editor.line[..<editor.cursor])
         let tail = String(editor.line[editor.cursor...])
-        let result = Completion.complete(head, folder: base, workspace: workspace, commands: IOSSystemShell.commands)
+        let result = Completion.complete(head, folder: base, workspace: workspace, commands: terminal.shell.completions)
         if result.line != head {
             screen.write(editor.replace(result.line + tail, cursor: result.line.count))
         }

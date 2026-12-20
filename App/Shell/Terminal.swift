@@ -16,7 +16,7 @@ final class Terminal: Sendable {
     let shell: any Shell
     let diff: Diff
 
-    init(shell: any Shell = IOSSystemShell(), diff: @escaping Diff) {
+    init(shell: any Shell = AutomaticShell(), diff: @escaping Diff) {
         self.shell = shell
         self.diff = diff
     }

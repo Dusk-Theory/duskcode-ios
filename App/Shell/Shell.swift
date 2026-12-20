@@ -45,6 +45,8 @@ struct ShellOutput: Sendable, Equatable {
 
 /// A way to run one command and wait for it: `IOSSystemShell`, or a stand-in in tests.
 protocol Shell: Sendable {
+    var rawInput: Bool { get }
+    var completions: Set<String> { get }
     /// Run and wait, reporting output to `events` as it arrives. Returns a result
     /// for every command that started, also on timeout (`code == nil`, `text` says why).
     /// Throws only when it cannot start or when the calling task is cancelled: cancellation
@@ -80,6 +82,8 @@ protocol BackgroundLine: Sendable {
 struct ShellDetached: Error {}
 
 extension Shell {
+    var rawInput: Bool { false }
+    var completions: Set<String> { IOSSystemShell.commands }
     func interrupt() {}
     func resize(columns: Int, rows: Int) {}
     var pagerActive: Bool { false }

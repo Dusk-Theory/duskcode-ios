@@ -613,6 +613,57 @@
         }
       }
     },
+    "shell_embedded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Embedded a-Shell"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Встроенная a-Shell"
+          }
+        }
+      }
+    },
+    "shell_native" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Native shell, APT unavailable"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Системная оболочка, APT недоступен"
+          }
+        }
+      }
+    },
+    "shell_native_apt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Native shell with APT"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Системная оболочка с APT"
+          }
+        }
+      }
+    },
     "signal_files" : {
       "extractionState" : "manual",
       "localizations" : {
