@@ -30,13 +30,19 @@ struct IntegrityBanner: View {
 
 /// The Settings row: the state, what it means, and which heuristics fired.
 struct IntegrityNotice: View {
+    @State private var container: IntegrityCheck.Container?
     @State private var signals: [IntegrityCheck.Signal]?
 
     var body: some View {
         let modified = signals?.isEmpty == false
         StatusRow(title: uiString("integrity", table: .setup), state: signals == nil ? .unknown : modified ? .missing : .ok,
                   label: uiString(modified ? "integrity_modified" : "integrity_stock", table: .setup))
-        .task { signals = await Task.detached { IntegrityCheck.signals }.value }
+        .task {
+            (signals, container) = await Task.detached { (IntegrityCheck.signals, IntegrityCheck.container) }.value
+        }
+        if let container {
+            Hint(uiString(container == .nyxian ? "container_nyxian" : "container_packages", table: .setup))
+        }
         Hint(uiString(modified ? "integrity_modified_hint" : "integrity_hint", table: .setup))
         if let signals, modified {
             ForEach(signals, id: \.self) { signal in

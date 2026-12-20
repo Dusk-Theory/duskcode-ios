@@ -222,6 +222,40 @@
         }
       }
     },
+    "container_nyxian" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Possible Nyxian guest environment. This does not establish access to the host device."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Возможна гостевая среда Nyxian. Это не подтверждает доступ к основной системе."
+          }
+        }
+      }
+    },
+    "container_packages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APT and dpkg detected, possibly Procursus Jailed. Host privileges are unknown."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обнаружены APT и dpkg. Возможно, это Procursus Jailed. Права в основной системе неизвестны."
+          }
+        }
+      }
+    },
     "continue" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -364,13 +398,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not modified"
+            "value" : "No signs detected"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Не изменено"
+            "value" : "Признаков не найдено"
           }
         }
       }

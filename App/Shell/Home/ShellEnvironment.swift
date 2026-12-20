@@ -42,11 +42,11 @@ extension IOSSystemShell {
         // a module or page written to Documents or Library does not replace a bundled one.
         // (ios_system still runs a planted command of a listed name: NATIVE.md, The shell.)
         let app = Bundle.main.bundleURL
-        let library = URL.libraryDirectory.path(percentEncoded: false)
-        let documents = URL.documentsDirectory.path(percentEncoded: false)
+        let library = URL.libraryDirectory.appending(path: "man").path(percentEncoded: false)
+        let documents = URL.documentsDirectory.appending(path: "perl5/lib/perl5").path(percentEncoded: false)
         setenv("PATH", searchPath, 1)
-        setenv("PERL5LIB", app.appending(path: "Perl").path(percentEncoded: false) + ":" + documents + "perl5/lib/perl5", 1)
-        setenv("MANPATH", app.appending(path: "man").path(percentEncoded: false) + ":" + library + "man", 1)
+        setenv("PERL5LIB", app.appending(path: "Perl").path(percentEncoded: false) + ":" + documents, 1)
+        setenv("MANPATH", app.appending(path: "man").path(percentEncoded: false) + ":" + library, 1)
         setenv("PAGER", "less", 1)
         setenv("MAKESYSPATH", app.appending(path: "share/mk").path(percentEncoded: false), 1)
         // dash is a login shell unless this is set, and a login shell runs /etc/profile and
@@ -77,7 +77,28 @@ extension IOSSystemShell {
 
     /// Every command the shell runs: `commandDictionary.plist`, the app's bin folder and
     /// dash's builtins (completion).
-    static let commands: Set<String> = {
+    static var commands: Set<String> {
+        bundledCommands.union(installedCommands(in: [URL.libraryDirectory, URL.documentsDirectory]))
+    }
+
+    /// Refresh on Tab so packages installed or removed with pkg need no relaunch.
+    static func installedCommands(in roots: [URL]) -> Set<String> {
+        var result = Set<String>()
+        for root in roots {
+            let bin = root.appending(path: "bin", directoryHint: .isDirectory)
+            guard let entries = try? FileManager.default.contentsOfDirectory(at: bin,
+                includingPropertiesForKeys: [.isRegularFileKey, .isExecutableKey], options: .skipsHiddenFiles) else { continue }
+            for entry in entries {
+                guard let info = try? entry.resourceValues(forKeys: [.isRegularFileKey, .isExecutableKey]),
+                      info.isRegularFile == true, info.isExecutable == true else { continue }
+                let name = entry.lastPathComponent
+                if name.range(of: #"^[a-zA-Z0-9_+.-]+$"#, options: .regularExpression) != nil { result.insert(name) }
+            }
+        }
+        return result
+    }
+
+    private static let bundledCommands: Set<String> = {
         let url = Bundle.main.url(forResource: "commandDictionary", withExtension: "plist")
         let names = url.flatMap { NSDictionary(contentsOf: $0) as? [String: Any] }.map { Set($0.keys) } ?? []
         let bin = (try? FileManager.default.contentsOfDirectory(atPath: appBin.path(percentEncoded: false))) ?? []

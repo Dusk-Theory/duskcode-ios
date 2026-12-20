@@ -21,6 +21,32 @@ enum IntegrityCheck {
         case injectedLibraries
     }
 
+    /// Container signs are separate from device integrity. Never infer host privileges.
+    enum Container: Sendable, Equatable { case nyxian, packageRoot }
+
+    static let container: Container? = {
+        #if targetEnvironment(simulator)
+        return nil
+        #else
+        let paths = (0..<_dyld_image_count()).compactMap { index in
+            _dyld_get_image_name(index).map { String(cString: $0) }
+        }
+        return detectContainer(images: paths, home: NSHomeDirectory(), exists: FileManager.default.fileExists(atPath:))
+        #endif
+    }()
+
+    static func detectContainer(images: [String], home: String, exists: (String) -> Bool) -> Container? {
+        if images.contains(where: {
+            $0.hasSuffix("/LiveProcessLegacy.framework/LiveProcessLegacy") || $0.hasSuffix("/boot/rtpatch")
+        }) { return .nyxian }
+        // Check a coherent package root rather than mistaking a single bundled command for one.
+        for root in ["", home + "/procursus", home + "/Library/Procursus", home + "/Documents/Procursus"] {
+            if exists(root + "/usr/bin/apt") && exists(root + "/usr/bin/dpkg") &&
+                exists(root + "/var/lib/dpkg/status") { return .packageRoot }
+        }
+        return nil
+    }
+
     /// The heuristics that fired, read once per launch (off the main thread on first use).
     static let signals: [Signal] = evaluate()
 
