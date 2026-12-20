@@ -291,10 +291,14 @@ public actor Engine {
 
     /// The provider's model catalog. With `key` nil the key in memory for `endpoint` is
     /// used, else no key.
-    public func models(endpoint: String, key: String?) async throws -> [ModelInfo] {
-        guard store != nil else { throw DuskError.notOpen }
+    public func models(endpoint: String, key: String?, proxies: [String]? = nil) async throws -> [ModelInfo] {
+        guard let store else { throw DuskError.notOpen }
         do {
-            return try await dependencies.provider.models(endpoint: endpoint, key: key ?? keys[endpoint] ?? "")
+            let settings = try store.settings()
+            let pool = proxies ?? settings.proxyPool(for: endpoint)
+            let keyless = settings.activeProfile?.endpoint == endpoint && settings.activeProfile?.keyless == true
+            let credential = key ?? (keyless ? "" : keys[endpoint] ?? "")
+            return try await dependencies.provider.models(endpoint: endpoint, key: credential, proxies: pool)
         } catch {
             reportUnreachable(error, endpoint: endpoint, request: "models")
             throw error

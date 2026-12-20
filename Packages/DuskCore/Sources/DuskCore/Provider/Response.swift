@@ -58,8 +58,10 @@ enum Response {
             if let calls = delta?["tool_calls"] as? [Any] {
                 for (position, value) in calls.enumerated() {
                     let call = value as? [String: Any] ?? [:]
+                    if call["index"] != nil, JSON.unsigned(call["index"]) == nil { throw DuskError.invalidCommand }
                     let index = JSON.unsigned(call["index"]) ?? UInt64(position)
                     guard index <= 65535 else { throw DuskError.invalidCommand }
+                    if let type = call["type"] as? String, type != "function" { throw DuskError.unknownTool }
                     let at = Int(index)
                     if at >= self.calls.count {
                         self.calls.append(contentsOf: [[String: Any]?](repeating: nil, count: at + 1 - self.calls.count))
@@ -69,12 +71,18 @@ enum Response {
                         "function": ["name": "", "arguments": ""] as [String: Any],
                     ]
                     if let id = call["id"] as? String, !id.isEmpty {
+                        if let previous = dest["id"] as? String, !previous.isEmpty, previous != id {
+                            throw DuskError.invalidCommand
+                        }
                         dest["id"] = id
                     }
                     let fragment = call["function"] as? [String: Any]
                     var function = dest["function"] as? [String: Any] ?? [:]
                     for field in ["name", "arguments"] {
-                        if let piece = fragment?[field] as? String {
+                        if field == "arguments", let object = fragment?[field] as? [String: Any] {
+                            guard function[field] as? String == "" else { throw DuskError.invalidCommand }
+                            function[field] = JSON.string(object)
+                        } else if let piece = fragment?[field] as? String {
                             function[field] = (function[field] as? String ?? "") + piece
                         }
                     }
@@ -93,16 +101,27 @@ enum Response {
         }
     }
 
+    /// Some compatible providers return an object instead of a JSON-encoded string.
+    /// Normalize it for validation and for the assistant message echoed on the next round.
+    static func normalizedCall(_ value: Any) -> [String: Any]? {
+        guard var call = value as? [String: Any] else { return nil }
+        if var function = call["function"] as? [String: Any], let args = function["arguments"] as? [String: Any] {
+            function["arguments"] = JSON.string(args)
+            call["function"] = function
+        }
+        return call
+    }
+
     /// Reads one round: SSE when the server says `text/event-stream`, plain JSON otherwise.
     static func read(_ bytes: URLSession.AsyncBytes, _ response: HTTPURLResponse,
                      _ handlers: CompletionHandlers) async throws -> Completion {
-        let stream = response.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("text/event-stream") ?? false
+        let stream = response.value(forHTTPHeaderField: "Content-Type")?.lowercased().hasPrefix("text/event-stream") ?? false
         if !stream {
             let data = try await jsonBody(bytes) as? [String: Any] ?? [:]
             await meter(data, handlers)
             let choices = data["choices"] as? [Any]
             let message = (choices?.first as? [String: Any])?["message"] as? [String: Any]
-            let calls = (message?["tool_calls"] as? [Any])?.map { $0 as? [String: Any] } ?? []
+            let calls = (message?["tool_calls"] as? [Any])?.map { normalizedCall($0) } ?? []
             return Completion(text: message?["content"] as? String ?? "", calls: calls)
         }
         var result = Completion()

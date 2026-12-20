@@ -138,7 +138,7 @@ extension Engine {
         // A chat on another saved provider needs that provider's key.
         let key = keys[settings.endpoint] ?? ""
         if settings.endpoint != stored.endpoint, key.isEmpty,
-           settings.profiles.first(where: { $0.endpoint == settings.endpoint })?.keyless != true {
+           settings.activeProfile?.keyless != true {
             throw DuskError.keyRequired
         }
         let history = zip(try store.history(chat), plan.keep).filter { $0.1 && $0.0.id != without }.map(\.0)

@@ -1,12 +1,17 @@
 import Foundation
+import Network
 
 /// One URLSession per call: ephemeral, no cache or cookies, the call's timeout for the
 /// whole exchange (reqwest's `timeout`), https only, redirects not followed.
 final class Transport: Sendable {
     let session: URLSession
 
-    init(timeout: Int) {
+    init(timeout: Int, proxies: [String] = []) throws {
         let configuration = URLSessionConfiguration.ephemeral
+        try ProviderProxy.validate(proxies)
+        if let route = proxies.randomElement() {
+            configuration.proxyConfigurations = [try ProviderProxy.parse(route)]
+        }
         configuration.timeoutIntervalForRequest = TimeInterval(timeout)
         configuration.timeoutIntervalForResource = TimeInterval(timeout)
         configuration.urlCache = nil
@@ -60,5 +65,45 @@ final class NoRedirects: NSObject, URLSessionTaskDelegate, Sendable {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest) async -> URLRequest? {
         nil
+    }
+}
+
+/// One route per provider exchange, including every tool round. No replay of POSTs.
+enum ProviderProxy {
+    static func parse(_ raw: String) throws -> ProxyConfiguration {
+        guard raw.utf8.count <= 512,
+              !raw.contains(where: { $0.isWhitespace || $0.isNewline }),
+              let url = URLComponents(string: raw), let scheme = url.scheme?.lowercased(),
+              let host = url.host, !host.isEmpty, !host.contains("%"),
+              !host.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.union(.controlCharacters).contains($0) }),
+              !host.contains("/"), !host.contains("@"), !host.contains("\\"),
+              url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
+              url.path.isEmpty || url.path == "/",
+              let number = url.port, let port = UInt16(exactly: number), port > 0 else {
+            throw DuskError.invalidProvider
+        }
+        let address = host.hasPrefix("[") ? String(host.dropFirst().dropLast()) : host
+        let endpoint = NWEndpoint.hostPort(host: .init(address), port: .init(rawValue: port)!)
+        var proxy: ProxyConfiguration
+        switch scheme {
+        case "http", "httpx": proxy = .init(httpCONNECTProxy: endpoint)
+        case "https": proxy = .init(httpCONNECTProxy: endpoint, tlsOptions: NWProtocolTLS.Options())
+        case "socks5", "socks5h": proxy = .init(socksv5Proxy: endpoint)
+        default: throw DuskError.invalidProvider
+        }
+        proxy.allowFailover = false
+        return proxy
+    }
+
+    static func validate(_ pool: [String]) throws {
+        guard pool.count <= 32 else { throw DuskError.invalidProvider }
+        for item in pool { _ = try parse(item) }
+    }
+}
+
+extension Settings {
+    func proxyPool(for address: String) -> [String] {
+        if let activeProfile, activeProfile.endpoint == address { return activeProfile.proxies }
+        return profiles.first { $0.endpoint == address }?.proxies ?? []
     }
 }

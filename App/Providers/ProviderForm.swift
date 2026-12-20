@@ -10,10 +10,11 @@ struct ProviderForm: View {
     let vm: ChatViewModel
 
     @State private var profile: ProviderProfile
+    @State private var proxyDraft: String
     @State private var key = ""
     @State private var found: [ModelInfo] = []
     /// The endpoint and key the list in `found` came from; a change asks for a new Check.
-    @State private var checked: (endpoint: String, key: String)?
+    @State private var checked: (endpoint: String, key: String, proxies: [String], keyless: Bool)?
     @State private var status = ""
     @State private var checking = false
     @State private var query = ""
@@ -23,6 +24,7 @@ struct ProviderForm: View {
     init(s: Snapshot, vm: ChatViewModel, profile: ProviderProfile) {
         self.s = s
         self.vm = vm
+        _proxyDraft = State(initialValue: profile.proxyText)
         _profile = State(initialValue: profile)
     }
 
@@ -31,9 +33,9 @@ struct ProviderForm: View {
     private var needsKey: Bool {
         !profile.keyless && (isNew || s.settings.profiles.first { $0.id == profile.id }?.endpoint != profile.endpoint)
     }
-    private var current: Bool { checked?.endpoint == profile.endpoint && checked?.key == key }
+    private var current: Bool { checked?.endpoint == profile.endpoint && checked?.key == key && checked?.proxies == profile.proxies && checked?.keyless == profile.keyless }
     private var ready: Bool {
-        !profile.name.isBlank && !profile.model.isBlank && !profile.endpoint.isBlank && (!needsKey || !key.isEmpty)
+        profile.validProxies && !profile.name.isBlank && !profile.model.isBlank && !profile.endpoint.isBlank && (!needsKey || !key.isEmpty)
             && (current || !isNew)
     }
 
@@ -57,8 +59,22 @@ struct ProviderForm: View {
                     Text(uiString(profile.local ? "local_hint" : "key_stored", table: .settings))
                 }
                 Section {
+                    TextField("socks5h://127.0.0.1:1080", text: $proxyDraft, axis: .vertical)
+                        .privacySensitive()
+                        .lineLimit(2...6)
+                        .font(Dusk.mono(14))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .onChange(of: proxyDraft) { _, value in profile.proxyText = value }
+                } header: {
+                    Text(uiString("proxy_pool", table: .settings))
+                } footer: {
+                    Text(uiString(profile.validProxies ? "proxy_hint" : "proxy_invalid", table: .settings))
+                        .foregroundStyle(profile.validProxies ? Dusk.muted : Dusk.red)
+                }
+                Section {
                     Button(uiString("check", table: .settings), action: check)
-                        .disabled(checking || profile.endpoint.isBlank || (needsKey && key.isEmpty))
+                        .disabled(checking || !profile.validProxies || profile.endpoint.isBlank || (needsKey && key.isEmpty))
                     if !status.isEmpty { Text(diagnostic(status)).font(Dusk.text(13)).foregroundStyle(Dusk.muted) }
                     TextField(uiString("model_id", table: .settings), text: $profile.model)
                         .font(Dusk.mono(15))
@@ -89,7 +105,17 @@ struct ProviderForm: View {
         }
         .tint(Dusk.amber)
         .wornColorScheme()
+        .onChange(of: profile.endpoint) { invalidateCheck() }
+        .onChange(of: profile.keyless) { invalidateCheck() }
+        .onChange(of: profile.proxies) { invalidateCheck() }
+        .onChange(of: key) { invalidateCheck() }
         .onDisappear { key = "" }
+    }
+
+    private func invalidateCheck() {
+        checked = nil
+        found = []
+        status = ""
     }
 
     private func modelRow(_ model: ModelInfo) -> some View {
@@ -119,16 +145,19 @@ struct ProviderForm: View {
         status = uiString("checking", table: .settings)
         let endpoint = profile.endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
         let typed = key
+        let draft = profile
         Task {
             defer { checking = false }
             do {
-                let models = try await vm.models(endpoint: endpoint, key: profile.keyless ? "" : (typed.isEmpty ? nil : typed))
+                let models = try await vm.models(endpoint: endpoint, key: draft.keyless ? "" : (typed.isEmpty ? nil : typed), proxies: draft.proxies)
+                guard draft == profile, key == typed else { status = ""; return }
                 found = models
-                checked = (profile.endpoint, typed)
+                checked = (profile.endpoint, typed, draft.proxies, draft.keyless)
                 status = uiString("models_count", table: .settings, models.count)
                 Haptics.play(.success)
                 if profile.model.isBlank, let first = models.first { profile.model = first.id }
             } catch {
+                guard draft == profile, key == typed else { status = ""; return }
                 found = []
                 status = (error as? DuskError)?.code ?? error.localizedDescription
                 Haptics.play(.error)

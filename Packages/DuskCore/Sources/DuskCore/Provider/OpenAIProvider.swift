@@ -47,10 +47,14 @@ public struct OpenAIProvider: ChatProvider {
     // MARK: Model catalog
 
     public func models(endpoint: String, key: String) async throws -> [ModelInfo] {
+        try await models(endpoint: endpoint, key: key, proxies: [])
+    }
+
+    public func models(endpoint: String, key: String, proxies: [String]) async throws -> [ModelInfo] {
         // The Check step before a local profile is saved lists its models too (D4).
         try Settings.checkEndpoint(endpoint, local: true)
         let local = try await Self.localHTTP(endpoint, allowed: true)
-        let transport = Transport(timeout: 15)
+        let transport = try Transport(timeout: 15, proxies: proxies)
         defer { transport.close() }
         let url = try transport.url(Self.trimSlashes(endpoint) + "/models", allowsHTTP: allowsHTTP || local)
         var request = URLRequest(url: url)
@@ -103,7 +107,7 @@ public struct OpenAIProvider: ChatProvider {
     // MARK: Completion
 
     public func complete(_ request: CompletionRequest, handlers: CompletionHandlers) async throws -> String {
-        let transport = Transport(timeout: request.settings.timeout)
+        let transport = try Transport(timeout: request.settings.timeout, proxies: request.settings.proxyPool(for: request.settings.endpoint))
         defer { transport.close() }
         return try await converse(transport, request, handlers)
     }
@@ -168,6 +172,7 @@ public struct OpenAIProvider: ChatProvider {
             result.calls = calls
             var group: [[String: Any]] = [["role": "assistant", "content": result.text, "tool_calls": calls]]
             for (i, call) in asked.enumerated() {
+                try Task.checkCancellation()
                 step += 1
                 let command = Command(id: CommandIDs.next(), text: call.text, server: s.endpoint,
                                       timeout: s.commandTimeout, step: step, position: i + 1, batch: batch,
@@ -192,16 +197,20 @@ public struct OpenAIProvider: ChatProvider {
     /// not offer.
     static func toolCall(_ call: [String: Any]?, offered: Set<String>, described: Set<String> = [])
         throws -> (text: String, tool: String?, arguments: String?, description: String?, background: Bool, name: String?) {
+        if let type = call?["type"] as? String, type != "function" { throw DuskError.unknownTool }
         let function = call?["function"] as? [String: Any]
         let name = function?["name"] as? String ?? ""
         guard offered.contains(name) else { throw DuskError.unknownTool }
-        let arguments = function?["arguments"] as? String ?? ""
+        guard let arguments = function?["arguments"] as? String,
+              arguments.utf8.count <= ToolCall.maxArgumentBytes,
+              (try? JSONSerialization.jsonObject(with: Data(arguments.utf8))) is [String: Any] else {
+            throw DuskError.invalidCommand
+        }
         let description = described.contains(name) ? CallDescription.of(arguments: arguments) : nil
         if name == TerminalTool.name {
             let job = TerminalTool.background(arguments)
             return (try commandText(call), nil, nil, description, job.background, job.name)
         }
-        guard arguments.utf8.count <= ToolCall.maxArgumentBytes else { throw DuskError.invalidCommand }
         return (name, name, arguments, description, false, nil)
     }
 

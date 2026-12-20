@@ -2113,6 +2113,57 @@
         }
       }
     },
+    "proxy_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One URL per line. Each exchange uses one random proxy. Leave blank for system routing."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По одному адресу на строку. Для каждого обращения к модели выбирается один случайный прокси. Пустое поле оставляет системные настройки."
+          }
+        }
+      }
+    },
+    "proxy_invalid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use up to 32 http, httpx, https, socks5 or socks5h URLs with a port and no credentials."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Укажите до 32 адресов http, httpx, https, socks5 или socks5h с портом, без логина и пароля."
+          }
+        }
+      }
+    },
+    "proxy_pool" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Provider proxies"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прокси провайдера"
+          }
+        }
+      }
+    },
     "reasoning_effort" : {
       "extractionState" : "manual",
       "localizations" : {

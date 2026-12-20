@@ -65,9 +65,9 @@ struct ModelSheet: View {
         let models = vm.catalog.models(profile).filter { matches($0.id) }
         return VStack(alignment: .leading, spacing: 0) {
             SheetSection(profile.name)
-            if vm.catalog.loading.contains(profile.endpoint), models.isEmpty {
+            if vm.catalog.loading.contains(profile.id), models.isEmpty {
                 Hint(uiString("checking", table: .settings))
-            } else if let failure = vm.catalog.failures[profile.endpoint] {
+            } else if let failure = vm.catalog.failures[profile.id] {
                 Hint(diagnostic(failure))
             }
             if models.isEmpty, matches(profile.model) { row(profile.model, profile, limit: nil) }
@@ -77,7 +77,7 @@ struct ModelSheet: View {
                 }
             }
         }
-        .task { await vm.catalog.load(profile, vm: vm) }
+        .task(id: profile) { await vm.catalog.load(profile, vm: vm) }
     }
 
     private func row(_ model: String, _ profile: ProviderProfile, limit: Int?) -> some View {

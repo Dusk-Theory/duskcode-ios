@@ -12,6 +12,7 @@ public enum TurnSettings {
                                window: (String) -> Int?) -> Settings {
         var s = stored
         if let id = policy.provider, id != stored.provider, let profile = stored.profiles.first(where: { $0.id == id }) {
+            s.provider = profile.id
             s.endpoint = profile.endpoint
             choose(profile.model, &s, window)
         }

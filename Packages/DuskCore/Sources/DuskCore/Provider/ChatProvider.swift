@@ -23,7 +23,7 @@ public struct CompletionRequest: Sendable, Equatable {
     public init(settings: Settings, key: String, history: [Message], trimAt: Int = Settings.defaultTrimAt,
                 enclosures: [Int64: [Enclosure]] = [:], tools: [ToolSpec]? = nil) {
         self.settings = settings
-        self.key = key
+        self.key = settings.activeProfile?.endpoint == settings.endpoint && settings.activeProfile?.keyless == true ? "" : key
         self.history = history
         self.trimAt = trimAt
         self.enclosures = enclosures
@@ -102,6 +102,7 @@ public protocol ChatProvider: Sendable {
     /// the first context window found (`model_entry`). Validates the endpoint first.
     /// `dusk.catalog` when there is no `data` array, `dusk.empty_catalog` when it is empty.
     func models(endpoint: String, key: String) async throws -> [ModelInfo]
+    func models(endpoint: String, key: String, proxies: [String]) async throws -> [ModelInfo]
 
     /// The `tools` array of the request as compact JSON, for token estimates
     /// (`provider::tools`).
@@ -109,6 +110,11 @@ public protocol ChatProvider: Sendable {
 }
 
 extension ChatProvider {
+    public func models(endpoint: String, key: String, proxies: [String]) async throws -> [ModelInfo] {
+        guard proxies.isEmpty else { throw DuskError.invalidProvider }
+        return try await models(endpoint: endpoint, key: key)
+    }
+
     /// A tool-free, non-streaming call, as `dispatch` makes for `Summarize`. Build the
     /// request with `ContextPlanner.summaryInput`.
     public func summarize(_ request: CompletionRequest) async throws -> String {

@@ -182,8 +182,8 @@ final class ChatViewModel {
         try await engine.summarize(chat: s.active, endpoint: s.settings.endpoint, model: s.settings.remoteModel)
     }
 
-    func models(endpoint: String, key: String?) async throws -> [ModelInfo] {
-        try await engine.models(endpoint: endpoint, key: key)
+    func models(endpoint: String, key: String?, proxies: [String]? = nil) async throws -> [ModelInfo] {
+        try await engine.models(endpoint: endpoint, key: key, proxies: proxies)
     }
 
     /// Messages of saved chats holding `text` (`Engine.search`); nothing on failure.

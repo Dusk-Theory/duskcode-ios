@@ -31,6 +31,10 @@ public struct RoutingProvider: ChatProvider {
         try await fallback.models(endpoint: endpoint, key: key)
     }
 
+    public func models(endpoint: String, key: String, proxies: [String]) async throws -> [ModelInfo] {
+        try await fallback.models(endpoint: endpoint, key: key, proxies: proxies)
+    }
+
     public func tools() -> String {
         fallback.tools()
     }
