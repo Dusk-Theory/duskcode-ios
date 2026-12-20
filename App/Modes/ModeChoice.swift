@@ -10,6 +10,7 @@ extension ChatMode {
         switch self {
         case .main: uiString("mode_main", table: .modes)
         case .plan: uiString("mode_plan", table: .modes)
+        case .team: uiString("mode_team", table: .modes)
         case .orchestrator: uiString("mode_orchestrator", table: .modes)
         }
     }
@@ -19,6 +20,7 @@ extension ChatMode {
         switch self {
         case .main: uiString("mode_main_hint", table: .modes)
         case .plan: uiString("mode_plan_hint", table: .modes)
+        case .team: uiString("mode_team_hint", table: .modes)
         case .orchestrator: uiString("mode_orchestrator_hint", table: .modes)
         }
     }
@@ -28,6 +30,7 @@ extension ChatMode {
         switch self {
         case .main: uiString("mode_main_tools", table: .modes)
         case .plan: uiString("mode_plan_tools", table: .modes)
+        case .team: uiString("mode_team_tools", table: .modes)
         case .orchestrator: uiString("mode_orchestrator_tools", table: .modes)
         }
     }
@@ -36,6 +39,7 @@ extension ChatMode {
         switch self {
         case .main: "pencil"
         case .plan: "list"
+        case .team: "list"
         case .orchestrator: "fork"
         }
     }
@@ -46,7 +50,7 @@ extension Snapshot {
     var mode: ChatMode { policy.effectiveMode(default: settings.mode) }
 }
 
-/// The three modes as options; the chosen one is the chat's (`mode`), and choosing pins it.
+/// The modes as options; the chosen one is the chat's (`mode`), and choosing pins it.
 struct ModeOptions: View {
     let s: Snapshot
     let vm: ChatViewModel

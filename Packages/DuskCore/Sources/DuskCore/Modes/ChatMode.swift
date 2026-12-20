@@ -1,4 +1,4 @@
-// The modes a chat runs in (the original's catalog/prompts/modes.rs, without TEAM): MAIN
+// The modes a chat runs in (the original's catalog/prompts/modes.rs, including the board-led iOS TEAM mode): MAIN
 // does the work itself, PLAN only reads and plans, ORCHESTRATOR hands the work to agents
 // it asks one at a time. A mode is a prompt (`ModePrompts`) and a set of tools. The set
 // only ever narrows what the chat already has: the switches of Agent › Tools, the access
@@ -11,6 +11,7 @@ public enum ChatMode: String, Codable, CodingKeyRepresentable, Sendable, CaseIte
     case main
     case plan
     case orchestrator
+    case team
 
     public var id: String { rawValue }
 
@@ -20,6 +21,7 @@ public enum ChatMode: String, Codable, CodingKeyRepresentable, Sendable, CaseIte
         case .main: nil
         case .plan: Self.planTools
         case .orchestrator: Self.orchestratorTools
+        case .team: ["read_file", "list_dir", "search_files", LoadSkillTool.name, TasksTool.name]
         }
     }
 

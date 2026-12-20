@@ -307,6 +307,57 @@
         }
       }
     },
+    "mode_team" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Команда"
+          }
+        }
+      }
+    },
+    "mode_team_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan work on the board and delegate open tasks to agents."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Составляет план на доске и поручает открытые задачи агентам."
+          }
+        }
+      }
+    },
+    "mode_team_tools" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project reading, skills and tasks. Agents carry out the changes."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтение проекта, навыки и доска задач. Изменения вносят агенты."
+          }
+        }
+      }
+    },
     "page_modes" : {
       "extractionState" : "manual",
       "localizations" : {

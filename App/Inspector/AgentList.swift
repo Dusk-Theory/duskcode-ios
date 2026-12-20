@@ -10,12 +10,26 @@ struct AgentList: View {
     let s: Snapshot
     let vm: ChatViewModel
 
+    @State private var activeOnly = false
+
     var body: some View {
         if agents.isEmpty {
             Hint(uiString("no_agents", table: .inspector))
         } else {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(agents) { row in
+                let active = agents.filter { $0.record.status.busy }
+                if agents.count > 1 {
+                    Picker(uiString("agent_filter", table: .inspector), selection: $activeOnly) {
+                        Text(uiString("agent_all", table: .inspector) + " (\(agents.count))").tag(false)
+                        Text(uiString("agent_active", table: .inspector) + " (\(active.count))").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.vertical, 8)
+                    if activeOnly && active.isEmpty {
+                        Hint(uiString("agent_idle", table: .inspector))
+                    }
+                }
+                ForEach(activeOnly && agents.count > 1 ? active : agents) { row in
                     AgentRowView(row: row, s: s, vm: vm)
                     SheetRule()
                 }
@@ -71,30 +85,42 @@ private struct AgentRowView: View {
                     .accessibilityHint(uiString("agent_stop_hint", table: .inspector))
                 }
             }
-            if open { detail }
+            if open {
+                detail
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Dusk.raised, in: .rounded(.large))
+            }
         }
         .padding(.leading, CGFloat(record.depth - 1) * 14)
         .padding(.horizontal, 6)
         .padding(.vertical, 10)
     }
 
-    @ViewBuilder private var detail: some View {
-        let record = row.record
-        Text(uiString("agent_task", table: .inspector))
-            .font(Dusk.text(12, .medium))
-            .foregroundStyle(Dusk.secondary)
-        Text(record.task)
-            .font(Dusk.text(13))
-            .textSelection(.enabled)
-        let steps = row.steps(in: s.messages)
-        if !steps.isEmpty {
-            TurnActivity(parts: TurnParts(steps: steps).parts, s: s, vm: vm)
-        }
-        if !record.answer.isBlank {
-            Text(uiString(record.status == .finished ? "agent_answer" : "agent_so_far", table: .inspector))
+    private var detail: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            let record = row.record
+            Text(record.id)
+                .font(Dusk.mono(11))
+                .foregroundStyle(Dusk.muted)
+                .textSelection(.enabled)
+            Text(uiString("agent_task", table: .inspector))
                 .font(Dusk.text(12, .medium))
                 .foregroundStyle(Dusk.secondary)
-            ResponseText(raw: record.answer, s: s, vm: vm)
+            Text(record.task)
+                .font(Dusk.text(13))
+                .textSelection(.enabled)
+            let steps = row.steps(in: s.messages)
+            if !steps.isEmpty {
+                TurnActivity(parts: TurnParts(steps: steps).parts, s: s, vm: vm)
+            }
+            if !record.answer.isBlank {
+                Text(uiString(record.status == .finished ? "agent_answer" : "agent_so_far", table: .inspector))
+                    .font(Dusk.text(12, .medium))
+                    .foregroundStyle(Dusk.secondary)
+                ResponseText(raw: record.answer, s: s, vm: vm)
+            }
         }
     }
 

@@ -110,9 +110,11 @@ public final class AgentBook: Sendable {
     /// The agent `key` (its id or its name, any case) that `asker` of `chat` opened.
     func asked(by asker: String?, chat: Int64, key: String) -> AgentRecord? {
         state.withLock { state in
-            state.records.first {
-                $0.chat == chat && $0.parent == asker && ($0.id == key || $0.name.caseInsensitiveCompare(key) == .orderedSame)
-            }
+            let threads = state.records.filter { $0.chat == chat && $0.parent == asker }
+            if let exact = threads.first(where: { $0.id == key }) { return exact }
+            // Short generated names can collide. Never deliver to an arbitrary sibling.
+            let matches = threads.filter { $0.name.caseInsensitiveCompare(key) == .orderedSame }
+            return matches.count == 1 ? matches.first : nil
         }
     }
 
@@ -134,11 +136,13 @@ public final class AgentBook: Sendable {
     func family(_ id: String) -> [AgentRecord] {
         state.withLock { state in
             var found: [AgentRecord] = []
+            var visited = Set<String>()
             var level: Set<String> = [id]
             while !level.isEmpty {
                 let now = state.records.filter { level.contains($0.id) }
+                visited.formUnion(level)
                 found += now
-                level = Set(state.records.filter { $0.parent.map(level.contains) ?? false }.map(\.id))
+                level = Set(state.records.filter { $0.parent.map(level.contains) ?? false }.map(\.id)).subtracting(visited)
             }
             return found
         }

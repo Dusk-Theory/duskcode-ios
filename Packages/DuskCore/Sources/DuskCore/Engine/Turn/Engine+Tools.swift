@@ -58,7 +58,14 @@ extension Engine {
             try await waitForPending(serial)
             return .waiting(try present(command, turn: serial), id: command.id, native: false)
         }
-        guard let name = command.tool, let tool = dependencies.tools.tool(named: name) else { throw DuskError.unknownTool }
+        guard let name = command.tool, var tool = dependencies.tools.tool(named: name) else { throw DuskError.unknownTool }
+        if command.agent == nil, tool is TasksTool, !current.unattended,
+           let board = dependencies.tools.teamBoard(current.settings), let store,
+           let policy = try? store.policy(chat: current.chat), let latest = try? store.settings(),
+           policy.effectiveMode(default: latest.mode) == .team, latest.terminalTool,
+           !latest.toolsOff.contains(AskAgentTool.name), !latest.toolsOff.contains(TasksTool.name) {
+            tool = board
+        }
         var command = command
         command.accessClass = tool.access
         let call: ToolCall

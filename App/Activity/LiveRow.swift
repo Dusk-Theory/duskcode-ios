@@ -22,27 +22,30 @@ struct LiveRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            ProgressView().controlSize(.small).tint(Dusk.iris)
-            HStack(spacing: 0) {
+        HStack(alignment: .top, spacing: 10) {
+            ProgressView().controlSize(.small).tint(Dusk.iris).padding(.top, 2)
+            VStack(alignment: .leading, spacing: 3) {
                 SwapText(shown) { shown in
                     if shown.thinking {
                         ShimmerText(text: shown.text)
                     } else {
-                        Text(shown.text).foregroundStyle(Dusk.secondary)
+                        Text(shown.text).foregroundStyle(Dusk.ink)
                     }
                 }
                 TimelineView(.periodic(from: started, by: 1)) { context in
                     Text(counts(at: context.date))
+                        .font(Dusk.text(12 * zoom, .medium))
                         .foregroundStyle(Dusk.muted)
-                        .fixedSize()
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .font(Dusk.text(13 * zoom, .medium))
+            .font(Dusk.text(14 * zoom, .medium))
             .monospacedDigit()
         }
         .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-        .padding(.vertical, 6)
+        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .background(Dusk.iris.opacity(0.07), in: .rounded(.large))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("liveRow")
     }
@@ -56,11 +59,11 @@ struct LiveRow: View {
         }
     }
 
-    /// " · 3m 04s · 10.6M tokens · step 46"
+    /// "3m 04s · 10.6M tokens · step 46"
     private func counts(at now: Date) -> String {
         var fields = [clock(Int64(max(0, now.timeIntervalSince(started)) * 1000))]
         if let spent { fields.append(uiString("token_count", table: .activity, shortCount(spent))) }
         fields.append(uiString("step_number", table: .activity, "\(step)"))
-        return fields.map { " · " + $0 }.joined()
+        return fields.joined(separator: " · ")
     }
 }

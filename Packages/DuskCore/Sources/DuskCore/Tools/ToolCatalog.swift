@@ -68,6 +68,14 @@ public struct ToolCatalog: Sendable {
         tools.first { $0.name == name } ?? (name.contains("__") ? source?.tool(named: name) : nil)
     }
 
+    /// Only TEAM's lead can delegate from the board. Respect both tool switches.
+    func teamBoard(_ settings: Settings) -> TasksTool? {
+        guard settings.mode == .team, settings.terminalTool,
+              !settings.toolsOff.contains(AskAgentTool.name), !settings.toolsOff.contains(TasksTool.name),
+              let ask = tool(named: AskAgentTool.name) as? AskAgentTool, ask.isOffered(settings) else { return nil }
+        return TasksTool(roles: AskAgentTool.listing(AskAgentTool.reachable(ask.library, settings.catalog)))
+    }
+
     /// Where an offered tool comes from, for the context ring (`Usage.tools`, `Usage.mcp`).
     public enum Origin: Sendable {
         case builtIn
@@ -81,6 +89,9 @@ public struct ToolCatalog: Sendable {
         if origin != .source {
             offered = tools.filter { !settings.toolsOff.contains($0.name) && $0.isOffered(settings) }
                 .filter { settings.mode.allows($0.name) }
+            if let index = offered.firstIndex(where: { $0 is TasksTool }), let board = teamBoard(settings) {
+                offered[index] = board
+            }
         }
         if origin != .builtIn, let source {
             var seen = Set(offered.map(\.name))
@@ -96,7 +107,10 @@ public struct ToolCatalog: Sendable {
     public func specs(_ settings: Settings, origin: Origin? = nil, unattended: Bool = false, mode: String = "") -> [ToolSpec] {
         offered(settings, origin: origin)
             .filter { !unattended || ToolGate.decide($0.access, mode: mode, unattended: true) == .allow }
-            .map { ToolSpec(name: $0.name, description: $0.description(for: settings), schema: $0.schema) }
+            .map { offered in
+                let tool: any AgentTool = unattended && offered is TasksTool ? TasksTool() : offered
+                return ToolSpec(name: tool.name, description: tool.description(for: settings), schema: tool.schema)
+            }
     }
 
     /// The `tools` array as compact JSON, for token estimates; "" when nothing is offered.

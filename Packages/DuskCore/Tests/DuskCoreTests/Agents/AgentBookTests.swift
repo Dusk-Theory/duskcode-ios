@@ -104,3 +104,20 @@ private func mail(_ to: AgentRecipient, _ text: String, chat: Int64 = 1, wakes: 
     #expect(read("halfway there") == AgentLetter.Read(name: "Fable-3a", kind: .message, body: "halfway there"))
     #expect(AgentLetter.Read("plain") == AgentLetter.Read(name: "", kind: .message, body: "plain"))
 }
+
+@Test func ambiguousAgentNamesRequireExactThreadIDs() throws {
+    var seen = [String: AgentRecord]()
+    for i in 0...2048 {
+        let current = agent("thread-\(i)")
+        if let prior = seen[current.name] {
+            let book = AgentBook()
+            book.open(prior, first: "one")
+            book.open(current, first: "two")
+            #expect(book.asked(by: nil, chat: 1, key: current.name) == nil)
+            #expect(book.asked(by: nil, chat: 1, key: current.id)?.id == current.id)
+            return
+        }
+        seen[current.name] = current
+    }
+    Issue.record("Expected a short-name collision")
+}

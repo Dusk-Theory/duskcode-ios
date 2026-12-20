@@ -32,7 +32,7 @@ extension Engine {
         let record: AgentRecord
         if let key = ask.thread {
             guard let found = book.asked(by: asker, chat: chat, key: key) else {
-                throw ToolFailure("no agent \(key.prefix(64)) was asked from here")
+                throw ToolFailure("no agent \(key.prefix(64)) was asked from here or its name is ambiguous; use the exact thread ID")
             }
             if let asked = ask.agent, asked != found.agent { throw ToolFailure("\(key) works as \(found.agent), not \(asked)") }
             book.update(found.id, save: true) { record in
@@ -60,7 +60,7 @@ extension Engine {
         let effort = record.effort ?? (settings.sendEffort ? settings.effort : "the provider's default")
         return "\(record.name) (agent \(record.agent), thread \(record.id), model \(model), effort \(effort)) works on it in "
             + "the background. Call it \(record.name) when you talk about it. What it writes and its final answer will come "
-            + "to you as messages from \(record.name); to send it more, call ask_agent with thread \(record.name)."
+            + "to you as messages from \(record.name); to send it more, use thread \(record.id)."
     }
 
     /// The agents `asker` may ask: the chat's entries, or those the agent links to.

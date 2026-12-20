@@ -25,7 +25,7 @@ private func offered(_ mode: ChatMode, _ change: (inout Settings) -> Void = { _ 
                                "load_skill"])
     #expect(offered(.orchestrator) == ["tasks", "load_skill", "ask_agent"])
     // Nothing that writes, runs, opens or reaches an MCP server is ever in PLAN or ORCHESTRATOR.
-    for mode in [ChatMode.plan, .orchestrator] {
+    for mode in [ChatMode.plan, .orchestrator, .team] {
         for name in ["terminal", "write_file", "edit_file", "display_image", "open_url", "srv__tool"] {
             #expect(!mode.allows(name) && !ToolGate.permits(name, in: mode), "\(mode) \(name)")
         }
@@ -60,7 +60,7 @@ private struct ModeChat {
 
     init(mode: ChatMode, access: String? = nil) async throws {
         try catalog.ship(.agent, "helper", skillText("helper", "Helps.", front: "tools: [read_file, write_file, terminal]\n"))
-        let tools = ToolCatalog([TerminalTool(), EchoTool(name: "read_file"), writes]).with(library: catalog.library)
+        let tools = ToolCatalog([TerminalTool(), EchoTool(name: "read_file"), writes] + (mode == .team ? [TasksTool()] : [])).with(library: catalog.library)
         f = try await Fixture(tools: tools, catalog: catalog.library)
         try await f.connect()
         let state = try await f.refresh()
@@ -148,4 +148,31 @@ private func isAgent(_ request: CompletionRequest) -> Bool {
     gate.open()
     let done = try await f.idle()
     #expect(done.messages.last?.content.hasPrefix("Refused by Duskcode: write_file is not available in plan mode.") == true)
+}
+
+@Test func teamDelegatesOnlyOpenBoardTasks() async throws {
+    #expect(offered(.team) == ["read_file", "list_dir", "search_files", "tasks", "load_skill"])
+    #expect(everything.teamBoard(Settings(terminalTool: true, mode: .plan)) == nil)
+    var disabled = Settings(terminalTool: true, mode: .team)
+    disabled.toolsOff = ["ask_agent"]
+    #expect(everything.teamBoard(disabled) == nil)
+    let chat = try await ModeChat(mode: .team)
+    let f = chat.f
+    defer { withExtendedLifetime(chat) {} }
+    f.provider.run { request, handlers in
+        if isAgent(request) {
+            return request.history.last?.content.contains("Inspect the project") == true ? "Reviewed" : "Missing task"
+        }
+        if let letter = request.history.last(where: { $0.role == Message.agent }) {
+            return "agent: " + AgentLetter.Read(letter.content).body
+        }
+        let missing = try await handlers.ask(tool(1, "tasks", #"{"action":"delegate","id":"99"}"#))
+        #expect(missing.contains("open task"))
+        _ = try await handlers.ask(tool(2, "tasks", #"{"action":"add","task":"Inspect the project","items":["Check status"]}"#))
+        return try await handlers.ask(tool(3, "tasks", #"{"action":"delegate","id":"1","agent":"helper"}"#))
+    }
+    _ = try await f.engine.execute(.send(text: "coordinate"))
+    let state = try await f.idle()
+    #expect(state.messages.last?.content == "agent: Reviewed")
+    #expect(state.agents?.count == 1)
 }

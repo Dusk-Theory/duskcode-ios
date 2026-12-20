@@ -33,7 +33,7 @@ import Testing
     let stored = try JSONDecoder().decode(Settings.self, from: try JSONEncoder().encode(settings))
     #expect(stored.mode == .orchestrator && stored.modePrompts == [.plan: "Plan it."])
     // A mode this version does not know reads as MAIN; an unknown key in the prompts drops them.
-    let later = #"{"effort":"medium","prompt":"p","mode":"team","modePrompts":{"team":"x"}}"#
+    let later = #"{"effort":"medium","prompt":"p","mode":"future","modePrompts":{"future":"x"}}"#
     let read = try JSONDecoder().decode(Settings.self, from: Data(later.utf8))
     #expect(read.mode == .main && read.modePrompts.isEmpty)
 
