@@ -17,6 +17,8 @@
 
 ### Terminal and device
 
+- Build 6 probes the system shell in supported guest environments before choosing a backend for interactive lines, model requests and background jobs. Setup shows the shell path and APT availability. Commands never replay on fallback.
+
 - Tab completion refreshes executable names from the a-Shell package directories. Perl and manual-page search paths use path components.
 - Setup reports possible Nyxian runtime or APT/dpkg environment signals separately from host integrity. These hints never grant capabilities.
 

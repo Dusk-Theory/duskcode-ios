@@ -1,6 +1,6 @@
 # Duskcode for iOS and iPadOS
 
-An on-device coding agent for iPhone and iPad. It talks to any OpenAI-compatible model server and does its work in an embedded [a-Shell](https://github.com/holzschu/a-shell) (`dash` on [ios_system](https://github.com/holzschu/ios_system)) inside the app, with Python, Perl, Lua, vim, curl, ssh and git (`lg2`); no other app, Shortcut or companion server is needed.
+An on-device coding agent for iPhone and iPad. It talks to any OpenAI-compatible model server and by default runs commands in an embedded [a-Shell](https://github.com/holzschu/a-shell) (`dash` on [ios_system](https://github.com/holzschu/ios_system)) inside the app, with Python, Perl, Lua, vim, curl, ssh and git (`lg2`); no other app, Shortcut or companion server is needed.
 
 Native Swift and SwiftUI, iOS 17+, version 0.9.3, in development. It started as a port of [Duskcode for Android](https://github.com/DroBov1Tya/duskcode-android).
 
@@ -205,7 +205,7 @@ Dependencies point one way: `DuskCore` and `DuskShell` import no UI framework, a
 ## Limitations and honest caveats
 
 - iOS gives no sandbox between the agent's commands and the app: commands run with the app's own access. In Full access, command output, secrets included, goes to the model server without asking.
-- The shell is ios_system, not a full Unix: commands run inside the app process, and nothing can start a separate local program. Native code comes only from the bundled frameworks; Python has no `ctypes`.
+- On stock iOS, ios_system runs commands inside the app process. The embedded Python has no `ctypes`.
 - A chat runs at most 8 background jobs, and a command is capped at 16 KiB.
 - Plain `http` is refused outside local networks.
 - The default master prompt is in Russian; replace it in Settings › System prompt if you want another language. It tells the model to answer in the user's language.
@@ -236,3 +236,11 @@ The lead reads the project, creates tasks and delegates them through `tasks` wit
 ### Port coverage
 
 The iOS client uses the native application sandbox and the embedded shell. The desktop Workshop plugin runtime, arbiter approval mode, desktop screen control, desktop Git staging interface and headless CLI are outside the current iOS feature set. A container hint in Setup describes visible runtime or package-manager markers only. It cannot confirm jailbreak privileges or inspect another app's private files.
+
+### Native shell in a guest environment
+
+Settings → Setup shows the selected shell and whether APT answered its version check. Launch DuskCode inside the guest for it to see the guest file system. A separate installation of a container app does not expose its shell to DuskCode.
+
+On a device with guest or modified-system indicators, DuskCode checks executable system shells in standard and rootless system paths. A probe must successfully start a child before the terminal, agent and background jobs use the native backend. APT availability is tested without installing anything. Reopen the app after changing the environment. If the probe fails, DuskCode keeps a-Shell. After a successful probe, errors from subsequent commands are returned directly so a command cannot run twice.
+
+Native commands inherit the permissions the environment grants the app. Check the access mode before allowing an agent to run commands. The iOS workspace remains the initial folder. Interactive commands use a pseudo-terminal when available, otherwise standard input and output pipes. Guest-specific terminal behavior requires device validation.
