@@ -30,7 +30,7 @@ Then in the app: **Connect** (or Settings › Models › Add provider), enter th
 - **Tools**: shell commands (foreground or background), file read, list, search, edit and write, a task board, web fetch and search (DuckDuckGo, Brave, SearXNG), image search and display, open URL, and MCP servers added as connectors.
 - **Parallel sub-agents** through `ask_agent`, each with its own context and tool list.
 - **Skills and agents** as folders with a `SKILL.md` or `AGENT.md`: four skills and three agents ship built in; import more from Files.
-- **Modes** Main, Plan and Orchestrator; **access modes** Manual approve, Auto-run and Full access, per chat or as the default.
+- **Modes** Main, Plan, Orchestrator and Team; **access modes** Manual approve, Auto-run and Full access, per chat or as the default.
 - **Inspector** with Overview, Agents, Files, Changes (per-step diffs), Todo and Jobs: a sheet on iPhone, a column on iPad.
 - Projects with a folder and an `AGENTS.md` / `CLAUDE.md`, scheduled runs, Shortcuts, artifacts, chat search, pinned messages, chat branching, Markdown, English and Russian UI.
 
@@ -216,3 +216,23 @@ Dependencies point one way: `DuskCore` and `DuskShell` import no UI framework, a
 Project code: MIT, see [LICENSE](LICENSE). Icons: [Phosphor Icons](https://phosphoricons.com), MIT, see [LICENSE-PHOSPHOR](LICENSE-PHOSPHOR). The built-in skills and agents are MIT ([NOTICE](Packages/DuskCore/Sources/DuskCore/Catalog/BuiltIn/NOTICE.md)).
 
 Bundled third-party components keep their own licences, listed on the app's licences page in Settings and in [`OpenSourceComponent.swift`](App/About/OpenSourceComponent.swift): ios_system (BSD-3-Clause), a-Shell, dash_iOS, network_ios, bc, bmake, lg2 / libgit2 1.1.0 (GPL-2.0 with linking exception), jq, mandoc 1.14.5, UnRAR, Perl 5.34.0, OpenSSL 3.5.10 (Apache-2.0), libssh2, curl 8.24.0, libarchive 3.8.11, OpenSSH 10.6p2, Lua 5.4.9, Vim 9.2.1523 and xxd, ncurses terminfo 6.6, CPython 3.14.11 (BeeWare build), swift-markdown and swift-cmark 0.9.0, SwiftTerm 1.11.2 (MIT).
+
+## Development and distribution
+
+Use `dev` for integration. At release time, review the [changelog](CHANGELOG.md), bump the version and build number in `project.yml`, then squash the reviewed changes into one commit on `main`. Tag that commit. Every pushed tag containing the workflow builds an unsigned arm64 IPA and its SHA-256 checksum under Actions → iOS IPA → Artifacts. The workflow has read-only repository access. It does not publish an App Store build or create a release.
+
+After building the dependencies in Quickstart, run `scripts/ipa.sh` to package locally. Sign the result in `build/` before installing on a device.
+
+### Provider routes
+
+In the provider form, enter one proxy URL per line, up to 32. Use `http://host:port` (HTTP CONNECT), `https://host:port` (CONNECT over TLS), `socks5://host:port` or `socks5h://host:port`. The app accepts `httpx` as an alias for HTTP CONNECT. Both SOCKS spellings use Apple's SOCKSv5 transport. Authenticated proxy URLs are rejected. Only use proxies you trust.
+
+A model list request or completion picks a random entry. All tool rounds in the same completion reuse the same route. Direct failover is disabled. Clear the field to restore system routing. This setting covers provider traffic only. Terminal commands, web tools and MCP have their own network paths.
+
+### Team on iOS
+
+The lead reads the project, creates tasks and delegates them through `tasks` with `action: "delegate"` and the open task ID. A thread ID targets follow-ups. The board and the Agents inspector show progress. Delegation needs the tasks and agent tools enabled and an interactive turn. The lead closes tasks after reviewing replies. Automatic resumption of the desktop team queue across launches is not implemented.
+
+### Port coverage
+
+The iOS client uses the native application sandbox and the embedded shell. The desktop Workshop plugin runtime, arbiter approval mode, desktop screen control, desktop Git staging interface and headless CLI are outside the current iOS feature set. A container hint in Setup describes visible runtime or package-manager markers only. It cannot confirm jailbreak privileges or inspect another app's private files.
