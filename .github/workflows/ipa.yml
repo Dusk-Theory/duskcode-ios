@@ -1,0 +1,41 @@
+name: iOS IPA
+on:
+  push:
+    tags: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up tools
+        run: |
+          xcodebuild -version
+          brew install xcodegen cmake gnupg python@3.14
+          echo "$(brew --prefix python@3.14)/bin" >> "$GITHUB_PATH"
+      - name: Check localization and core
+        run: |
+          python3 scripts/check-strings.py
+          swift test --package-path Packages/DuskCore
+      - name: Build native dependencies
+        run: |
+          scripts/build-native.sh
+          scripts/build-python.sh
+          scripts/build-ashell.sh
+      - name: Package unsigned device app
+        run: scripts/ipa.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: DuskCode-iOS-${{ github.run_number }}
+          path: |
+            build/*.ipa
+            build/*.ipa.sha256
+          if-no-files-found: error
+          compression-level: 0

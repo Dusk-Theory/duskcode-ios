@@ -22,3 +22,6 @@ Packages/IOSSystem/Python
 
 # a-Shell resources fetched by scripts/build-ashell.sh
 Packages/IOSSystem/AShell/build
+
+# Local packaging and simulator previews
+/build/
